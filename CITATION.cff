@@ -25,6 +25,7 @@ authors:
     affiliation: "University Medical Center Hamburg-Eppendorf, Department of Radiotherapy and Radiation Oncology, Building O26, Martinistraße 52, 20246 Hamburg, Germany"
   - family-names: "Kelm"
     given-names: "Max"
+    affiliation: "University Medical Center Hamburg-Eppendorf, Department of Radiotherapy and Radiation Oncology, Building O26, Martinistraße 52, 20246 Hamburg, Germany"
 repository-code: "https://github.com/Kiragroh/ClearPlan-OpenSource"
 url: "https://github.com/Kiragroh/ClearPlan-OpenSource"
 license: "MIT"
