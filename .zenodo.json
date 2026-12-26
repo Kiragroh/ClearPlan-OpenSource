@@ -30,6 +30,9 @@
     {
       "name": "Baehr, Andrea",
       "affiliation": "University Medical Center Hamburg-Eppendorf"
+    },
+    {
+      "name": "Kelm, Max"
     }
   ],
   "description": "Source code of ClearPlan v3.4.0 and the companion material of the Short Communication 'Configurable plan review and reporting through treatment planning system scripting'. The release combines the phantom-verified review-log line (structured review log, SQLite importer, retrospective evaluation, RayStation example) with the revised review interface shown in the manuscript figures. The companion archive contains the verification goal configurations and comparison procedure (Supplement S4), the independent recalculation scripts (S4) and the aggregation script for the routine logs (S6). Not a clinical installer; local commissioning is required.",
