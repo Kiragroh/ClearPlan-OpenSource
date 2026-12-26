@@ -267,7 +267,13 @@ namespace ClearPlan.Reporting.MigraDoc
                 ? ReviewLanguage.Label("nicht verfügbar", "unavailable") : FormatLocal(data.GeneratedUtc));
             AddPlanRows(section, data.Plans);
             AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
+            // Keep the index table and its underlying volumes together when a long goal
+            // list would otherwise leave only a few rows of the first table on the page.
+            var targetRows = data.PlanAnalysis == null ? null : data.PlanAnalysis.TargetQuality;
+            if (targetRows != null && targetRows.Count >= 5 && data.VisiblePqmRows().Count >= 16)
+                section.AddPageBreak();
             AddTargetQuality(section, data.PlanAnalysis);
+            AddTargetQualityInputs(section, data.PlanAnalysis);
             AddPlanAnalysis(section, data.PlanAnalysis);
             if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
                 section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
@@ -297,9 +303,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 dvhImage.LockAspectRatio = true;
             }
             AddDvhRows(section, data.VisibleDvhSeries());
-            AddTargetQualityInputs(section, data.PlanAnalysis);
-
-            AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows);
+            AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows, data.BevDisplayMode, data.BevTargetIds,
+                data.ScenarioId == Core.Simulation.SandboxSnapshotFile.ScenarioIdValue);
             if (data.CollisionBeams != null && data.CollisionBeams.Count > 0) AddCollisionSweeps(section, data.CollisionBeams);
             else if (data.CollisionPreviewPng != null && data.CollisionPreviewPng.Length > 0)
             {
@@ -382,7 +387,8 @@ namespace ClearPlan.Reporting.MigraDoc
             else
             {
                 Table table = CreateTable(section, 5.3, 2.4, 3.0, 3.3, 3.0, 4.3);
-                AddHeader(table, "PTV", "Plan Rx [Gy]", "Paddick CI", "1 / Paddick CI", "GI V50/V100", "HI (PlanCheck)");
+                table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.65);
+            AddHeader(table, "PTV", "Plan Rx [Gy]", "Paddick CI", "1 / Paddick CI", "GI V50/V100", "HI (PlanCheck)");
                 foreach (var row in rows)
                 {
                     SetCells(table.AddRow(), row.StructureId, QualityNumber(row.ReferenceDoseGy), QualityNumber(row.PaddickCi),
@@ -400,6 +406,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (rows == null || rows.Count == 0) return;
             AddHeading(section, ReviewLanguage.Label("Eingangswerte der Zielvolumenmetriken", "Target quality inputs"));
             Table inputs = CreateTable(section, 5.3, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0);
+            inputs.TopPadding = inputs.BottomPadding = Unit.FromMillimeter(0.65);
             AddHeader(inputs, "PTV / inputs", "TV [cm3]", "TV at Rx [cm3]", "Body V100 [cm3]", "Body V50 [cm3]", "D2 [Gy]", "D98 [Gy]");
             foreach (var row in rows) SetCells(inputs.AddRow(), row.StructureId, QualityNumber(row.TargetVolumeCm3),
                 QualityNumber(row.CoveredTargetVolumeCm3), QualityNumber(row.BodyV100Cm3), QualityNumber(row.BodyV50Cm3), QualityNumber(row.D2Gy), QualityNumber(row.D98Gy));
@@ -533,8 +540,9 @@ namespace ClearPlan.Reporting.MigraDoc
         { AddFieldReviewsWithNames(section, analysis, synthetic, includeBeamEyeViews, null); }
 
         private void AddFieldReviewsWithNames(Section section, ReviewPlanAnalysis analysis, bool synthetic, bool includeBeamEyeViews,
-            IList<ReviewReportFieldRow> fieldRows)
+            IList<ReviewReportFieldRow> fieldRows, string layerMode = "drr", string[] targetIds = null, bool capturedOnly = false)
         {
+            bool showDrr = ClearPlan.Rendering.BeamEyeViewRenderer.ShowsImage(layerMode);
             var beams = analysis == null ? new List<ReviewBeamAnalysis>() : analysis.Beams ?? new List<ReviewBeamAnalysis>();
             if (beams.Count == 0)
             {
@@ -548,12 +556,14 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var cp = ReviewImageRenderer.StartControlPoint(beam);
                 var drr = cp == null ? null : cp.BevImage;
-                if (includeBeamEyeViews && synthetic && cp != null && drr == null)
+                if (includeBeamEyeViews && showDrr && synthetic && !capturedOnly && cp != null && drr == null && (cp.DisplayTargets == null || cp.DisplayTargets.Count == 0))
                     drr = ClearPlan.Core.Simulation.SyntheticDrrFactory.Create(beam, cp);
                 var state = ClearPlan.Rendering.BeamEyeViewRenderer.InspectState(beam, cp, drr, synthetic);
                 bool hasTraces = HasRateTrajectory(beam) || (beam.ControlPoints ?? new List<ReviewControlPointSample>())
                     .Any(sample => sample != null && IsFiniteNonnegative(sample.ApertureAreaCm2));
-                if (!hasTraces && (!includeBeamEyeViews || !state.ImageAvailable))
+                bool canShow = cp != null && (showDrr ? state.ImageAvailable : state.GeometryAvailable ||
+                    (layerMode == "ptv" && cp.DisplayTargets != null && cp.DisplayTargets.Count > 0));
+                if (!hasTraces && (!includeBeamEyeViews || !canShow))
                 {
                     if (includeBeamEyeViews) unavailable.Add(Safe(beam.BeamId, ReviewReportLabels.Text("Beam")) + " · " + ReviewImageRenderer.StartAngles(cp) +
                         ReviewLanguage.Label(" DRR und Verläufe nicht verfügbar.", " DRR and trajectories unavailable."));
@@ -579,9 +589,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 row.VerticalAlignment = VerticalAlignment.Top;
                 var left = row.Cells[0]; var right = row.Cells[1];
                 left.Format.SpaceAfter = right.Format.SpaceAfter = Unit.FromPoint(2);
-                if (includeBeamEyeViews && state.ImageAvailable)
+                if (includeBeamEyeViews && canShow)
                 {
-                    byte[] png = ClearPlan.Rendering.BeamEyeViewRenderer.Render(beam, cp, drr, synthetic);
+                    byte[] png = ClearPlan.Rendering.BeamEyeViewRenderer.RenderReport(beam, cp, drr, synthetic, displayMode:layerMode, targetIds:targetIds);
                     var image = left.AddImage("base64:" + Convert.ToBase64String(png));
                     image.Width = Unit.FromCentimeter(panel.Columns[0].Width.Centimeter - 0.3);
                     image.LockAspectRatio = true;

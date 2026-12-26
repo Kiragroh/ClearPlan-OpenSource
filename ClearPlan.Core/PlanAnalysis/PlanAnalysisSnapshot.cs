@@ -24,6 +24,10 @@ namespace ClearPlan.Core.PlanAnalysis
                     to.BevImage=JsonConvert.DeserializeObject<BeamEyeViewImage>(JsonConvert.SerializeObject(from.BevImage));
                     to.BevImage.GrayscalePixels=from.BevImage.GrayscalePixels == null ? null : (byte[])from.BevImage.GrayscalePixels.Clone();
                 }
+                to.DisplayTargets=(from.DisplayTargets ?? new List<ProjectedTarget>()).Select(t => new ProjectedTarget
+                {
+                    Id=t.Id, Outlines=t.Outlines.Select(l => l.Select(p => new BeamPoint(p.X,p.Y)).ToList()).ToList()
+                }).ToList();
                 to.TargetOutlines=from.TargetOutlines==null ? new List<List<BeamPoint>>() : from.TargetOutlines
                     .Select(l=>l.Select(p=>new BeamPoint(p.X,p.Y)).ToList()).ToList();
                 to.TargetProjectionStrips=from.TargetProjectionStrips==null ? new List<ApertureRectangle>() :

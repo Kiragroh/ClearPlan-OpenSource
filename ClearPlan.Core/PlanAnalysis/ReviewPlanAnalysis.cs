@@ -100,10 +100,19 @@ namespace ClearPlan.Core.PlanAnalysis
         public double? BldToDisplayRotationDegrees { get; set; }
     }
 
+    // Detached display geometry only. Not an input to PAM, DVH or the target selector.
+    public sealed class ProjectedTarget
+    {
+        public ProjectedTarget() { Outlines = new List<List<BeamPoint>>(); }
+        public string Id { get; set; }
+        public List<List<BeamPoint>> Outlines { get; set; }
+    }
+
     public sealed class ReviewControlPointSample
     {
         public ReviewControlPointSample()
         {
+            DisplayTargets = new List<ProjectedTarget>();
             TargetOutlines = new List<List<BeamPoint>>();
             TargetProjectionStrips = new List<ApertureRectangle>();
         }
@@ -137,6 +146,8 @@ namespace ClearPlan.Core.PlanAnalysis
         public ApertureGeometry Aperture { get; set; }
         [JsonIgnore]
         public List<List<BeamPoint>> TargetOutlines { get; set; }
+        [JsonIgnore]
+        public List<ProjectedTarget> DisplayTargets { get; set; }
         [JsonIgnore]
         public List<ApertureRectangle> TargetProjectionStrips { get; set; }
         [JsonIgnore]

@@ -589,7 +589,7 @@ namespace ClearPlan.Review
             {
                 // Quicklook reuses the snapshot; only explicitly enabled, missing
                 // field-start DRRs are acquired, never goals/DVH/PAM recalculated.
-                if (!IsSyntheticDemo && workspace.IncludeBeamEyeViews)
+                if (!IsSyntheticDemo && workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer)
                     await PrepareReportBevsAsync(snapshot);
                 if (disposed || !ReferenceEquals(workspace, CurrentViewModel)) return;
                 owner.HandleSharedHtmlReport(snapshot, workspace);

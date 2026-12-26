@@ -54,8 +54,8 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var point = beam.MinimumRow;
                 var entry = table.AddRow();
-                SetCells(entry, beam.BeamId, point == null ? "—" : point.GantryDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°",
-                    point == null ? "—" : point.CouchDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°", CollisionLabel(beam.Status),
+                SetCells(entry, beam.BeamId, beam.MinimumGantryText,
+                    beam.MinimumCouchText, CollisionLabel(beam.Status),
                     point == null ? "—" : point.BodyDistance ?? "—", point == null ? "—" : point.TableDistance ?? "—",
                     point == null ? "—" : point.MinimumDistanceMm.Value.ToString("0.0", CultureInfo.InvariantCulture));
                 entry.Cells[3].Shading.Color = CollisionColor(beam.Status);
@@ -64,10 +64,10 @@ namespace ClearPlan.Reporting.MigraDoc
             var key = row.Cells[1].AddParagraph(ReviewLanguage.Label(
                 "¹ Frei: geprüfte Geometrie an den Stichprobenpositionen (10° + Endpunkte). " +
                 "Abstände: konservative Schranke … Stichprobenabstand. Ungewiss: keine Bewertung möglich; Treffer: Modelle überlappen. " +
-                "Die Maschinendarstellung ist schematisch; keine Freigabe zur Bestrahlung.",
+                "Die Maschinendarstellung ist schematisch; keine Freigabe zur Bestrahlung. Alle: gleicher Wert bei allen geprüften Winkeln.",
                 "¹ Clear: assessed geometry at sampled positions (10° + endpoints). " +
                 "Distances: conservative bound … sampled distance. Uncertain: assessment unavailable; Hit: model overlap. " +
-                "Machine illustration is schematic; no treatment clearance."));
+                "Machine illustration is schematic; no treatment clearance. All: same value at all sampled angles."));
             key.Format.Font.Size = 8; key.Format.SpaceBefore = Unit.FromMillimeter(3);
         }
         private static string CollisionLabel(string status) { return status == "body-clear" || status == "model-clear" || status == "clear" || status == "pass" ? ReviewLanguage.Label("Frei", "Clear") : status == "partial-clear" ? ReviewLanguage.Label("Teilweise geprüft", "Partly assessed") : status == "model-hit" ? ReviewLanguage.Label("Modelltreffer", "Model hit") : status == "hit" ? ReviewLanguage.Label("Treffer", "Hit") : ReviewLanguage.Label("Ungewiss", "Uncertain"); }

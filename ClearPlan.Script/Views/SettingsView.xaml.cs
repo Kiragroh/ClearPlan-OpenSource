@@ -27,12 +27,20 @@ namespace ClearPlan.Views
             RefreshDisplayPreferencesSummary();
         }
 
-        // Display preferences (2026-11-20): user file overrides the global file; nothing else changes.
+        private void ChangeBevLayers(object sender, RoutedEventArgs e)
+        {
+            DisplayPreferences.Update(p => p.BevMode = DisplayPreferences.Layers(
+                ShowDrrPreference.IsChecked == true, ShowPtvPreference.IsChecked == true));
+            RefreshDisplayPreferencesSummary();
+        }
+
         private void RefreshDisplayPreferencesSummary()
         {
             var store = ClearPlan.Core.Settings.DisplayPreferences.Store;
             var current = ClearPlan.Core.Settings.DisplayPreferences.Current;
-            string mode = current.BevMode == "ptv" ? "PTV + MLC" : current.BevMode == "mlc" ? "Nur MLC" : "DRR + MLC";
+            ShowDrrPreference.IsChecked = current.BevMode == "drr" || current.BevMode == "drr+ptv";
+            ShowPtvPreference.IsChecked = current.BevMode == "ptv" || current.BevMode == "drr+ptv";
+            string mode = current.BevMode == "drr+ptv" ? "DRR + PTV + MLC" : current.BevMode == "ptv" ? "PTV + MLC" : current.BevMode == "mlc" ? "Nur MLC" : "DRR + MLC";
             string values = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "Aktuell: Zoom auf {0:0.#} %-Isodose + {1:0} mm · BEV {2} · Kollision: MLC {3}.", current.ZoomIsodosePercent, current.ZoomMarginMillimeters, mode,
                 current.CollisionFollowMlc ? "mitführen" : "fest");

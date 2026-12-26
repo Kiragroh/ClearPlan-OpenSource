@@ -64,6 +64,19 @@ namespace ClearPlan.Presentation.ViewModels
                     CollimatorAngleDegrees = cp.CollimatorAngleDegrees, PatientSupportAngleDegrees = cp.PatientSupportAngleDegrees
                 };
             Analysis = new PlanAnalysisViewModel(snapshot.PlanAnalysis, snapshot.Synthetic, syntheticDrrProvider);
+            Analysis.CapturedProjectionsOnly = snapshot.Synthetic && snapshot.ScenarioId == ClearPlan.Core.Simulation.SandboxSnapshotFile.ScenarioIdValue;
+            // Use each explicitly mapped planning target once, in goal-table order.
+            // Automatic coverage rows can also describe optimization helpers.
+            var mappedTargets = (snapshot.PqmRows ?? new List<ReviewPqmRow>()).Where(row =>
+                    row != null && !string.Equals(row.TemplateCode, "target-d98-rx", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(row.ResolvedStructureId))
+                .Select(row => row.ResolvedStructureId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var projected = new HashSet<string>(Analysis.Beams.Where(b => b != null && b.ControlPoints != null)
+                .SelectMany(b => b.ControlPoints.Take(1)).Where(p => p != null && p.DisplayTargets != null)
+                .SelectMany(p => p.DisplayTargets).Where(t => t != null).Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
+            Analysis.BevTargetIds = mappedTargets.Where(id => projected.Contains(id) ||
+                DvhSelectionPolicy.ClassifyTarget(id, null) == "PTV").ToArray();
+            if (Analysis.BevTargetIds.Length == 0) Analysis.BevTargetIds = null;
             Collision = new CollisionViewModel(snapshot);
             Collision.ReloadRequested += (sender, args) => Raise(CollisionRequested, "collision", null);
             PlanImages = new PlanImagesViewModel(snapshot.Synthetic && (snapshot.PlanImages == null || snapshot.PlanImages.Count == 0)

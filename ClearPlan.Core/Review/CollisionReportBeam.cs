@@ -26,14 +26,48 @@ namespace ClearPlan.Core.Review
         public bool FirstCapturedPoseWhenMinimumUnavailable { get; set; }
         public List<CollisionReportRow> Rows { get; set; } = new List<CollisionReportRow>();
         // Nullable for older sidecars: do not infer a minimum from formatted strings.
-        [JsonIgnore] public CollisionReportRow MinimumRow { get { return Rows.Where(r => r.MinimumDistanceMm.HasValue &&
+        [JsonIgnore] public CollisionReportRow MinimumRow { get { return Rows.Where(r => r != null && r.MinimumDistanceMm.HasValue &&
             !double.IsNaN(r.MinimumDistanceMm.Value) && !double.IsInfinity(r.MinimumDistanceMm.Value))
             .OrderBy(r => r.MinimumDistanceMm.Value).FirstOrDefault(); } }
         public static CollisionReportBeam MinimumBeam(IEnumerable<CollisionReportBeam> beams)
         { return beams.Where(b => b != null && b.MinimumRow != null).OrderBy(b => b.MinimumRow.MinimumDistanceMm.Value).FirstOrDefault(); }
-        [JsonIgnore] public string MinimumCaption { get { var r = MinimumRow; return r == null ? "Minimum model distance unavailable."
-            : string.Format(CultureInfo.InvariantCulture, "Minimum model distance: {0:0.0} mm · {1} · Gantry {2:0.#}° · Couch {3:0.#}° · {4}",
-                r.MinimumDistanceMm, BeamId, r.GantryDegrees, r.CouchDegrees, RadialOnly ? "radial gap" : "conservative lower bound"); } }
+        private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+        private static string Angle(double degrees) => Finite(degrees)
+            ? degrees.ToString("0.#", CultureInfo.InvariantCulture) + "°" : "—";
+
+        // A radial gap is not a unique gantry pose. Never extend the claim over missing or mixed samples.
+        [JsonIgnore] public bool SameRadialGap { get {
+            var m = MinimumRow;
+            return RadialOnly && m != null && Rows.Count > 1 &&
+                Rows.All(r => r != null && r.MinimumDistanceMm.HasValue &&
+                    Math.Abs(r.MinimumDistanceMm.Value - m.MinimumDistanceMm.Value) < 1e-6 &&
+                    Finite(r.GantryDegrees) && Finite(r.CouchDegrees) &&
+                    Math.Abs(Math.IEEERemainder(r.CouchDegrees - m.CouchDegrees, 360)) < 1e-6) &&
+                Rows.Any(r => Math.Abs(Math.IEEERemainder(r.GantryDegrees - m.GantryDegrees, 360)) > 1e-6);
+        } }
+        [JsonIgnore] public string MinimumGantryText { get {
+            var m = MinimumRow;
+            return m == null ? "—" : SameRadialGap ? "All" : Angle(m.GantryDegrees);
+        } }
+        [JsonIgnore] public string MinimumCouchText { get {
+            var m = MinimumRow;
+            return m == null ? "—" : Angle(m.CouchDegrees);
+        } }
+
+        public string FormatMinimum(bool english)
+        {
+            var m = MinimumRow;
+            if (m == null) return english ? "Minimum model distance unavailable." : "Kein Modellabstand verfügbar.";
+            string label = RadialOnly ? (english ? "Minimum radial gap" : "Kleinster radialer Abstand")
+                                      : (english ? "Minimum model distance" : "Kleinster Modellabstand");
+            string gantry = SameRadialGap ? (english ? "all sampled angles" : "alle geprüften Winkel") : Angle(m.GantryDegrees);
+            string pose = string.Format(english ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("de-DE"),
+                "{0}: {1:0.0} mm{2} · Gantry {3} · {4} {5}", label, m.MinimumDistanceMm,
+                string.IsNullOrEmpty(BeamId) ? "" : " · " + BeamId, gantry, english ? "Couch" : "Tisch", Angle(m.CouchDegrees));
+            if (!SameRadialGap && m.Interpolated) pose += english ? " (interpolated)" : " (interpoliert)";
+            return RadialOnly ? pose : pose + (english ? " · conservative lower bound" : " · konservative Untergrenze");
+        }
+        [JsonIgnore] public string MinimumCaption { get { return FormatMinimum(true); } }
     }
     public sealed class CollisionReportRow
     {

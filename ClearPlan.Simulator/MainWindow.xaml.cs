@@ -370,6 +370,9 @@ namespace ClearPlan.Simulator
         private void ApplyReportOptions(ClearPlan.Reporting.ReviewReportDocument document)
         {
             document.IncludeBeamEyeViews = workspaceViewModel.IncludeBeamEyeViews;
+            document.SoftwareVersion = ClearPlan.Reporting.ReviewReportDocument.LocalBuildLabel;
+            document.BevDisplayMode = workspaceViewModel.Analysis.BevDisplayMode;
+            document.BevTargetIds = workspaceViewModel.Analysis.BevTargetIds;
             document.HideUnmatched = workspaceViewModel.HideUnmatched;
             document.IncludeConfiguredGoals = workspaceViewModel.IncludeConfiguredGoals;
             document.HiddenStructureIds = workspaceViewModel.HiddenStructureIds.ToList();

@@ -146,6 +146,14 @@ namespace ClearPlan.Presentation.ViewModels
             string.Format(CultureInfo.InvariantCulture, "{0} geprüfte 10°-Stichproben · {1} Oberflächen · {2}.",
                 frames.Count, Scene.Surfaces.Count, StatusLabel); } }
         public string StatusDetail { get { return message; } }
+        private CollisionReportBeam minimumReport;
+        public string MinimumPoseText
+        {
+            get {
+                if (minimumReport == null) return ClearPlan.Core.Localization.ReviewLanguage.Label("Geometrischer Befund", "Geometry");
+                return minimumReport.FormatMinimum(ClearPlan.Core.Localization.ReviewLanguage.Code == "en");
+            }
+        }
         public string StatusLabel { get { return CollisionSweepFrameViewModel.Label(CollisionSweepFrameViewModel.Aggregate(frames.Select(f => f.StatusCode))); } }
         public bool IsRadialReview { get { return SelectedFrame != null && SelectedFrame.Frame.RadialReview != null; } }
         public bool CtCoverageIncomplete { get { return Scene != null && Scene.ExternalTruncatedAtCtBoundary; } }
@@ -308,7 +316,7 @@ namespace ClearPlan.Presentation.ViewModels
         public string BoundaryNote { get { return HasSourceModel && !UsesProfileGeometry && Scene.SourceModel.Kind == "HalcyonBoreSource"
             ? "Offene Röhre · radialer Abstand" : ""; } }
         public bool SourceEnvelopeDrawable { get { return EnvelopeVisible && !DeviceEnvelopeDrawable && HasSourceModel &&
-            !IsSynthetic && (Scene.SupportedCoordinates || Scene.NominalCoordinatesSupported) && SelectedPose != null &&
+            !IsSynthetic && (Scene.SupportedCoordinates || Scene.NominalCoordinatesSupported || (IsRadialReview && Scene.CapturedRadialCoordinatesSupported)) && SelectedPose != null &&
             (Scene.SourceModel.Kind == "TrueBeamHeadSource" || Scene.SourceModel.Kind == "HalcyonBoreSource"); } }
         public double Yaw { get { return yaw; } set { yaw = value; Notify(); ChangeScene(); } }
         public double Elevation { get { return elevation; } set { elevation = value; Notify(); ChangeScene(); } }
@@ -320,7 +328,7 @@ namespace ClearPlan.Presentation.ViewModels
         }
         public void SetLoading()
         {
-            StopPlayback(); frames.Clear(); beamFrames = new List<CollisionSweepFrameViewModel>(); Sweep = null;
+            StopPlayback(); minimumReport = null; frames.Clear(); beamFrames = new List<CollisionSweepFrameViewModel>(); Sweep = null;
             loading = true; message = "Oberflächen und Feldpositionen werden read-only gelesen …";
             beamIds = new string[0]; beamId = null; posePosition = 0;
             snapshot.CollisionScene = null; Result = null; snapshot.CollisionPreviewPng = null;
@@ -328,7 +336,7 @@ namespace ClearPlan.Presentation.ViewModels
         }
         public void SetFailure(string reason)
         {
-            StopPlayback(); frames.Clear(); beamFrames = new List<CollisionSweepFrameViewModel>(); Sweep = null;
+            StopPlayback(); minimumReport = null; frames.Clear(); beamFrames = new List<CollisionSweepFrameViewModel>(); Sweep = null;
             loading = false; snapshot.CollisionScene = null; snapshot.CollisionPreviewPng = null;
             beamIds = new string[0]; beamId = null; posePosition = 0;
             Result = null; message = reason; Notify(); ChangeScene(); CommandManager.InvalidateRequerySuggested();
@@ -348,6 +356,19 @@ namespace ClearPlan.Presentation.ViewModels
             SelectBeamFrames();
             var minimum = frames.Where(f => f.MinimumDisplayedDistance.HasValue).OrderBy(f => f.MinimumDisplayedDistance.Value).FirstOrDefault();
             if (minimum != null) { beamId = minimum.Frame.Pose.BeamId; SelectBeamFrames(); posePosition = beamFrames.IndexOf(minimum); }
+            minimumReport = null;
+            if (minimum != null)
+            {
+                var overview = new CollisionReportBeam {
+                    BeamId = minimum.Frame.Pose.BeamId,
+                    RadialOnly = minimum.Frame.RadialReview != null
+                };
+                if (overview.RadialOnly && frames.All(f => f.Frame.RadialReview != null))
+                    overview.Rows = frames.Select(MinimumSample).ToList();
+                else overview.Rows.Add(MinimumSample(minimum));
+                if (overview.SameRadialGap) overview.BeamId = null;
+                minimumReport = overview;
+            }
             message = Sweep.Summary;
             Notify(); ChangeScene(); CommandManager.InvalidateRequerySuggested();
         }
@@ -371,6 +392,13 @@ namespace ClearPlan.Presentation.ViewModels
         public void StoreReportSweep(List<CollisionReportBeam> beams)
         {
             snapshot.CollisionBeams = !loading && HasScene && IncludeInReport ? beams : null;
+        }
+        private static CollisionReportRow MinimumSample(CollisionSweepFrameViewModel f)
+        {
+            return new CollisionReportRow {
+                MinimumDistanceMm = f.MinimumDisplayedDistance, GantryDegrees = f.Frame.Pose.GantryDegrees,
+                CouchDegrees = f.Frame.Pose.PatientSupportAngleDegrees, Interpolated = f.Frame.Interpolated
+            };
         }
         private void Notify() { var handler = PropertyChanged; if (handler != null) handler(this, new PropertyChangedEventArgs(string.Empty)); }
         private void ChangeScene()

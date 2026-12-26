@@ -119,8 +119,8 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var point = beam.MinimumRow;
                 html.Append("<tr>");
-                Cell(html, beam.BeamId); Cell(html, point == null ? "—" : point.GantryDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°");
-                Cell(html, point == null ? "—" : point.CouchDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°");
+                Cell(html, beam.BeamId); Cell(html, beam.MinimumGantryText);
+                Cell(html, beam.MinimumCouchText);
                 CollisionCell(html, CollisionLabel(beam.Status), beam.Status);
                 Cell(html, point == null ? "—" : point.BodyDistance);
                 Cell(html, point == null ? "—" : point.TableDistance);
@@ -128,7 +128,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 html.Append("</tr>");
             }
             EndTable(html, beams.Count, 7);
-            Paragraph(html, "Clear: assessed geometry at sampled positions (10° + endpoints). Distances: conservative bound … sampled distance. Uncertain: assessment unavailable; Hit: model overlap. Machine illustration is schematic; no treatment clearance.", "note");
+            Paragraph(html, "Clear / Hit / Uncertain · samples every 10° and endpoints. All = all sampled angles. Range: lower bound to sample.", "note");
             html.Append("</section>");
         }
         private static string CollisionLabel(string status) { return status == "body-clear" || status == "model-clear" || status == "clear" || status == "pass" ? "Clear" : status == "partial-clear" ? "Partly assessed" : status == "model-hit" ? "Model hit" : status == "hit" ? "Hit" : "Uncertain"; }
@@ -303,9 +303,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 html.Append("<article class=\"field-review\"><h3>").Append(E(ReviewLanguage.Label("Feldübersicht | ", "Field review | "))).Append(E(beam.BeamId)).Append("</h3>");
                 if (document.IncludeBeamEyeViews) Paragraph(html, ReviewLanguage.Label("Feldstart · exakt CP 0 · keine über den Bogen integrierte Fluenz. Kontrollpunktverläufe: gesamtes Feld.", "Field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field."), "note");
                 html.Append("<div class=\"field-layout\"><div class=\"field-bev\">");
-                if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic))
+                if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic, document.BevDisplayMode))
                 {
-                    Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.Render(beam, cp, cp.BevImage, document.Synthetic, 1500, 1000)), T(beam.BeamId) + " · CP " + cp.Index, "bev-raster");
+                    Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.RenderReport(beam, cp, cp.BevImage, document.Synthetic, 1500, 1000, displayMode:document.BevDisplayMode, targetIds:document.BevTargetIds)), T(beam.BeamId) + " · CP " + cp.Index, "bev-raster");
                     Paragraph(html, ReviewImageRenderer.StartAngles(cp), "note");
                 }
                 else Paragraph(html, document.IncludeBeamEyeViews ? T(beam.BeamId) + ReviewLanguage.Label(" · Feldstart · CP 0 – DRR nicht verfügbar.", " · Field start · CP 0 — DRR unavailable.") : ReviewLanguage.Label("Feldbilder per Reportoption ausgelassen.", "Beam imagery omitted by report option."), "note");
@@ -364,11 +364,13 @@ namespace ClearPlan.Reporting.MigraDoc
             return true;
         }
 
-        private static bool ValidBev(ReviewBeamAnalysis beam, ReviewControlPointSample cp, bool synthetic)
+        private static bool ValidBev(ReviewBeamAnalysis beam, ReviewControlPointSample cp, bool synthetic, string layerMode)
         {
-            if (cp.BevImage == null || cp.BevImage.WidthPixels > 2048 || cp.BevImage.HeightPixels > 2048 ||
+            if ((cp.BevImage != null && (cp.BevImage.WidthPixels > 2048 || cp.BevImage.HeightPixels > 2048)) ||
                 (cp.Aperture != null && cp.Aperture.EffectiveOpenings != null && cp.Aperture.EffectiveOpenings.Count > 10000)) return false;
-            return BeamEyeViewRenderer.InspectState(beam, cp, cp.BevImage, synthetic).ImageAvailable;
+            var state = BeamEyeViewRenderer.InspectState(beam, cp, cp.BevImage, synthetic);
+            return BeamEyeViewRenderer.ShowsImage(layerMode) ? state.ImageAvailable : state.GeometryAvailable ||
+                (layerMode == "ptv" && cp.DisplayTargets != null && cp.DisplayTargets.Count > 0);
         }
 
         private static bool ValidCurve(ReviewReportDvhSeries row)

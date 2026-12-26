@@ -146,20 +146,82 @@ namespace ClearPlan.Rendering
         public static byte[] Render(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width = 1500, int height = 1000, bool compactStatus = false)
         { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false); }
 
+        public static byte[] RenderReport(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width = 1500, int height = 1000, bool compactStatus = false, string displayMode = "drr", string[] targetIds = null)
+        { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false, displayMode, targetIds); }
+
         /// <summary>Native GUI BEV: compact status and the tight opening/jaw frame. Reports use Render.</summary>
-        /// <param name="displayMode">GUI layer mode: "drr" (DRR + MLC, default), "ptv" (PTV projection + MLC) or "mlc" (MLC only).</param>
-        public static byte[] RenderGui(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, bool compactStatus, string displayMode = "drr")
-        { return RenderCore(beam, cp, image, synthetic, 1500, 1000, compactStatus, true, displayMode); }
+        /// <param name="displayMode">GUI layer mode: "drr+ptv" (both), "drr" (DRR + MLC), "ptv" (PTV projection + MLC) or "mlc" (MLC only).</param>
+        public static byte[] RenderGui(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, bool compactStatus, string displayMode = "drr", string[] targetIds = null)
+        { return RenderCore(beam, cp, image, synthetic, 1500, 1000, compactStatus, true, displayMode, targetIds); }
+
+        public static bool ShowsImage(string mode) { return mode == "drr" || mode == "drr+ptv" || mode == null; }
+
+        private static readonly Color[] TargetColors = { Color.White, Color.FromArgb(230, 73, 255), Color.FromArgb(255, 119, 17),
+            Color.FromArgb(24,225,171), Color.FromArgb(254,220,63), Color.FromArgb(252,98,132) };
+
+        // Display in table order, not objective order per row, and never project CP 0 on a later CP.
+        private static List<ProjectedTarget> ResolveTargets(ReviewControlPointSample cp, string[] ids)
+        {
+            var result = new List<ProjectedTarget>();
+            if (cp == null || cp.Index != 0 || cp.DisplayTargets == null) return result;
+            var valid = cp.DisplayTargets.Where(t => t != null && !string.IsNullOrWhiteSpace(t.Id) &&
+                t.Outlines != null && t.Outlines.Count > 0 && t.Outlines.All(path => path != null && path.Count >= 3 &&
+                path.All(p => p != null && Physical(p.X) && Physical(p.Y)))).ToList();
+            var order = ids == null ? valid.Select(t => t.Id) : ids.AsEnumerable();
+            foreach (var id in order.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var match = valid.Where(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (match.Count == 1) result.Add(match[0]);
+            }
+            return result;
+        }
+
+        private static int ColorIndex(ProjectedTarget target, string[] ids, int index)
+        {
+            int n = ids == null ? index : Array.FindIndex(ids, id => string.Equals(id, target.Id, StringComparison.OrdinalIgnoreCase));
+            return Math.Max(0, n) % TargetColors.Length;
+        }
+
+        private static void DrawOutlines(Graphics g, List<ProjectedTarget> targets, double extent, string[] ids)
+        {
+            for (int i = targets.Count - 1; i >= 0; i--)
+            {
+                var t = targets[i];
+                using (var halo = new Pen(Color.FromArgb(202, 9, 20, 33), 6.0f) { LineJoin = LineJoin.Round })
+                using (var stroke = new Pen(TargetColors[ColorIndex(t, ids, i)], 3.2f) { LineJoin = LineJoin.Round })
+                    foreach (var path in t.Outlines)
+                    {
+                        PointF[] points = path.Select(p => Map(p.X,p.Y,extent)).ToArray();
+                        g.DrawPolygon(halo, points);
+                        g.DrawPolygon(stroke, points);
+                    }
+            }
+        }
+
+        private static void DrawTargetLegend(Graphics g, List<ProjectedTarget> targets, string[] ids)
+        {
+            int shown = Math.Min(6, targets.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                var t = targets[i];
+                OverlayLabel(g, Clean(t.Id, "PTV", 19), new RectangleF(676, 110 + 32*i, 252, 31),
+                    TargetColors[ColorIndex(t, ids, i)], 21);
+            }
+            if (shown < targets.Count || (ids != null && ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() > targets.Count))
+                OverlayLabel(g, targets.Count > shown ? "+ " + (targets.Count-shown) + " other outlines" : "Some PTVs unavailable",
+                    new RectangleF(660, 110 + 32*shown, 270, 31), Amber, 19);
+        }
 
         private static readonly Color TargetProjectionColor = Color.FromArgb(206, 168, 232);
 
-        private static byte[] RenderCore(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width, int height, bool compactStatus, bool fitToAperture, string displayMode = "drr")
+        private static byte[] RenderCore(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width, int height, bool compactStatus, bool fitToAperture, string displayMode = "drr", string[] targetIds = null)
         {
-            bool drawImage = displayMode == null || displayMode == "drr";
-            bool drawTarget = displayMode == "ptv";
+            bool drawImage = ShowsImage(displayMode);
+            bool drawTarget = displayMode == "ptv" || displayMode == "drr+ptv";
+            var projections = drawTarget ? ResolveTargets(cp, targetIds) : new List<ProjectedTarget>();
             if (width < 640 || height < 400 || width > 6000 || height > 4000 || (long)width * height > 18000000)
                 throw new ArgumentOutOfRangeException("width", "BEV output must be 640..6000 by 400..4000 pixels, at most 18 megapixels.");
-            var state = InspectStateCore(beam, cp, image, synthetic, fitToAperture);
+            var state = InspectStateCore(beam, cp, image, synthetic, fitToAperture || !drawImage);
             if (fitToAperture && state.GeometryAvailable)
             {
                 double? fit = ApertureFitExtentMm(beam, cp, GuiApertureMarginMillimeters);
@@ -169,6 +231,14 @@ namespace ClearPlan.Rendering
                     state.DisplayExtentMm = fit.Value * (Math.Abs(Math.Cos(radians)) + Math.Abs(Math.Sin(radians)));
                 }
             }
+            foreach (var target in projections)
+                foreach (var point in target.Outlines.SelectMany(path => path))
+                {
+                    double a = state.DisplayRotationDegrees * Math.PI / 180;
+                    double span = Math.Max(Math.Abs(point.X * Math.Cos(a) + point.Y * Math.Sin(a)),
+                        Math.Abs(point.Y * Math.Cos(a) - point.X * Math.Sin(a)));
+                    state.DisplayExtentMm = Math.Max(state.DisplayExtentMm, span * 1.12);
+                }
             using (var bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb))
             using (var graphics = Graphics.FromImage(bitmap))
             {
@@ -200,9 +270,12 @@ namespace ClearPlan.Rendering
                     }
                 }
                 if (state.GeometryAvailable) DrawAperture(graphics, cp.Aperture, extent);
-                bool targetDrawn = drawTarget && DrawTargetProjection(graphics, cp, extent);
+                if (projections.Count > 0) DrawOutlines(graphics, projections, extent, targetIds);
+                bool targetDrawn = drawTarget && projections.Count == 0 && targetIds == null &&
+                    (cp == null || cp.DisplayTargets == null || cp.DisplayTargets.Count == 0) && DrawTargetProjection(graphics, cp, extent);
                 graphics.Restore(bldTransform);
-                if (drawTarget)
+                if (projections.Count > 0) DrawTargetLegend(graphics, projections, targetIds);
+                else if (drawTarget)
                     OverlayLabel(graphics, targetDrawn ? "Lilac: PTV projection (display only)" : "PTV projection unavailable for this control point",
                         new RectangleF(436, 73, 500, 34), TargetProjectionColor, 21);
                 DrawRuler(graphics, extent);
@@ -211,13 +284,13 @@ namespace ClearPlan.Rendering
 
                 // The native viewer exposes diagnostics in its accessible status control.
                 // Reports keep the full in-image notice by default.
-                if (!state.ImageAvailable && !compactStatus) DrawUnavailable(graphics, state.ImageMessage);
+                if (drawImage && !state.ImageAvailable && !compactStatus) DrawUnavailable(graphics, state.ImageMessage);
                 if (state.GeometryAvailable) DrawApertureLegend(graphics, cp.Aperture, state);
                 if (state.PhysicalJawsVisible) DrawJawLabelsWithReserve(graphics, cp.Aperture.Jaws, extent, state.DisplayRotationDegrees, fitToAperture ? 182f : 80f);
                 if (!state.GeometryAvailable)
                     OverlayLabel(graphics, "MLC / jaw geometry unavailable", new RectangleF(68, 73, 420, 40), Amber, 23);
 
-                DrawInformation(graphics, beam, cp, image, state, compactStatus);
+                DrawInformation(graphics, beam, cp, image, state, compactStatus, drawImage);
                 using (var pen = new Pen(Border, 1)) graphics.DrawLine(pen, 1000, 0, 1000, 967);
                 if (state.Synthetic)
                 {
@@ -523,7 +596,6 @@ namespace ClearPlan.Rendering
             OverlayLabel(g, "Sky blue: effective aperture", new RectangleF(68, 836, 680, 32), ApertureGreen, 21);
             string boundary = state.PhysicalJawsVisible ? "Solid yellow: physical jaws" : (state.FixedBoundsVisible ? "Dashed white: maximum field " + FieldSize(aperture.FixedBoundingBox) + " · fixed" : "Jawless · maximum field not supplied");
             OverlayLabel(g, boundary, new RectangleF(68, 874, 680, 34), state.PhysicalJawsVisible ? JawColor : Color.White, 22);
-            OverlayLabel(g, "CT proxy, not diagnostic. Leaf bodies extend to viewport edge.", new RectangleF(68, 913, 864, 29), Color.FromArgb(213, 222, 230), 20);
         }
 
         private static void DrawUnavailable(Graphics g, string reason)
@@ -541,7 +613,114 @@ namespace ClearPlan.Rendering
             return "Leaf widths at ISO: " + string.Join(" / ",widths) + " mm";
         }
 
-        private static void DrawInformation(Graphics g, ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, BeamEyeViewRenderState state, bool compactStatus)
+        // Segment estimates end at the indicated CP. CP 0 has no preceding segment.
+        private static bool DrawEstimatedRate(Graphics g, ReviewBeamAnalysis beam, ReviewControlPointSample selected)
+        {
+            if (beam == null || beam.DoseRateEstimateStatus != "Estimated" || beam.ControlPoints == null || selected == null)
+                return false;
+            var samples = beam.ControlPoints.Where(p => p != null && p.Index > 0 && p.EstimatedDoseRateMuPerMin.HasValue &&
+                Finite(p.EstimatedDoseRateMuPerMin.Value) && p.EstimatedDoseRateMuPerMin.Value >= 0).OrderBy(p => p.Index).ToList();
+            if (samples.Count < 2) return false;
+            int last = beam.ControlPoints.Where(p => p != null).Max(p => p.Index);
+            if (last < 2 || last > 100000 || samples.Select(p => p.Index).Distinct().Count() != samples.Count) return false;
+            double top = Math.Max(100, 100 * Math.Ceiling(samples.Max(p => p.EstimatedDoseRateMuPerMin.Value) / 100));
+            const float left = 1084, width = 381, bottom = 743, height = 72;
+            Text(g, "Estimated rate · MU/min", new RectangleF(1030, 632, 302, 29), 21, Teal, true);
+            Text(g, "CP 0–" + last.ToString(CultureInfo.InvariantCulture), new RectangleF(1330, 634, 140, 27), 19, Muted, false, StringAlignment.Far);
+            Text(g, top.ToString("0",CultureInfo.InvariantCulture), new RectangleF(1026,658,50,27), 18, Muted, false, StringAlignment.Far);
+            Text(g, "0", new RectangleF(1026,731,50,27), 18, Muted, false, StringAlignment.Far);
+            using (var grid = new Pen(Border,1))
+            using (var stroke = new Pen(Color.FromArgb(12,117,166),2.6f))
+            using (var marker = new Pen(Color.FromArgb(131,60,159),2.7f))
+            {
+                for (int i=0;i<3;i++) g.DrawLine(grid,left,bottom-height*i/2,left+width,bottom-height*i/2);
+                float y=0;
+                int prior=-1;
+                foreach(var cp in samples)
+                {
+                    float x=left+width*(cp.Index-1)/last;
+                    float value=bottom-height*(float)(cp.EstimatedDoseRateMuPerMin.Value/top);
+                    if (prior==cp.Index-1) g.DrawLine(stroke,x,y,x,value);
+                    g.DrawLine(stroke,x,value,left+width*cp.Index/last,value);
+                    y=value; prior=cp.Index;
+                }
+                float here=left+width*selected.Index/last;
+                if(selected.Index>=0 && selected.Index<=last) g.DrawLine(marker,here,bottom-height-4,here,bottom+4);
+            }
+            return true;
+        }
+
+        // The panes are in the same rotated frame. Clip each physical layer separately;
+        // the third pane uses the original effective aperture, not matched leaf indices.
+        private static bool DrawLayerStrip(Graphics g, ReviewControlPointSample cp, double rotation)
+        {
+            var a = cp == null ? null : cp.Aperture;
+            if (a == null || a.Layers == null || a.Layers.Count != 2 || a.EffectiveOpenings == null || !Finite(rotation)) return false;
+            var panes = new List<List<ApertureRectangle>>();
+            foreach (var layer in a.Layers)
+            {
+                if (layer == null) return false;
+                var single = new ApertureGeometry { Jaws = a.Jaws, FixedBoundingBox = a.FixedBoundingBox };
+                single.Layers.Add(layer);
+                try { panes.Add(PlanAnalysisCalculator.BuildOpenings(single)); }
+                catch (ArgumentException) { return false; }
+            }
+            panes.Add(a.EffectiveOpenings);
+            double angle = rotation * Math.PI / 180.0, cs = Math.Cos(angle), sn = Math.Sin(angle);
+            double half = 10;
+            foreach (var r in panes.SelectMany(p => p))
+            {
+                if (r == null) return false;
+                foreach (double x in new[] { r.X1, r.X2 })
+                    foreach (double y in new[] { r.Y1, r.Y2 })
+                        half = Math.Max(half, Math.Max(Math.Abs(x*cs+y*sn), Math.Abs(x*sn-y*cs)));
+            }
+            if (!Finite(half)) return false;
+            float scale = (float)(57.0 / half);
+            for (int i = 0; i < 3; i++)
+            {
+                float x = 1030 + i * 149;
+                var box = new RectangleF(x, 201, 140, 124);
+                string name = "Common";
+                if (i < 2)
+                {
+                    var layer = a.Layers[i];
+                    var id = (layer.Label ?? "").ToLowerInvariant();
+                    name = id.Contains("distal") ? "Distal" : id.Contains("proximal") ? "Proximal" : "L" + (i+1);
+                    name += " " + layer.Bank1PositionsMm.Length.ToString(CultureInfo.InvariantCulture);
+                }
+                Text(g, name, new RectangleF(x-2, 171, 144, 28), 20, Ink, true, StringAlignment.Center);
+                Fill(g, Color.FromArgb(15,35,55), box);
+                var state = g.Save();
+                try
+                {
+                    g.SetClip(box);
+                    g.TranslateTransform(x + 70f, 263f);
+                    g.RotateTransform((float)rotation);
+                    if (i < 2)
+                    {
+                        var layer = a.Layers[i];
+                        using (var line = new Pen(Color.FromArgb(43,70,94), .72f))
+                        foreach (var y in layer.LeafBoundariesMm)
+                        {
+                            float t = (float)y*scale;
+                            if (layer.LeafTravelAxis == "Y") g.DrawLine(line,t,-100,t,100);
+                            else g.DrawLine(line,-100,-t,100,-t);
+                        }
+                    }
+                    Color fill = i == 0 ? LayerColor(0) : i == 1 ? Color.FromArgb(139,165,255) : Color.White;
+                    foreach (var r in panes[i])
+                        Fill(g, fill, new RectangleF((float)r.X1*scale, -(float)r.Y2*scale,
+                            (float)(r.X2-r.X1)*scale, (float)(r.Y2-r.Y1)*scale));
+                }
+                finally { g.Restore(state); }
+                if (panes[i].Count == 0)
+                    Text(g, "Closed", new RectangleF(x, 251, 140, 27), 19, Color.White, false, StringAlignment.Center);
+            }
+            return true;
+        }
+
+        private static void DrawInformation(Graphics g, ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, BeamEyeViewRenderState state, bool compactStatus, bool showImage)
         {
             const float x = 1030, w = 440;
             string beamId = beam == null ? "No beam selected" : Clean(beam.BeamId, "Unnamed beam", 60);
@@ -549,34 +728,54 @@ namespace ClearPlan.Rendering
             // Missing CP0 is not permission to relabel a later aperture as the field start.
             var first = beam == null || beam.ControlPoints == null ? null : beam.ControlPoints.FirstOrDefault(p => p != null && p.Index == 0);
             string selected = cp == null ? "Control point unavailable" : (cp.Index == 0 ? "Field start" : "Selected control point") + " · CP " + cp.Index.ToString(CultureInfo.InvariantCulture);
-            if (beam != null && beam.BeamNumber.HasValue) selected += " · Field " + beam.BeamNumber.Value.ToString(CultureInfo.InvariantCulture);
+            if (!state.Synthetic && beam != null && beam.BeamNumber.HasValue) selected += " · Beam #" + beam.BeamNumber.Value.ToString(CultureInfo.InvariantCulture);
             Text(g, selected, new RectangleF(x, 81, w, 32), 23, Teal, true);
             Rule(g, 123);
-            Text(g, beam == null ? "Machine unavailable" : Clean(beam.MachineId, "Machine unavailable", 60), new RectangleF(x, 138, w, 30), 25, Ink, true);
-            Text(g, beam == null ? "MLC model unavailable" : Clean(beam.MlcModel, "MLC model unavailable", 100), new RectangleF(x, 175, w, 43), 22, Muted);
-            Row(g, "Energy", beam == null ? null : beam.EnergyDisplay, 228);
-            Row(g, "Technique", beam == null ? null : beam.Technique, 260);
-            Row(g, "Beam meterset", Value(beam == null ? null : beam.MetersetMu, "0.0", " MU"), 292);
-            Row(g, "Aperture", state.LayoutDescription, 324, 20);
+            Text(g, state.Synthetic ? "Synthetic case" : beam == null ? "Machine unavailable" : Clean(beam.MachineId, "Machine unavailable", 60), new RectangleF(x, 138, state.GeometryAvailable && cp.Aperture.Layers.Count==2 ? 199 : w, 30), 23, Ink, true);
+            if (state.GeometryAvailable && DrawLayerStrip(g, cp, state.DisplayRotationDegrees))
+            {
+                string beamData = (beam.EnergyDisplay ?? "—") + " · " + (beam.Technique ?? "—") +
+                    " · " + Value(beam.MetersetMu, "0.0", " MU");
+                Text(g, beamData, new RectangleF(x+202, 139, w-202, 29), 19, Ink, false, StringAlignment.Far);
+                var layout = state.FixedBoundsVisible ? "Fixed " + FieldSize(cp.Aperture.FixedBoundingBox) :
+                    state.PhysicalJawsVisible ? "Physical jaws" : "Jawless";
+                Text(g, Clean(beam.MlcModel, "2 layers", 21) + " · " + layout, new RectangleF(x, 330, w, 28), 19, Muted);
+            }
+            else
+            {
+                Text(g, beam == null ? "MLC model unavailable" : Clean(beam.MlcModel, "MLC model unavailable", 100), new RectangleF(x, 175, w, 43), 22, Muted);
+                Row(g, "Energy", beam == null ? null : beam.EnergyDisplay, 228);
+                Row(g, "Technique", beam == null ? null : beam.Technique, 260);
+                Row(g, "Beam meterset", Value(beam == null ? null : beam.MetersetMu, "0.0", " MU"), 292);
+                Row(g, "Aperture", state.LayoutDescription, 324, 20);
+            }
             Text(g, "Angles", new RectangleF(x, 367, 150, 30), 24, Ink, true);
             Text(g, "Current / field start", new RectangleF(x + 155, 371, 285, 28), 20, Muted, false, StringAlignment.Far);
             AngleRow(g, "Gantry", cp == null ? (double?)null : cp.GantryAngleDegrees, first == null ? (double?)null : first.GantryAngleDegrees, 408);
             AngleRow(g, "Collimator", cp == null ? (double?)null : cp.CollimatorAngleDegrees, first == null ? (double?)null : first.CollimatorAngleDegrees, 440);
             AngleRow(g, "Couch", cp == null ? (double?)null : cp.PatientSupportAngleDegrees, first == null ? (double?)null : first.PatientSupportAngleDegrees, 472);
-            Row(g, "Rate, planned", Value(cp == null ? null : cp.PlannedDoseRateMuPerMin, "0", " MU/min"), 519);
+            bool estimate = beam != null && beam.DoseRateEstimateStatus == "Estimated" && cp != null && !cp.PlannedDoseRateMuPerMin.HasValue;
+            if (estimate)
+                Row(g, "Est. rate", cp.Index == 0 ? "Start · no segment" :
+                    Value(cp.EstimatedDoseRateMuPerMin, "0", " MU/min"), 519);
+            else Row(g, "Rate, planned", Value(cp == null ? null : cp.PlannedDoseRateMuPerMin, "0", " MU/min"), 519);
             double? nominal = cp == null ? null : cp.NominalDoseRateMuPerMin;
             if (!nominal.HasValue && beam != null) nominal = beam.NominalDoseRateMuPerMin;
             Row(g, "Rate, nominal", Value(nominal, "0", " MU/min"), 551);
             Row(g, "Open area", Value(cp == null || !state.GeometryAvailable ? null : cp.ApertureAreaCm2, "0.00", " cm²"), 583);
             Rule(g, 626);
-            if (!compactStatus)
+            if (!compactStatus && showImage && (!state.ImageAvailable || !state.GeometryAvailable))
             {
                 Text(g, state.ImageAvailable ? state.ImageMessage + " available" : "DRR unavailable — pixels withheld", new RectangleF(x, 640, w, 30), 22, state.ImageAvailable ? Teal : Color.FromArgb(151, 88, 19), true);
                 // Exact diagnostic translation only; never translate machine/beam IDs or whole drawing strings.
                 string detail = !state.ImageAvailable ? ReviewLanguage.Text(state.ImageMessage) : (!state.GeometryAvailable ? ReviewLanguage.Text(state.GeometryMessage) : Clean(ReviewLanguage.Text(image == null ? null : image.ProjectionDescription), "Detached CT-derived line-integral projection.", 320));
                 Text(g, detail, new RectangleF(x, 710, w, 55), 20, Muted);
             }
-            Text(g, state.GeometryAvailable ? "Complete MLC / boundary geometry" : "MLC / boundary geometry unavailable", new RectangleF(x, compactStatus ? 640 : 675, w, 28), 21, state.GeometryAvailable ? Ink : Color.FromArgb(151, 88, 19));
+            if (!compactStatus && state.ImageAvailable && state.GeometryAvailable)
+                Text(g, showImage ? (image.Synthetic ? "Synthetic projection" : "CT-derived projection") : "Aperture view",
+                    new RectangleF(x, 640, w, 30), 22, Teal, true);
+            if (!compactStatus || !state.GeometryAvailable || !DrawEstimatedRate(g, beam, cp))
+                Text(g, state.GeometryAvailable ? "Complete MLC / boundary geometry" : "MLC / boundary geometry unavailable", new RectangleF(x, compactStatus ? 640 : 675, w, 28), 21, state.GeometryAvailable ? Ink : Color.FromArgb(151, 88, 19));
             DrawOrientation(g, cp, state);
         }
 

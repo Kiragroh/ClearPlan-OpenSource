@@ -299,8 +299,14 @@
                         ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{lang:Translate Value='Aktuellen Planreport an ARIA senden'}"
                         Style="{StaticResource ClinicalBlueprintSecondaryButton}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
-                <CheckBox Content="{lang:Translate Value='BEV / DRR am Feldstart im Report'}" IsChecked="{Binding IncludeBeamEyeViews, Mode=TwoWay}" Margin="0,6,0,0" FontSize="12" Foreground="{StaticResource ClinicalBlueprintTextMuted}"
-                          ToolTip="{lang:Translate Value='Bei Bedarf werden Projektionen der ersten Kontrollpunkte einmalig erfasst; ohne Häkchen werden keine BEV-Seiten erzeugt.'}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <CheckBox Content="{lang:Translate Value='Feldstart im Bericht'}" IsChecked="{Binding IncludeBeamEyeViews, Mode=TwoWay}" FontSize="12" Margin="0,0,16,0"
+                              ToolTip="{lang:Translate Value='Nur das Bild abschalten. Die Dosisratenkurve bleibt erhalten.'}"/>
+                    <CheckBox Content="DRR" IsEnabled="{Binding IncludeBeamEyeViews}" IsChecked="{Binding Analysis.ShowDrrLayer, Mode=TwoWay}" FontSize="12" Margin="0,0,16,0"
+                              ToolTip="{lang:Translate Value='Bildhintergrund in Ansicht und Bericht einblenden.'}"/>
+                    <CheckBox Content="{lang:Translate Value='PTV-Konturen'}" IsEnabled="{Binding IncludeBeamEyeViews}" IsChecked="{Binding Analysis.ShowPtvLayer, Mode=TwoWay}" FontSize="12"
+                              ToolTip="{lang:Translate Value='Ein Umriss je zugeordnetem PTV am Feldstart. Die Auswahl gilt auch für den Bericht.'}"/>
+                </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
