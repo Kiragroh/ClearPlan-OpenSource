@@ -39,7 +39,8 @@ different implementations are not automatically numerically interchangeable.
 - [Field-start view and smallest distances](field-start-overlays.md).
 - [Configuration history](CONFIGURATION_HISTORY_STORE.md).
 - [Stock workbook maintenance](../tools/stock-catalog/README.md).
-- [Optional ARIA report upload](ARIA_REPORT_UPLOAD.md).
+- [Set up report upload through ARIA Web Services](ARIA_WEB_SERVICES_SETUP.md).
+- [ARIA report upload: routes, FHIR setup, and receipts](ARIA_REPORT_UPLOAD.md).
 
 ## Connect and validate
 

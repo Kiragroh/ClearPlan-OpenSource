@@ -276,6 +276,7 @@
       <DependentUpon>PlanSelectView.xaml</DependentUpon>
     </Compile>
     <Compile Include="MainView.AriaUpload.cs" />
+    <Compile Include="MainView.AriaWebService.cs" />
     <Compile Include="MainView.ReviewLog.cs" />
     <Compile Include="Review\EsapiReviewLog.cs" />
     <Compile Include="Review\ClinicalReviewWorkspaceHost.ReviewLog.cs" />
@@ -326,6 +327,7 @@
     <Content Include="Distribution\IsodoseDisplay.json"><TargetPath>IsodoseDisplay.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\CtCompatibility.json"><TargetPath>CtCompatibility.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\LocalPlanRules.json"><TargetPath>LocalPlanRules.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="Distribution\AriaUpload.WebService.example.json"><TargetPath>AriaUpload.WebService.example.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\AriaUpload.example.json"><TargetPath>AriaUpload.example.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\FieldNamingRules.json"><TargetPath>FieldNamingRules.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\CHANGELOG.md">

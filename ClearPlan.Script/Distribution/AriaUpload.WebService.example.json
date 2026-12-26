@@ -1,0 +1,15 @@
+{
+  "SchemaVersion": 1,
+  "Enabled": false,
+  "Route": "WebService",
+  "GatewayUrl": "",
+  "GatewayCertificateSha256": "",
+  "GatewayWindowsAuthentication": true,
+  "GatewayUserDomain": "",
+  "GatewayLocalTimeAsUtc": false,
+  "CredentialEnvironmentVariable": "ARIA_GATEWAY_API_KEY",
+  "CredentialEnvFilePath": "",
+  "DocumentTypeDisplay": "",
+  "TimeoutSeconds": 45,
+  "DocumentDateSafetyMinutes": 0
+}

@@ -95,12 +95,11 @@ Leave optional ARIA upload disabled during read-only acceptance: this separate
 patient-record write requires local approval and integration testing;
 see [ARIA report upload](ARIA_REPORT_UPLOAD.md).
 
-For optional document integration, ask Varian/MyVarian support to provision and
-configure FHIR/VAIS if it is not available. Create and commission a local upload
-profile, including the personal ESAPI-user/Practitioner mapping. Clinics may
-instead use their configured Webservice/direct-upload workflow or an eDocPrinter
-profile with exported reports; these routes are not automatic fallbacks of the
-FHIR button. See [document routes and first-time setup](ARIA_REPORT_UPLOAD.md#first-time-setup-choose-and-commission-a-document-route).
+For optional document integration, choose ARIA Web Services
+([step-by-step setup](ARIA_WEB_SERVICES_SETUP.md)) or FHIR. Ask Varian/MyVarian
+support to provision the chosen service if it is not available, and test it with a
+test patient. Clinics may instead use an eDocPrinter profile with exported reports.
+ClearPlan never switches between routes by itself. See [document routes and first-time setup](ARIA_REPORT_UPLOAD.md#first-time-setup-choose-and-commission-a-document-route).
 
 Stage simulator training, protected read-only evaluation, supervised pilot, then
 authorized routine use. The named MPE lead signs acceptance; the TPS administrator

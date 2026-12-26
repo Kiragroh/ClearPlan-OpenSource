@@ -52,14 +52,7 @@ namespace ClearPlan.Core.Integration
                 throw new ArgumentException("A report creation instant is required.");
             if (documentDateUtc.HasValue && (documentDateUtc.Value == default(DateTimeOffset) || documentDateUtc.Value > createdUtc))
                 throw new ArgumentException("The ARIA document date must be valid and no later than report creation.");
-            if (pdfBytes == null || pdfBytes.Length < 5 || pdfBytes.Length > MaximumPdfBytes)
-                throw new ArgumentException("The report PDF must contain between 5 bytes and 20 MiB.");
-
-            // Validate the retained copy so subsequent caller mutation cannot change the gate or hash.
-            this.pdfBytes = (byte[])pdfBytes.Clone();
-            if (this.pdfBytes[0] != '%' || this.pdfBytes[1] != 'P' || this.pdfBytes[2] != 'D' ||
-                this.pdfBytes[3] != 'F' || this.pdfBytes[4] != '-')
-                throw new ArgumentException("The report data does not have a PDF signature.");
+            this.pdfBytes = CopyPdf(pdfBytes);
 
             ReportPatientId = reportPatientId;
             ResolvedPatientId = resolvedPatientId;
@@ -125,6 +118,17 @@ namespace ClearPlan.Core.Integration
             return bound;
         }
 
+        internal static byte[] CopyPdf(byte[] source)
+        {
+            if (source == null || source.Length < 5 || source.Length > MaximumPdfBytes)
+                throw new ArgumentException("The report PDF must contain between 5 bytes and 20 MiB.");
+            // Validate the retained copy so subsequent caller mutation cannot change the gate or hash.
+            var copy = (byte[])source.Clone();
+            if (copy[0] != '%' || copy[1] != 'P' || copy[2] != 'D' || copy[3] != 'F' || copy[4] != '-')
+                throw new ArgumentException("The report data does not have a PDF signature.");
+            return copy;
+        }
+
         private static void ValidateReference(string value, string resourceType)
         {
             if (value == null || value == resourceType + "/." || value == resourceType + "/.." ||
@@ -147,7 +151,7 @@ namespace ClearPlan.Core.Integration
                 throw new ArgumentException(error);
         }
 
-        private static string NormalizeTitle(string value)
+        internal static string NormalizeTitle(string value)
         {
             const string error = "The report title must be a concise PDF name without a path.";
             ValidateText(value, 200, error, true);
@@ -172,7 +176,7 @@ namespace ClearPlan.Core.Integration
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
-        private static void ValidateText(string value, int maximumLength, string error, bool allowEdgeSpaces)
+        internal static void ValidateText(string value, int maximumLength, string error, bool allowEdgeSpaces)
         {
             if (string.IsNullOrWhiteSpace(value) || value.Length > maximumLength || HasUnsafeCharacters(value) ||
                 (!allowEdgeSpaces && value != value.Trim()))

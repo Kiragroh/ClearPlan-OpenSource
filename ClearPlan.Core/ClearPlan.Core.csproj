@@ -68,6 +68,7 @@
     <Compile Include="Integration\AriaReportUploadRequest.cs" />
     <Compile Include="Integration\AriaDocumentDatePolicy.cs" />
     <Compile Include="Integration\AriaFhirClient.cs" />
+    <Compile Include="Integration\AriaWebServiceClient.cs" />
     <Compile Include="Integration\AriaAttachmentReader.cs" />
     <Compile Include="Integration\AriaOAuthTokenProvider.cs" />
     <Compile Include="Integration\AriaUploadJournal.cs" />

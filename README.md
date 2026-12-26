@@ -69,8 +69,9 @@ suitable authorized host; see [why this distinction matters](docs/native-testing
 ## Safety, privacy, and research scope
 
 Inspection does not modify TPS plans, structures, beams, or dose. Optional ARIA
-report upload is a separate, explicitly configured patient-record write, disabled
-by default. Missing evidence is not a successful check. Geometry illustrations
+report upload through ARIA Web Services ([setup](docs/ARIA_WEB_SERVICES_SETUP.md)) or
+FHIR ([setup](docs/ARIA_REPORT_UPLOAD.md)) is a separate, explicitly configured
+patient-record write, disabled by default. Missing evidence is not a successful check. Geometry illustrations
 are not collision clearance; a rate estimate is not a delivery log.
 
 Public contributions must not contain patient reports, clinical screenshots,

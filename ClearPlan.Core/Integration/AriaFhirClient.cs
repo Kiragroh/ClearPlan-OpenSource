@@ -521,7 +521,7 @@ namespace ClearPlan.Core.Integration
             return value;
         }
 
-        private static async Task<T> AwaitBounded<T>(Task<T> task, CancellationToken cancellation)
+        internal static async Task<T> AwaitBounded<T>(Task<T> task, CancellationToken cancellation)
         {
             var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using (cancellation.Register(() => cancelled.TrySetResult(true)))

@@ -82,9 +82,9 @@ rendering of sampled dose, not recalculation of TPS dose or clinical goals.
 
 Configure protected outputs and test denied/unavailable paths and their actual
 fallback destinations. Identifier-light filenames do not anonymize report contents.
-Leave ARIA upload disabled during read-only acceptance. Provision and commission
-FHIR/VAIS through Varian support, or use the clinic's approved Webservice/direct
-upload or eDocPrinter route; those are not automatic FHIR fallbacks. See [ARIA setup](ARIA_REPORT_UPLOAD.md).
+Leave ARIA upload disabled during read-only acceptance. ClearPlan can send reports
+through ARIA Web Services ([setup](ARIA_WEB_SERVICES_SETUP.md)) or FHIR
+([setup](ARIA_REPORT_UPLOAD.md)); it never switches between them by itself.
 
 Legacy CSVs are not runtime defaults. Convert retained copies with
 `tools/convert-constraint-csvs-to-xlsx.py`, verify record equivalence with

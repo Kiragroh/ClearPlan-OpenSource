@@ -11,12 +11,16 @@ namespace ClearPlan.Core.Integration
     public static class AriaCertificatePolicy
     {
         public static HttpClient CreateClient(Uri endpoint,string certificateSha256,int timeoutSeconds)
+        { return CreateClient(endpoint,certificateSha256,timeoutSeconds,false); }
+
+        /// <summary>Windows credentials of the running user are offered only when a site enables them for this endpoint.</summary>
+        public static HttpClient CreateClient(Uri endpoint,string certificateSha256,int timeoutSeconds,bool useWindowsCredentials)
         {
             if (endpoint==null || endpoint.Scheme!="https" || endpoint.UserInfo.Length!=0)
                 throw new ArgumentException("An explicit HTTPS endpoint is required.");
             // Explicit per-client TLS 1.2 also works in legacy ESAPI/standalone hosts whose
             // process defaults predate SystemDefault. Never change the process-wide policy.
-            var handler=new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false,
+            var handler=new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false, UseDefaultCredentials=useWindowsCredentials,
                 SslProtocols=System.Security.Authentication.SslProtocols.Tls12 };
             handler.ServerCertificateCustomValidationCallback=(request,certificate,chain,errors)=>
                 Validate(endpoint,request.RequestUri,certificateSha256,certificate,errors,

@@ -40,6 +40,40 @@ namespace ClearPlan
                 _vm.ActivePlanningItem!=null && string.Equals(_vm.ActivePlanningItem.PlanningItemId,activePlanName,StringComparison.Ordinal);
         }
 
+        private sealed class PreparedAriaReport
+        {
+            public byte[] Pdf; public string Title; public DateTimeOffset CreatedUtc;
+        }
+
+        /// <summary>Renders the current plan report once; both ARIA routes send exactly these bytes.</summary>
+        private async Task<PreparedAriaReport> PrepareAriaReportAsync(ReviewSnapshot snapshot,ReviewWorkspaceViewModel workspace,string patientId,
+            string interactiveUserId,string activePlanName,string patientLabel,string outputRoot,CancellationToken cancellation)
+        {
+            ShowAriaStatus("ARIA: aktueller Planreport wird vorbereitet …",AnalysisStatusSeverity.Info);
+            var analysis=workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
+            await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
+            cancellation.ThrowIfCancellationRequested();
+            if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
+            foreach(var series in snapshot.DvhSeries)
+            {
+                var selection=workspace.DvhSeries.FirstOrDefault(row=>row.StableId==series.StableId);
+                if(selection!=null) series.Selected=selection.IsSelected;
+            }
+            ClearPlan.Presentation.Views.CollisionView.CaptureReportSweep(workspace.Collision);
+            var document=new ReviewSnapshotReportMapper().Map(snapshot);
+            document.PlanAnalysis=analysis; document.PatientDisplayLabel=patientLabel;
+            ApplyReportOptions(document,workspace);
+            string title="ClearPlan-plan-review-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".pdf";
+            string pdfPath=Path.Combine(outputRoot,title);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            byte[] pdf=new ReportPdf().RenderToBytes(document);
+            // Native image rendering stays on the owner STA; network filesystem I/O does not.
+            await AriaFileWork.RunAsync(()=> {Directory.CreateDirectory(outputRoot); File.WriteAllBytes(pdfPath,pdf);return true;},cancellation);
+            // Keep the report's printed provenance instant. Only the separately disclosed ARIA date may differ.
+            var createdUtc=document.GeneratedUtc.ToUniversalTime();
+            return new PreparedAriaReport { Pdf=pdf, Title=title, CreatedUtc=createdUtc };
+        }
+
         internal async Task HandleSharedAriaUploadAsync(ReviewSnapshot snapshot,ReviewWorkspaceViewModel workspace)
         {
             if(ariaPreparation!=null || sharedReportExportRunning || snapshot==null || workspace==null || !workspace.CanUploadToAria) return;
@@ -63,6 +97,12 @@ namespace ClearPlan
                 ShowAriaStatus("ARIA: Verbindung und Dokumenttyp werden geprüft …",AnalysisStatusSeverity.Info);
                 var config=await AriaUploadConfiguration.LoadAsync(configPath,cancellation);
                 if(!config.Enabled) {ShowAriaStatus("ARIA-Versand ist in der lokalen Konfiguration deaktiviert.",AnalysisStatusSeverity.Warning); return;}
+                if(config.UsesWebService)
+                {
+                    await SendReportThroughWebServiceAsync(config,configPath,snapshot,workspace,patientId,interactiveUserId,activePlanName,
+                        patientLabel,outputRoot,()=>attempted=true,cancellation);
+                    return;
+                }
                 using(var tokenHttp=AriaCertificatePolicy.CreateClient(new Uri(config.TokenUrl),config.TokenCertificateSha256,config.TimeoutSeconds))
                 using(var fhirHttp=AriaCertificatePolicy.CreateClient(new Uri(config.BaseUrl),config.FhirCertificateSha256,config.TimeoutSeconds))
                 {
@@ -77,28 +117,8 @@ namespace ClearPlan
                     if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
                     var patient=await client.ResolvePatientAsync(patientId,config.PatientIdentifierSystem,cancellation);
                     if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
-                    ShowAriaStatus("ARIA: aktueller Planreport wird vorbereitet …",AnalysisStatusSeverity.Info);
-                    var analysis=workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
-                    await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
-                    cancellation.ThrowIfCancellationRequested();
-                    if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
-                    foreach(var series in snapshot.DvhSeries)
-                    {
-                        var selection=workspace.DvhSeries.FirstOrDefault(row=>row.StableId==series.StableId);
-                        if(selection!=null) series.Selected=selection.IsSelected;
-                    }
-                    ClearPlan.Presentation.Views.CollisionView.CaptureReportSweep(workspace.Collision);
-                    var document=new ReviewSnapshotReportMapper().Map(snapshot);
-                    document.PlanAnalysis=analysis; document.PatientDisplayLabel=patientLabel;
-                    ApplyReportOptions(document,workspace);
-                    string title="ClearPlan-plan-review-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".pdf";
-                    string pdfPath=Path.Combine(outputRoot,title);
-                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-                    byte[] pdf=new ReportPdf().RenderToBytes(document);
-                    // Native image rendering stays on the owner STA; network filesystem I/O does not.
-                    await AriaFileWork.RunAsync(()=> {Directory.CreateDirectory(outputRoot); File.WriteAllBytes(pdfPath,pdf);return true;},cancellation);
-                    // Keep the report's printed provenance instant. Only the separately disclosed ARIA date may differ.
-                    var createdUtc=document.GeneratedUtc.ToUniversalTime();
+                    var report=await PrepareAriaReportAsync(snapshot,workspace,patientId,interactiveUserId,activePlanName,patientLabel,outputRoot,cancellation);
+                    byte[] pdf=report.Pdf; string title=report.Title; var createdUtc=report.CreatedUtc;
                     var documentDateUtc=AriaDocumentDatePolicy.Calculate(createdUtc,DateTimeOffset.UtcNow,config.DocumentDateSafetyMinutes);
                     var request=new AriaReportUploadRequest(patientId,patient.Identifier,patient.Reference,snapshot.ActivePlanKey,
                         provider.Reference,type.System,type.Code,type.Display,pdf,title,createdUtc,

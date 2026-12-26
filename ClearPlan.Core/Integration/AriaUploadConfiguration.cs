@@ -13,6 +13,14 @@ namespace ClearPlan.Core.Integration
     {
         public int SchemaVersion { get; set; } = 1;
         public bool Enabled { get; set; }
+        /// <summary>"Fhir" (default) or "WebService" (ARIA Web Services / Gateway InsertDocument).</summary>
+        public string Route { get; set; } = "Fhir";
+        [JsonIgnore] public bool UsesWebService { get { return Route=="WebService"; } }
+        public string GatewayUrl { get; set; }
+        public string GatewayCertificateSha256 { get; set; }
+        public bool GatewayWindowsAuthentication { get; set; } = true;
+        public string GatewayUserDomain { get; set; }
+        public bool GatewayLocalTimeAsUtc { get; set; }
         public string BaseUrl { get; set; }
         public string TokenUrl { get; set; }
         public string ClientId { get; set; }
@@ -40,6 +48,8 @@ namespace ClearPlan.Core.Integration
                 if (value==null || value.SchemaVersion!=1 || value.TimeoutSeconds<5 || value.TimeoutSeconds>120 ||
                     value.DocumentDateSafetyMinutes<0 || value.DocumentDateSafetyMinutes>60 ||
                     !ValidPin(value.FhirCertificateSha256) || !ValidPin(value.TokenCertificateSha256) ||
+                    !ValidPin(value.GatewayCertificateSha256) || (value.Route!="Fhir" && value.Route!="WebService") ||
+                    (!string.IsNullOrEmpty(value.GatewayUserDomain) && !Regex.IsMatch(value.GatewayUserDomain,"\\A[A-Za-z0-9._-]{1,64}\\z")) ||
                     (value.CategoryCode!="PDF" && value.CategoryCode!="TIF")) throw new FormatException();
                 if (!OptionalText(value.CredentialEnvFilePath,1024) ||
                     (!string.IsNullOrEmpty(value.CredentialEnvFilePath) && (value.CredentialEnvFilePath.Contains("://") ||
@@ -49,10 +59,13 @@ namespace ClearPlan.Core.Integration
                     !OptionalText(value.DocumentTypeCode,128) || !OptionalText(value.DocumentTypeDisplay,256) ||
                     !OptionalText(value.PatientIdentifierSystem,512) || !OptionalText(value.ProviderReference,128)) throw new FormatException();
                 if (!string.IsNullOrEmpty(value.BaseUrl)) ValidateHttps(value.BaseUrl,true);
+                if (!string.IsNullOrEmpty(value.GatewayUrl)) ValidateHttps(value.GatewayUrl,true);
                 if (!string.IsNullOrEmpty(value.TokenUrl)) ValidateHttps(value.TokenUrl,false);
                 if (!string.IsNullOrEmpty(value.ProviderReference) &&
                     !Regex.IsMatch(value.ProviderReference,"^Organization/[A-Za-z0-9][A-Za-z0-9.-]{0,63}$")) throw new FormatException();
-                if (value.Enabled && (string.IsNullOrWhiteSpace(value.ClientId) || string.IsNullOrWhiteSpace(value.BaseUrl) ||
+                if (value.Enabled && value.UsesWebService && (string.IsNullOrWhiteSpace(value.GatewayUrl) ||
+                    string.IsNullOrWhiteSpace(value.DocumentTypeDisplay))) throw new FormatException();
+                if (value.Enabled && !value.UsesWebService && (string.IsNullOrWhiteSpace(value.ClientId) || string.IsNullOrWhiteSpace(value.BaseUrl) ||
                     string.IsNullOrWhiteSpace(value.TokenUrl) ||
                     (string.IsNullOrWhiteSpace(value.DocumentTypeCode) && string.IsNullOrWhiteSpace(value.DocumentTypeDisplay)))) throw new FormatException();
                 value.AttachmentReadbackRoots=AriaAttachmentReader.ValidateRoots(value.AttachmentReadbackRoots);

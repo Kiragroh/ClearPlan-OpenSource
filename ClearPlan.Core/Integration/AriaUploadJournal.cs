@@ -36,7 +36,7 @@ namespace ClearPlan.Core.Integration
                         var row=JObject.Parse(line); PreviousState=(string)row["State"]; PreviousResourceReference=(string)row["ResourceReference"];
                     }
                 }
-                if(PreviousState!=null && PreviousState!="Verified" && PreviousState!="Rejected")
+                if(PreviousState!=null && PreviousState!="Verified" && PreviousState!="Accepted" && PreviousState!="Rejected")
                     throw new InvalidOperationException("A prior ARIA upload has an uncertain result. Reconcile it in ARIA before another attempt; the protected receipt was retained.");
                 stream.Position=stream.Length;
             }
@@ -47,8 +47,19 @@ namespace ClearPlan.Core.Integration
             if(request==null || request.ReportPatientId!=patientId || request.ActivePlanKey!=planKey)
                 throw new ArgumentException("The receipt does not match the prepared patient and plan.");
             if(state!="Pending" && state!="Uncertain" && state!="Sent" && state!="Verified" && state!="Rejected") throw new ArgumentException("Unsupported upload receipt state.");
-            var row=new JObject { ["Utc"]=DateTimeOffset.UtcNow.ToString("o"), ["State"]=state,
-                ["PatientReference"]=request.PatientReference,["PdfSha256"]=request.PdfSha256,["ResourceReference"]=resourceReference };
+            Append(new JObject { ["Utc"]=DateTimeOffset.UtcNow.ToString("o"), ["State"]=state,
+                ["PatientReference"]=request.PatientReference,["PdfSha256"]=request.PdfSha256,["ResourceReference"]=resourceReference });
+        }
+        /// <summary>ARIA Web Services receipt. "Accepted" means acknowledged by the service, not read back.</summary>
+        public void Record(string state,AriaWebServiceDocument document)
+        {
+            if(document==null || document.PatientId!=patientId || document.ActivePlanKey!=planKey)
+                throw new ArgumentException("The receipt does not match the prepared patient and plan.");
+            if(state!="Pending" && state!="Uncertain" && state!="Accepted" && state!="Rejected") throw new ArgumentException("Unsupported upload receipt state.");
+            Append(new JObject { ["Utc"]=DateTimeOffset.UtcNow.ToString("o"), ["State"]=state, ["Route"]="WebService", ["PdfSha256"]=document.PdfSha256 });
+        }
+        private void Append(JObject row)
+        {
             var bytes=new UTF8Encoding(false).GetBytes(row.ToString(Newtonsoft.Json.Formatting.None)+"\n");
             lock(fileGate){stream.Write(bytes,0,bytes.Length); stream.Flush(true);}
         }

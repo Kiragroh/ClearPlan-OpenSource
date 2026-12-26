@@ -80,6 +80,7 @@
     <Compile Include="AriaReportUploadTests.cs" />
     <Compile Include="AriaConnectionTests.cs" />
     <Compile Include="AriaFhirClientTests.cs" />
+    <Compile Include="AriaWebServiceTests.cs" />
     <Compile Include="AriaAttachmentReaderTests.cs" />
     <Compile Include="AriaOAuthTests.cs" />
     <Compile Include="ConfigurationHistoryTests.cs" />

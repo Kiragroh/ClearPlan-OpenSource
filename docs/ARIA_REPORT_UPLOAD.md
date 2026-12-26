@@ -12,6 +12,16 @@ plan or change dose, structures, treatment fields, or clinical-goal settings.
 
 ## First-time setup: choose and commission a document route
 
+ClearPlan can send the report in two ways, selected with `Route` in the
+connection JSON:
+
+- **ARIA Web Services** (`WebService`): follow the
+  [step-by-step setup](ARIA_WEB_SERVICES_SETUP.md).
+- **FHIR** (`Fhir`, the default): described on this page.
+
+Both use the same report, confirmation, single send, and local receipts. Only
+FHIR reads the stored document back.
+
 FHIR/VAIS is not installed or enabled by ClearPlan. If the clinic does not yet
 have it, the TPS/ARIA administrator should open a **Varian support ticket via
 [MyVarian](https://www.myvarian.com/login)** requesting installation/configuration
@@ -27,17 +37,18 @@ one route explicitly:
 
 | Route | What the clinic configures |
 |---|---|
-| ClearPlan's **An ARIA senden** action | The FHIR connection JSON below, personal-user Practitioner mapping, document type/category and a separately authorized test upload/readback |
-| Existing **Webservice / direct upload** workflow | A locally commissioned ARIA Oncology Services/Gateway document profile, its authentication, patient association, TemplateName and personal AuthoredBy mapping; use the exported PDF with that workflow |
+| **An ARIA senden** through FHIR | The FHIR connection JSON below, personal-user Practitioner mapping, document type/category and a separately authorized test upload/readback |
+| **An ARIA senden** through ARIA Web Services | Service address, API key, document type and a separately authorized test upload ([setup](ARIA_WEB_SERVICES_SETUP.md)) |
 | **eDocPrinter** | A local printer/import profile for the ClearPlan report, including unambiguous patient-ID extraction, document type, template/author mapping and destination; verify the resulting patient document after an authorized test |
 
-Webservice/Gateway and eDocPrinter are alternatives managed by the clinic, not
-fallback transports implemented by ClearPlan's FHIR button. Do not put Gateway
-endpoints into the FHIR JSON. An exported PDF alone does not establish correct
+ClearPlan never switches from one route to the other by itself. eDocPrinter is
+managed by the clinic and is not part of ClearPlan. An exported PDF alone does not establish correct
 patient, template or author routing. Keep upload disabled until the selected
 profile has been commissioned; do not use direct SQL for document writes.
 
 ## Site configuration
+
+The rest of this page describes the FHIR route unless it says otherwise.
 
 `Paths.AriaUploadConfigJsonPath` in `settings.ini` points to external JSON. An empty
 path disables the action. The path is editable in Settings; the JSON can be
