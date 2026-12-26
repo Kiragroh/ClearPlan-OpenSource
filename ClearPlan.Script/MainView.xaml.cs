@@ -832,6 +832,7 @@ namespace ClearPlan
         {
             document.IncludeBeamEyeViews = workspace.IncludeBeamEyeViews;
             document.HideUnmatched = workspace.HideUnmatched;
+            document.IncludeConfiguredGoals = workspace.IncludeConfiguredGoals;
             document.HiddenStructureIds = workspace.HiddenStructureIds.ToList();
             document.PlanImages = workspace.PlanImages.ApplyToReport(document.PlanImages);
         }

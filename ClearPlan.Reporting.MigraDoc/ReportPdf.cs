@@ -117,7 +117,8 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private PdfSharp.Pdf.PdfDocument RenderPdf(Document report, string pageMark)
         {
-            var pdfRenderer = new PdfDocumentRenderer();
+            // Unicode: arrows, minus sign and units (→, −, ≥) would otherwise drop out of the WinAnsi encoding.
+            var pdfRenderer = new PdfDocumentRenderer(true);
             pdfRenderer.Document = report;
             pdfRenderer.RenderDocument();
             // Source/simulation status repeats in the neutral footer, not as a red page stamp.
@@ -210,12 +211,12 @@ namespace ClearPlan.Reporting.MigraDoc
             ReviewReportDocument data,
             string watermark)
         {
-            var running = section.Headers.Primary.AddParagraph(ReviewReportDocument.ReportTitle + "  /  " + Safe(data.PlanDisplayLabel, "Active plan"));
+            var running = section.Headers.Primary.AddParagraph(ReviewReportDocument.ReportTitle + "  /  " + Safe(data.PlanDisplayLabel, ReviewReportLabels.Text("Active plan")));
             running.Format.Font.Size = 8;
             running.Format.Font.Color = Color.FromRgb(86, 103, 121);
             string identity = data.Synthetic
-                ? "Synthetic demo patient | ID: DEMO-" + Safe(data.ScenarioId, "example")
-                : Safe(data.PatientDisplayLabel, "Name / ID unavailable");
+                ? ReviewLanguage.Label("Synthetischer Demo-Patient | ID: DEMO-", "Synthetic demo patient | ID: DEMO-") + Safe(data.ScenarioId, "example")
+                : Safe(data.PatientDisplayLabel, ReviewLanguage.Label("Name / ID nicht verfügbar", "Name / ID unavailable"));
             var patient = section.Footers.Primary.AddParagraph("Patient: " +
                 System.Text.RegularExpressions.Regex.Replace(identity, @"\s+", " ").Trim());
             patient.Format.Font.Size = 8;
@@ -228,13 +229,13 @@ namespace ClearPlan.Reporting.MigraDoc
                 TabAlignment.Right);
             footer.AddText(
                 "ClearPlan · " +
-                Safe(data.SoftwareVersion, "version unavailable"));
+                Safe(data.SoftwareVersion, ReviewLanguage.Label("Version nicht verfügbar", "version unavailable")));
             footer.AddTab();
             footer.AddText(ReviewLanguage.Label("Seite ", "Page "));
             footer.AddPageField();
             footer.AddText(ReviewLanguage.Label(" von ", " of "));
             footer.AddNumPagesField();
-            var status = section.Footers.Primary.AddParagraph(ReviewLanguage.Text(Safe(watermark, data.ModeLabel)));
+            var status = section.Footers.Primary.AddParagraph(ModeText(Safe(watermark, data.ModeLabel)));
             status.Format.Font.Size = 7;
             status.Format.Font.Color = Color.FromRgb(86, 103, 121);
         }
@@ -249,33 +250,30 @@ namespace ClearPlan.Reporting.MigraDoc
             title.Style = StyleNames.Heading1;
             title.Format.Font.Size = 22;
             title.Format.SpaceBefore = Unit.FromPoint(4);
-            var subtitle = section.AddParagraph(Safe(data.Subtitle, data.ScenarioTitle));
-            subtitle.Format.Font.Size = 11;
+            // The plan is the headline (course · plan ID); an empty plan name never shows an error text.
+            var subtitle = section.AddParagraph(data.Synthetic
+                ? Safe(data.Subtitle, data.ScenarioTitle)
+                : Safe(data.PlanDisplayLabel, Safe(data.Subtitle, data.ScenarioTitle)));
+            subtitle.Format.Font.Size = data.Synthetic ? 11 : 14;
+            subtitle.Format.Font.Bold = !data.Synthetic;
             subtitle.Format.SpaceAfter = Unit.FromMillimeter(3);
 
             Paragraph provenance = section.AddParagraph();
-            provenance.AddFormattedText(data.Synthetic ? "Scenario: " : "Context: ", TextFormat.Bold);
-            provenance.AddText(Safe(data.ScenarioId, "detached review"));
+            provenance.AddFormattedText(data.Synthetic ? ReviewLanguage.Label("Szenario: ", "Scenario: ") : ReviewLanguage.Label("Kontext: ", "Context: "), TextFormat.Bold);
+            provenance.AddText(Safe(data.ScenarioId, ReviewLanguage.Label("losgelöste Prüfung", "detached review")));
             provenance.AddText(" · ");
-            provenance.AddFormattedText("Generated: ", TextFormat.Bold);
-            provenance.AddText(
-                data.GeneratedUtc.ToUniversalTime().ToString(
-                    "yyyy-MM-dd HH:mm 'UTC'",
-                    CultureInfo.InvariantCulture));
+            provenance.AddFormattedText(ReviewLanguage.Label("Erstellt: ", "Generated: "), TextFormat.Bold);
+            provenance.AddText(data.GeneratedUtc == default(DateTimeOffset)
+                ? ReviewLanguage.Label("nicht verfügbar", "unavailable") : FormatLocal(data.GeneratedUtc));
             AddPlanRows(section, data.Plans);
-            AddPqmRows(section, data.VisiblePqmRows());
+            AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
             AddTargetQuality(section, data.PlanAnalysis);
             AddPlanAnalysis(section, data.PlanAnalysis);
             if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
                 section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
-            // Summaries flow together. Do not dedicate a page to one metric row or
-            // an empty optional section; preserve every result and its status.
-            if ((data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) ||
-                (data.FieldRows != null && data.FieldRows.Count > 0))
-            {
-                section.AddPageBreak();
-                if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
-            }
+            // Summaries flow together. PlanCheck follows directly instead of opening
+            // a page of its own (fewer, fuller pages); every result keeps its status.
+            if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
             var planImages = ReviewImageRenderer.VisiblePlanImages(data);
             if (planImages.Any(image => image != null && image.SourceStatus == ReviewStatusCodes.Available))
             {
@@ -283,7 +281,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 AddPlanImagePlate(section, planImages, data.Synthetic,
                     data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(data.ScenarioId, StringComparer.Ordinal));
             }
-            else section.AddParagraph("CT views unavailable; no image pages generated.").Format.Font.Size = 8;
+            else section.AddParagraph(ReviewLanguage.Label("CT-Ansichten nicht verfügbar; keine Bildseiten erzeugt.", "CT views unavailable; no image pages generated.")).Format.Font.Size = 8;
 
             section.AddPageBreak();
             AddHeading(section, "Dose-volume overview | Active plan");
@@ -312,7 +310,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 using (var stream = new System.IO.MemoryStream(data.CollisionPreviewPng))
                 using (var image = System.Drawing.Image.FromStream(stream))
                     collisionImage.Width = Unit.FromCentimeter(Math.Min(22, 12.0 * image.Width / image.Height));
-                var caption = section.AddParagraph(ReviewLanguage.Text(data.CollisionPreviewCaption) ?? "Read-only geometry illustration; not clinical clearance.");
+                var caption = section.AddParagraph(ReviewLanguage.Text(data.CollisionPreviewCaption) ?? ReviewLanguage.Label(
+                    "Nur lesende Geometriedarstellung; keine klinische Freigabe.", "Read-only geometry illustration; not clinical clearance."));
                 caption.Format.Font.Size = 9;
                 caption.Format.SpaceBefore = Unit.FromMillimeter(3);
             }
@@ -329,41 +328,46 @@ namespace ClearPlan.Reporting.MigraDoc
             AddHeading(section, "Delivery and modulation summary");
             if (analysis == null)
             {
-                section.AddParagraph("Plan analysis unavailable - no values have been substituted.");
+                section.AddParagraph(ReviewLanguage.Label("Planauswertung nicht verfügbar – es wurden keine Werte ersetzt.", "Plan analysis unavailable - no values have been substituted."));
                 return;
             }
+            string missing = ReviewLanguage.Label("Nicht verfügbar", "Unavailable");
             Table table = CreateTable(section, 4.2, 4.2, 4.2, 5.2, 5.5);
             AddHeader(table, "Total MU", "MU / Gy per fraction", "PAM [0-1]", "Mean aperture [cm2]", "Small-aperture fraction");
-            SetCells(table.AddRow(), Safe(FormatNumber(analysis.TotalMetersetMu), "Unavailable"), Safe(FormatNumber(analysis.MuPerGy), "Unavailable"),
-                analysis.Pam.HasValue ? FormatNumber(analysis.Pam) : "Unavailable",
-                Safe(FormatNumber(analysis.MeanApertureAreaCm2), "Unavailable"), Safe(FormatNumber(analysis.SmallApertureFraction), "Unavailable"));
+            SetCells(table.AddRow(), Safe(FormatNumber(analysis.TotalMetersetMu), missing), Safe(FormatNumber(analysis.MuPerGy), missing),
+                analysis.Pam.HasValue ? FormatNumber(analysis.Pam) : missing,
+                Safe(FormatNumber(analysis.MeanApertureAreaCm2), missing), Safe(FormatNumber(analysis.SmallApertureFraction), missing));
             Paragraph note = section.AddParagraph(ReviewImageRenderer.PamTargetSummary(analysis) +
-                (analysis.PamWeightingMode == "BeamWeightFactor" ? " | PlanCheck beam weighting. " : " | MU beam weighting. ") +
-                "Small aperture: < " + FormatNumber(analysis.SmallApertureThresholdCm2) + " cm2. Descriptive metrics.");
+                (analysis.PamWeightingMode == "BeamWeightFactor"
+                    ? ReviewLanguage.Label(" | Feldgewichtung wie PlanCheck. ", " | PlanCheck beam weighting. ")
+                    : ReviewLanguage.Label(" | Feldgewichtung nach MU. ", " | MU beam weighting. ")) +
+                ReviewLanguage.Label("Kleine Apertur: < ", "Small aperture: < ") + FormatNumber(analysis.SmallApertureThresholdCm2) +
+                ReviewLanguage.Label(" cm². Beschreibende Kennzahlen.", " cm2. Descriptive metrics."));
             note.Format.Font.Size = 8;
             note.Format.SpaceAfter = Unit.FromPoint(0);
             if (!analysis.Pam.HasValue)
             {
-                var unavailable = section.AddParagraph("PAM unavailable: " + ReviewLanguage.Text(ReviewImageRenderer.PamUnavailableReason(analysis)));
+                var unavailable = section.AddParagraph(ReviewLanguage.Label("PAM nicht verfügbar: ", "PAM unavailable: ") + ReviewLanguage.GermanMessage(ReviewImageRenderer.PamUnavailableReason(analysis)));
                 unavailable.Format.Font.Size = 8;
                 unavailable.Format.SpaceAfter = Unit.FromPoint(0);
             }
-            var normalization = section.AddParagraph("Plan normalization: " +
-                (analysis.PlanNormalizationPercent.HasValue ? FormatNumber(analysis.PlanNormalizationPercent) + " %" : "Unavailable") +
-                ". TPS setting.");
+            var normalization = section.AddParagraph(ReviewLanguage.Label("Plannormierung: ", "Plan normalization: ") +
+                (analysis.PlanNormalizationPercent.HasValue ? FormatNumber(analysis.PlanNormalizationPercent) + " %" : missing) +
+                ReviewLanguage.Label(". Einstellung im TPS.", ". TPS setting."));
             normalization.Format.Font.Size = 8;
             normalization.Format.SpaceAfter = Unit.FromPoint(0);
             Table beams = CreateTable(section, 3.0, 3.0, 2.0, 2.0, 3.5, 3.0, 7.0);
             AddHeader(beams, "Beam", "MLC model", "Layers", "MU", "Nominal MU/min", "Geometry", "Availability note");
             foreach (var beam in analysis.Beams ?? new List<ReviewBeamAnalysis>())
-                SetCells(beams.AddRow(), beam.BeamId, beam.MlcModel, beam.GeometryStatus=="available" ? beam.MlcLayerCount.ToString(CultureInfo.InvariantCulture) : "Unverified",
-                    FormatNumber(beam.MetersetMu), FormatNumber(beam.NominalDoseRateMuPerMin), beam.GeometryStatus,
-                    beam.GeometryStatus == "available" ? "Geometry supplied." : "Physical geometry unverified.");
-            Paragraph doseRate = section.AddParagraph("Nominal MU/min: plan setting, not measured delivery.");
+                SetCells(beams.AddRow(), beam.BeamId, beam.MlcModel, beam.GeometryStatus=="available" ? beam.MlcLayerCount.ToString(CultureInfo.InvariantCulture) : ReviewLanguage.Label("Nicht geprüft", "Unverified"),
+                    FormatNumber(beam.MetersetMu), FormatNumber(beam.NominalDoseRateMuPerMin), ReviewReportLabels.Status(beam.GeometryStatus),
+                    beam.GeometryStatus == "available" ? ReviewLanguage.Label("Geometrie geliefert.", "Geometry supplied.") : ReviewLanguage.Label("Physische Geometrie nicht geprüft.", "Physical geometry unverified."));
+            Paragraph doseRate = section.AddParagraph(ReviewLanguage.Label("Nominale MU/min: Planeinstellung, keine gemessene Bestrahlung.", "Nominal MU/min: plan setting, not measured delivery."));
             doseRate.Format.Font.Size = 8;
             doseRate.Format.SpaceAfter = Unit.FromPoint(0);
             if (!(analysis.Beams ?? new List<ReviewBeamAnalysis>()).Any(HasRateTrajectory))
-                section.AddParagraph("No valid rate trajectory supplied or estimated; empty trajectory plots omitted.").Format.Font.Size = 8;
+                section.AddParagraph(ReviewLanguage.Label("Kein gültiger Dosisratenverlauf geliefert oder geschätzt; leere Verlaufsdiagramme entfallen.",
+                    "No valid rate trajectory supplied or estimated; empty trajectory plots omitted.")).Format.Font.Size = 8;
         }
 
         private void AddTargetQuality(Section section, ReviewPlanAnalysis analysis)
@@ -372,7 +376,7 @@ namespace ClearPlan.Reporting.MigraDoc
             var rows = analysis == null ? new List<ReviewTargetQuality>() : analysis.TargetQuality ?? new List<ReviewTargetQuality>();
             if (rows.Count == 0)
             {
-                section.AddParagraph("PTV quality unavailable: no evaluated target DVH inputs.");
+                section.AddParagraph(ReviewLanguage.Label("PTV-Qualität nicht verfügbar: keine ausgewerteten DVH-Daten des Zielvolumens.", "PTV quality unavailable: no evaluated target DVH inputs."));
                 return;
             }
             else
@@ -386,7 +390,8 @@ namespace ClearPlan.Reporting.MigraDoc
                     if (!string.IsNullOrWhiteSpace(row.Note)) section.AddParagraph(row.StructureId + ": " + ReviewLanguage.Text(row.Note)).Format.Font.Size = 8;
                 }
             }
-            section.AddParagraph("GI: whole EXTERNAL V50 / V100. HI: (D2 - D98) / plan Rx. Rx is the displayed plan prescription.").Format.Font.Size = 8;
+            section.AddParagraph(ReviewLanguage.Label("GI: gesamtes EXTERNAL V50 / V100. HI: (D2 − D98) / Plan-Rx. Rx ist die angezeigte Planverordnung.",
+                "GI: whole EXTERNAL V50 / V100. HI: (D2 - D98) / plan Rx. Rx is the displayed plan prescription.")).Format.Font.Size = 8;
         }
 
         private void AddTargetQualityInputs(Section section, ReviewPlanAnalysis analysis)
@@ -403,8 +408,9 @@ namespace ClearPlan.Reporting.MigraDoc
         private void AddPlanImagePlate(Section section, IList<ReviewPlanImage> images, bool synthetic, bool sharedAnalyticalPhantom)
         {
             AddHeading(section, "CT overview");
-            section.AddParagraph(synthetic ? "Synthetic CT fixture; not a clinical image." :
-                "Isocenter planes from the planning CT. Structures: thin lines; isodoses: thick lines.").Format.Font.Size = 8;
+            section.AddParagraph(synthetic ? ReviewLanguage.Label("Synthetisches CT; kein klinisches Bild.", "Synthetic CT fixture; not a clinical image.") :
+                ReviewLanguage.Label("Isozentrumsebenen aus dem Planungs-CT. Strukturen: dünne Linien; Isodosen: dicke Linien.",
+                    "Isocenter planes from the planning CT. Structures: thin lines; isodoses: thick lines.")).Format.Font.Size = 8;
             var plate = CreateTable(section, 1, 1, 1);
             plate.Borders.Visible = false;
             var titles = plate.AddRow(); var panels = plate.AddRow(); var captions = plate.AddRow();
@@ -416,8 +422,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 var source = images.FirstOrDefault(item => item != null && item.Kind == kinds[i]);
                 if (!ClearPlan.Rendering.PlanImageRenderer.IsRenderable(source))
                 {
-                    panels.Cells[i].AddParagraph("Image unavailable");
-                    captions.Cells[i].AddParagraph(source == null ? "No planning-image snapshot supplied." : source.UnavailableReason ?? "Invalid detached geometry.");
+                    panels.Cells[i].AddParagraph(ReviewLanguage.Label("Bild nicht verfügbar", "Image unavailable"));
+                    captions.Cells[i].AddParagraph(source == null ? ReviewLanguage.Label("Kein Planungsbild geliefert.", "No planning-image snapshot supplied.")
+                        : ReviewLanguage.Text(source.UnavailableReason) ?? ReviewLanguage.Label("Ungültige Bildgeometrie.", "Invalid detached geometry."));
                     continue;
                 }
                 var raster = ClearPlan.Rendering.PlanImageRenderer.RenderFiltered(source, true, true, true, null, false);
@@ -438,7 +445,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 var line = section.AddParagraph();
                 line.Format.Font.Size = 8.5;
                 line.Format.SpaceBefore = Unit.FromPoint(6);
-                line.AddFormattedText(kind == "isodose" ? "Isodoses / plan Rx:  " : "Structures:  ", TextFormat.Bold);
+                line.AddFormattedText(kind == "isodose" ? ReviewLanguage.Label("Isodosen / Plan-Rx:  ", "Isodoses / plan Rx:  ")
+                    : ReviewLanguage.Label("Strukturen:  ", "Structures:  "), TextFormat.Bold);
                 foreach (var key in keys)
                 {
                     var swatch = line.AddFormattedText("\u2014 ", TextFormat.Bold);
@@ -447,14 +455,16 @@ namespace ClearPlan.Reporting.MigraDoc
                         (key.Label ?? "").IndexOf("Gy", StringComparison.OrdinalIgnoreCase) < 0 ? " / " + FormatNumber(key.DoseGy) + " Gy" : "") + "    ");
                 }
             }
-            section.AddParagraph("Shared legend: levels present in at least one plane. No line is added where that dose level is absent. Verify anatomy, dose and contours in the TPS.").Format.Font.Size = 8;
+            section.AddParagraph(ReviewLanguage.Label(
+                "Gemeinsame Legende: Stufen, die in mindestens einer Ebene vorkommen. Fehlt eine Dosisstufe, wird keine Linie ergänzt. Isodosen in Konturfarbe erhalten eine Ausweichfarbe. Anatomie, Dosis und Konturen im TPS prüfen.",
+                "Shared legend: levels present in at least one plane. No line is added where that dose level is absent. Isodoses sharing a contour colour get a substitute colour. Verify anatomy, dose and contours in the TPS.")).Format.Font.Size = 8;
             if (synthetic) section.AddParagraph(sharedAnalyticalPhantom ?
-                "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures." :
-                "Synthetic CT fixture; not the source volume for the BEV DRRs.").Format.Font.Size = 8;
+                ReviewLanguage.Label("Gemeinsames analytisches Phantom für CT, DVH und BEV; keine aus Aperturen berechnete Dosis.", "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures.") :
+                ReviewLanguage.Label("Synthetisches CT; nicht das Quellvolumen der BEV-DRRs.", "Synthetic CT fixture; not the source volume for the BEV DRRs.")).Format.Font.Size = 8;
         }
 
         private static string QualityNumber(double? value)
-        { return value.HasValue ? value.Value.ToString("0.###", CultureInfo.InvariantCulture) : "Unavailable"; }
+        { return value.HasValue ? value.Value.ToString("0.###", CultureInfo.InvariantCulture) : ReviewLanguage.Label("Nicht verfügbar", "Unavailable"); }
 
         private void AddPlanImages(Section section, IList<ReviewPlanImage> images, bool synthetic)
         { AddPlanImagesWithSource(section, images, synthetic, false); }
@@ -475,7 +485,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 if (source == null || source.SourceStatus != ReviewStatusCodes.Available)
                 {
                     panel.Cells[0].AddParagraph("IMAGE UNAVAILABLE");
-                    legend.AddParagraph(source == null ? "No planning-image snapshot was supplied." : Safe(ReviewLanguage.Text(source.UnavailableReason), "Image extraction did not provide usable pixels."));
+                    legend.AddParagraph(source == null ? ReviewLanguage.Label("Kein Planungsbild geliefert.", "No planning-image snapshot was supplied.")
+                    : Safe(ReviewLanguage.Text(source.UnavailableReason), ReviewLanguage.Label("Die Bildübernahme lieferte keine verwendbaren Pixel.", "Image extraction did not provide usable pixels.")));
                     continue;
                 }
                 try
@@ -527,7 +538,7 @@ namespace ClearPlan.Reporting.MigraDoc
             var beams = analysis == null ? new List<ReviewBeamAnalysis>() : analysis.Beams ?? new List<ReviewBeamAnalysis>();
             if (beams.Count == 0)
             {
-                if (includeBeamEyeViews) section.AddParagraph("BEV unavailable - no detached beam geometry.").Format.Font.Size = 8;
+                if (includeBeamEyeViews) section.AddParagraph(ReviewLanguage.Label("BEV nicht verfügbar – keine Feldgeometrie.", "BEV unavailable - no detached beam geometry.")).Format.Font.Size = 8;
                 if (fieldRows != null && fieldRows.Count > 0) AddFieldRows(section, fieldRows);
                 return;
             }
@@ -544,7 +555,8 @@ namespace ClearPlan.Reporting.MigraDoc
                     .Any(sample => sample != null && IsFiniteNonnegative(sample.ApertureAreaCm2));
                 if (!hasTraces && (!includeBeamEyeViews || !state.ImageAvailable))
                 {
-                    if (includeBeamEyeViews) unavailable.Add(Safe(beam.BeamId, "Beam") + " · " + ReviewImageRenderer.StartAngles(cp) + " DRR and trajectories unavailable.");
+                    if (includeBeamEyeViews) unavailable.Add(Safe(beam.BeamId, ReviewReportLabels.Text("Beam")) + " · " + ReviewImageRenderer.StartAngles(cp) +
+                        ReviewLanguage.Label(" DRR und Verläufe nicht verfügbar.", " DRR and trajectories unavailable."));
                     continue;
                 }
                 section.AddPageBreak(); AddHeading(section, ReviewLanguage.Label("Feldübersicht | ", "Field review | ") + Safe(beam.BeamId, "Beam"));
@@ -554,8 +566,9 @@ namespace ClearPlan.Reporting.MigraDoc
                     namingPrinted = true;
                 }
                 var introduction = section.AddParagraph(includeBeamEyeViews
-                    ? "Beam's-eye view: field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field."
-                    : "Control-point trajectories | Whole field");
+                    ? ReviewLanguage.Label("Beam's-Eye-View: Feldstart · exakt CP 0 · keine über den Bogen integrierte Fluenz. Kontrollpunktverläufe: gesamtes Feld.",
+                        "Beam's-eye view: field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field.")
+                    : ReviewLanguage.Label("Kontrollpunktverläufe | Gesamtes Feld", "Control-point trajectories | Whole field"));
                 introduction.Format.Font.Size = 8;
                 introduction.Format.KeepWithNext = true;
                 introduction.Format.SpaceAfter = Unit.FromMillimeter(2);
@@ -573,14 +586,19 @@ namespace ClearPlan.Reporting.MigraDoc
                     image.Width = Unit.FromCentimeter(panel.Columns[0].Width.Centimeter - 0.3);
                     image.LockAspectRatio = true;
                 }
-                else left.AddParagraph(includeBeamEyeViews ? "DRR unavailable - no valid field-start image supplied." : "Beam imagery omitted by report option.");
+                else left.AddParagraph(includeBeamEyeViews
+                    ? ReviewLanguage.Label("DRR nicht verfügbar – kein gültiges Bild zum Feldstart.", "DRR unavailable - no valid field-start image supplied.")
+                    : ReviewLanguage.Label("Feldbilder per Reportoption ausgelassen.", "Beam imagery omitted by report option."));
                 if (includeBeamEyeViews) left.AddParagraph(ReviewImageRenderer.StartAngles(cp)).Format.Font.Size = 8;
                 var traces = right.AddImage(ReviewImageRenderer.ControlPointTraces(beam));
                 traces.Width = Unit.FromCentimeter(panel.Columns[1].Width.Centimeter - 0.3);
                 traces.LockAspectRatio = true;
                 right.AddParagraph(RateEstimateNote(beam)).Format.Font.Size = 7.5;
-                var note = section.AddParagraph("Nominal MU/min is a field setting, not a trajectory. Estimated plan trajectory: dashed; supplied plan values: solid. Not measured delivery. " +
-                    "Estimate uses PlanCheck-style segment averages; excludes acceleration, leaf/jaw motion, ramping and holds. CP index is not time.");
+                var note = section.AddParagraph(ReviewLanguage.Label(
+                    "Nominale MU/min ist eine Feldeinstellung, kein Verlauf. Geschätzter Planverlauf: gestrichelt; gelieferte Planwerte: durchgezogen. Keine gemessene Bestrahlung. " +
+                    "Die Schätzung nutzt Segmentmittelwerte wie PlanCheck; ohne Beschleunigung, Lamellen- und Blendenbewegung, Rampen und Pausen. Der CP-Index ist keine Zeit.",
+                    "Nominal MU/min is a field setting, not a trajectory. Estimated plan trajectory: dashed; supplied plan values: solid. Not measured delivery. " +
+                    "Estimate uses PlanCheck-style segment averages; excludes acceleration, leaf/jaw motion, ramping and holds. CP index is not time."));
                 note.Format.Font.Size = 7.5;
                 note.Format.SpaceBefore = Unit.FromMillimeter(1);
                 note.Format.SpaceAfter = Unit.FromPoint(0);
@@ -598,10 +616,14 @@ namespace ClearPlan.Reporting.MigraDoc
             var samples = beam.ControlPoints ?? new List<ReviewControlPointSample>();
             bool estimated = beam.DoseRateEstimateStatus == "Estimated" && samples.Any(cp => cp != null && IsFiniteNonnegative(cp.EstimatedDoseRateMuPerMin));
             return estimated
-                ? string.Format(CultureInfo.InvariantCulture, "Estimate profile: {0}; gantry assumption: {1:0.##} deg/s; estimated duration: {2:0.0} s. Configured assumptions require local verification.",
-                    Safe(beam.DoseRateEstimateProfile, "unspecified"), beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond, beam.EstimatedBeamDurationSeconds)
+                ? string.Format(CultureInfo.InvariantCulture, ReviewLanguage.Label(
+                        "Schätzprofil: {0}; Gantry-Annahme: {1:0.##} °/s; geschätzte Dauer: {2:0.0} s. Konfigurierte Annahmen lokal prüfen.",
+                        "Estimate profile: {0}; gantry assumption: {1:0.##} deg/s; estimated duration: {2:0.0} s. Configured assumptions require local verification."),
+                    Safe(beam.DoseRateEstimateProfile, ReviewLanguage.Label("nicht angegeben", "unspecified")), beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond, beam.EstimatedBeamDurationSeconds)
                 : samples.Any(cp => cp != null && IsFiniteNonnegative(cp.PlannedDoseRateMuPerMin))
-                    ? "Supplied plan values; no measured delivery timing." : "Rate estimate unavailable; check machine profile and native input completeness.";
+                    ? ReviewLanguage.Label("Gelieferte Planwerte; keine gemessenen Bestrahlungszeiten.", "Supplied plan values; no measured delivery timing.")
+                    : ReviewLanguage.Label("Dosisratenschätzung nicht verfügbar; Maschinenprofil und Vollständigkeit der Eingangsdaten prüfen.",
+                        "Rate estimate unavailable; check machine profile and native input completeness.");
         }
 
         private static bool IsFiniteNonnegative(double? value)
@@ -644,7 +666,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 SetCells(
                     target,
                     row.DisplayLabel,
-                    FormatUtc(row.CreatedUtc),
+                    FormatLocal(row.CreatedUtc),
                     FormatNumber(row.DosePerFractionGy),
                     FormatNumber(row.TotalDoseGy),
                     FormatNumber(row.FractionCount),
@@ -656,41 +678,109 @@ namespace ClearPlan.Reporting.MigraDoc
             Section section,
             IList<ReviewReportPqmRow> rows)
         {
-            AddHeading(section, "Plan quality metrics (PQM)");
-            if(rows==null || rows.Count==0)
+            AddGoalRows(section, rows, null, null);
+        }
+
+        /// <summary>
+        /// Clinical goals grouped by origin (Eclipse Clinical Goals, configured goals, default rule),
+        /// ordered by priority within each group. Values and statuses are printed as supplied.
+        /// </summary>
+        private void AddGoalRows(
+            Section section,
+            IList<ReviewReportPqmRow> rows,
+            IList<ReviewReportSourceRow> sources,
+            string sourceNote)
+        {
+            AddHeading(section, "Clinical goals");
+            if (!string.IsNullOrWhiteSpace(sourceNote)) Note(section, sourceNote);
+            var ordered = ReviewGoalPresentation.Order((rows ?? new List<ReviewReportPqmRow>()).Where(row => row != null),
+                row => row.SourceLabel, row => row.StableId, row => row.Priority);
+            string eclipseNote = EclipseGoalNote(ordered, sources);
+            if (ordered.Count == 0)
             {
-                section.AddParagraph("PQM not evaluated: no visible confirmed objectives. Not a passed review.");
+                Note(section, ReviewLanguage.Label(
+                    "Keine klinischen Ziele vorhanden: weder in Eclipse hinterlegt noch aus der Konfiguration zugeordnet. Das ist keine bestandene Prüfung.",
+                    "No clinical goals: none assigned in Eclipse and none matched from the configuration. This is not a passed review."));
+                if (eclipseNote != null) Note(section, eclipseNote);
                 return;
             }
-            bool hasVariation = rows.Any(row => row.Variation.HasValue);
-            Table table = hasVariation ? CreateTable(section, 7.2, 3.4, 4.0, 3.2, 3.2, 6.3) :
-                CreateTable(section, 7.2, 3.4, 4.0, 3.2, 6.3);
-            var headings = new List<string> { "Template structure → matched structure", "Objective", "Goal" };
-            if (hasVariation) headings.Add("Variation");
-            headings.Add("Achieved"); headings.Add("Status");
+            if (eclipseNote != null)
+                Note(section, eclipseNote + GoalFallbackSuffix());
+            bool hasPriority = ordered.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
+            bool hasVariation = ordered.Any(row => row.Variation.HasValue);
+            var widths = new List<double>();
+            var headings = new List<string>();
+            if (hasPriority) { widths.Add(1.5); headings.Add("Prio."); }
+            widths.AddRange(new[] { 7.2, 3.4, 4.0 });
+            headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
+            if (hasVariation) { widths.Add(3.2); headings.Add("Variation"); }
+            widths.Add(3.2); headings.Add("Achieved");
+            widths.Add(6.3); headings.Add("Status");
+            Table table = CreateTable(section, widths.ToArray());
             AddHeader(table, headings.ToArray());
-            foreach (ReviewReportPqmRow row in rows ??
-                     new List<ReviewReportPqmRow>())
+            string group = null;
+            foreach (ReviewReportPqmRow row in ordered)
             {
+                string kind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
+                if (kind != group)
+                {
+                    // Origin as a quiet group line: bold text, no shading.
+                    group = kind;
+                    Row caption = table.AddRow();
+                    caption.KeepWith = 1;
+                    caption.Cells[0].MergeRight = headings.Count - 1;
+                    var text = caption.Cells[0].AddParagraph();
+                    text.AddFormattedText(ReviewGoalPresentation.SourceCaption(kind), TextFormat.Bold);
+                    text.Format.Font.Size = 8;
+                    text.Format.Font.Color = Color.FromRgb(18, 48, 70);
+                }
                 Row target = table.AddRow();
-                var values = new List<string> {
-                    row.TemplateStructure == row.ResolvedStructureId ? row.TemplateStructure :
-                        Safe(row.TemplateStructure, "-") + " → " + Safe(row.ResolvedStructureId, "Unmatched"),
-                    row.Objective,
-                    row.Goal.HasValue ? Safe(row.Comparator, "") + " " + FormatValue(row.Goal, row.Unit) :
-                        ReviewLanguage.Label("Nicht festgelegt", "Not configured") };
+                var values = new List<string>();
+                if (hasPriority) values.Add(Safe(row.Priority, "–"));
+                values.Add(row.TemplateStructure == row.ResolvedStructureId ? row.TemplateStructure :
+                    Safe(row.TemplateStructure, "-") + " → " + Safe(row.ResolvedStructureId, ReviewReportLabels.Status("unmatched")));
+                values.Add(row.Objective);
+                values.Add(row.Goal.HasValue ? Safe(row.Comparator, "") + " " + FormatValue(row.Goal, row.Unit) :
+                    ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
                 if (hasVariation) values.Add(FormatValue(row.Variation, row.Unit));
                 values.Add(FormatValue(row.AchievedValue, row.Unit));
                 values.Add(StatusWithSeverity(row.Status, row.Severity == "info" ? null : row.Severity) +
                     (string.IsNullOrWhiteSpace(ReviewImageRenderer.PqmUnavailableReason(row)) ? "" : "\n" + ReviewLanguage.Text(ReviewImageRenderer.PqmUnavailableReason(row))));
                 SetCells(target, values.ToArray());
-                ShadeStatus(target.Cells[values.Count - 1], row.Status);
+                MarkStatus(target.Cells[values.Count - 1], row.Status);
             }
-            if (rows.Any(row => row.Status == ReviewStatusCodes.NotEvaluated))
-            {
-                var note = section.AddParagraph("Not evaluated is not passed. Available measurements use the current plan dose without scaling.");
-                note.Format.Font.Size = 8;
-            }
+            if (ordered.Any(row => row.Status == ReviewStatusCodes.NotEvaluated))
+                Note(section, ReviewLanguage.Label(
+                    "„Nicht bewertet“ gilt nicht als erfüllt. Messwerte beziehen sich auf die aktuelle Plandosis ohne Skalierung.",
+                    "Not evaluated is not passed. Available measurements use the current plan dose without scaling."));
+        }
+
+        internal static string GoalFallbackSuffix()
+        {
+            return ReviewLanguage.Label(" Ersatzweise gelten die übrigen Zielvorgaben unten.", " The remaining goals below apply instead.");
+        }
+
+        internal static string EclipseGoalNote(IList<ReviewReportPqmRow> rows, IList<ReviewReportSourceRow> sources)
+        {
+            if (rows.Any(row => ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId) == ReviewGoalPresentation.EclipseKind)) return null;
+            var eclipse = (sources ?? new List<ReviewReportSourceRow>()).FirstOrDefault(source => source != null &&
+                (source.StableId == "source-eclipse-goals" || source.SourceCode == "eclipse-clinical-goals"));
+            // "available" with no visible row means the rows are hidden by the report filter, not absent.
+            if (eclipse == null || eclipse.Status == ReviewStatusCodes.Available) return null;
+            if (eclipse.Status == ReviewStatusCodes.NotConfigured)
+                return ReviewLanguage.Label("In Eclipse sind für diesen Plan keine Clinical Goals hinterlegt.", "No Eclipse Clinical Goals are assigned to this plan.");
+            // The interface returned nothing (null): no goals delivered, which is not a read error.
+            if (eclipse.Status == ReviewStatusCodes.NotEvaluated)
+                return ReviewLanguage.Label("Eclipse hat für diesen Plan keine Clinical Goals geliefert.", "Eclipse returned no Clinical Goals for this plan.");
+            return ReviewLanguage.Label("Eclipse Clinical Goals konnten nicht gelesen werden; es wurde kein Ergebnis übernommen.",
+                "Eclipse Clinical Goals could not be read; no result was taken over.");
+        }
+
+        private static void Note(Section section, string text)
+        {
+            var note = section.AddParagraph(text);
+            note.Format.Font.Size = 8;
+            note.Format.SpaceAfter = Unit.FromPoint(2);
         }
 
         private void AddPlanCheckRows(
@@ -717,7 +807,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     StatusWithSeverity(row.Status, row.Severity),
                     row.CheckCode,
                     ReviewLanguage.Text(row.Category));
-                ShadeStatus(target.Cells[1], row.Status);
+                MarkStatus(target.Cells[1], row.Status);
             }
         }
 
@@ -761,8 +851,8 @@ namespace ClearPlan.Reporting.MigraDoc
                     row.SuggestedName,
                     ReviewReportLabels.Status(row.IdStatus),
                     ReviewReportLabels.Status(row.NameStatus));
-                ShadeStatus(target.Cells[6], row.IdStatus);
-                ShadeStatus(target.Cells[7], row.NameStatus);
+                MarkStatus(target.Cells[6], row.IdStatus);
+                MarkStatus(target.Cells[7], row.NameStatus);
             }
         }
 
@@ -773,7 +863,7 @@ namespace ClearPlan.Reporting.MigraDoc
             AddHeading(section, "Structure mapping");
             if(rows==null || rows.Count==0)
             {
-                section.AddParagraph("No confirmed objective-to-structure assignments in this report.");
+                section.AddParagraph(ReviewLanguage.Label("Keine bestätigten Zuordnungen von Zielen zu Strukturen in diesem Report.", "No confirmed objective-to-structure assignments in this report."));
                 return;
             }
             Table table = CreateTable(section, 10.0, 10.0, 7.3);
@@ -791,7 +881,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     row.TemplateStructure,
                     row.SelectedStructureId,
                     ReviewReportLabels.Status(row.Status));
-                ShadeStatus(target.Cells[2], row.Status);
+                MarkStatus(target.Cells[2], row.Status);
             }
         }
 
@@ -817,8 +907,9 @@ namespace ClearPlan.Reporting.MigraDoc
                     stats == null ? "-" : DvhValue(stats.MaximumDoseGy, stats.MaximumDoseEstimated));
             }
             bool estimates = displayed.Any(row => row.Statistics != null && (row.Statistics.MinimumDoseEstimated || row.Statistics.MeanDoseEstimated || row.Statistics.MaximumDoseEstimated));
-            var note = section.AddParagraph("Dose in Gy. D98 / D50 / D2: dose at 98% / 50% / 2% volume. " +
-                (estimates ? "~: estimated statistic; " : "") + "-: unavailable. Selected curves are plotted.");
+            var note = section.AddParagraph(ReviewLanguage.Label(
+                "Dosis in Gy. D98 / D50 / D2: Dosis bei 98 % / 50 % / 2 % Volumen. " + (estimates ? "~: geschätzter Wert; " : "") + "-: nicht verfügbar. Dargestellt sind die ausgewählten Kurven.",
+                "Dose in Gy. D98 / D50 / D2: dose at 98% / 50% / 2% volume. " + (estimates ? "~: estimated statistic; " : "") + "-: unavailable. Selected curves are plotted."));
             note.Format.Font.Size = 8;
         }
 
@@ -895,6 +986,21 @@ namespace ClearPlan.Reporting.MigraDoc
             }
         }
 
+        /// <summary>Status cell: symbol and colour, so the result also reads in greyscale print.</summary>
+        private void MarkStatus(Cell cell, string status)
+        {
+            ShadeStatus(cell, status);
+            string glyph = StatusGlyphs.For(status);
+            if (glyph == null) return;
+            var paragraph = cell.Elements.Count > 0 ? cell.Elements[0] as Paragraph : null;
+            if (paragraph == null) paragraph = cell.AddParagraph();
+            var image = new global::MigraDoc.DocumentObjectModel.Shapes.Image(glyph);
+            image.Height = Unit.FromMillimeter(2.7);
+            image.LockAspectRatio = true;
+            paragraph.Elements.InsertObject(0, image);
+            paragraph.Elements.InsertObject(1, new Text("\u00a0"));
+        }
+
         private void ShadeStatus(Cell cell, string status)
         {
             switch ((status ?? string.Empty).ToLowerInvariant())
@@ -956,13 +1062,28 @@ namespace ClearPlan.Reporting.MigraDoc
                 : string.Empty;
         }
 
-        private string FormatUtc(DateTimeOffset? value)
+        /// <summary>
+        /// Local date and time as the reader expects it. A value without a time of day
+        /// (00:00 in UTC or local time) shows the date only, never a placeholder time.
+        /// </summary>
+        internal static string FormatLocal(DateTimeOffset? value)
         {
-            return value.HasValue
-                ? value.Value.ToUniversalTime().ToString(
-                    "yyyy-MM-dd HH:mm",
-                    CultureInfo.InvariantCulture)
-                : string.Empty;
+            if (!value.HasValue || value.Value == default(DateTimeOffset)) return string.Empty;
+            DateTimeOffset local = value.Value.ToLocalTime();
+            bool english = ReviewLanguage.Code == "en";
+            string date = local.ToString(english ? "yyyy-MM-dd" : "dd.MM.yyyy", CultureInfo.InvariantCulture);
+            bool dateOnly = value.Value.UtcDateTime.TimeOfDay == TimeSpan.Zero || local.TimeOfDay == TimeSpan.Zero;
+            return dateOnly ? date : date + (english ? " " : ", ") + local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Report mode and watermark constants are English in the data; show them in the report language.</summary>
+        internal static string ModeText(string value)
+        {
+            if (string.Equals(value, ReviewSnapshotReportMapper.SyntheticWatermark, StringComparison.Ordinal))
+                return ReviewLanguage.Label("SYNTHETISCHE DEMONSTRATION – NICHT FÜR DEN KLINISCHEN EINSATZ", value);
+            if (string.Equals(value, "ACTIVE PLAN REVIEW - NOT AN APPROVAL", StringComparison.Ordinal))
+                return ReviewLanguage.Label("PRÜFUNG DES AKTIVEN PLANS – KEINE FREIGABE", value);
+            return ReviewLanguage.Text(value);
         }
 
         private string Safe(string value, string fallback)

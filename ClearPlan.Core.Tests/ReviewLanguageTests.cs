@@ -99,8 +99,8 @@ namespace ClearPlan.Core.Tests
                     TestAssert.True(html.Contains("<h1>Plan Quality Report</h1>"));
                     TestAssert.True(html.Contains("<h2>" + (code == "en" ? "Clinical goals" : "Klinische Ziele") + "</h2>"));
                     TestAssert.True(html.Contains("<th scope=\"col\">" + (code == "en" ? "Message" : "Meldung") + "</th>"));
-                    TestAssert.True(html.Contains("class=\"status pass\">" + (code == "en" ? "Met" : "Erfüllt") + "</span>"));
-                    TestAssert.True(html.Contains("class=\"status fail\">" + (code == "en" ? "Not met" : "Nicht erfüllt") + "</span>"));
+                    TestAssert.True(html.Contains("class=\"status pass\"><span class=\"glyph\" aria-hidden=\"true\">✔</span> " + (code == "en" ? "Met" : "Erfüllt") + "</span>"));
+                    TestAssert.True(html.Contains("class=\"status fail\"><span class=\"glyph\" aria-hidden=\"true\">✖</span> " + (code == "en" ? "Not met" : "Nicht erfüllt") + "</span>"));
                     AssertReportLanguageIdentities(html);
                     TestAssert.Equal(guiCode, ClearPlan.Core.Localization.ReviewLanguage.Code, "HTML scope must restore the GUI language.");
 

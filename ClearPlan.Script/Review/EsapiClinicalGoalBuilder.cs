@@ -31,7 +31,7 @@ namespace ClearPlan.Review
             }
 
             source = CreateSource(ReviewStatusCodes.Unavailable,
-                "Eclipse clinical goals could not be read; no successful evaluation is inferred.");
+                "Eclipse Clinical Goals konnten nicht gelesen werden; es wird kein bestandenes Ergebnis angenommen.");
             if (planningItem == null)
             {
                 return new List<ReviewPqmRow>();
@@ -67,7 +67,7 @@ namespace ClearPlan.Review
             if (goals == null)
             {
                 source = CreateSource(ReviewStatusCodes.NotEvaluated,
-                    "No assigned Eclipse Clinical Goals were returned by the API (null). RefDB goals remain a separate source; no native goal result is inferred.");
+                    "Die Schnittstelle hat keine Eclipse Clinical Goals geliefert (null). Ersatzweise gelten die RefDB-Zielvorgaben; es wird kein Eclipse-Ergebnis angenommen.");
                 return rows;
             }
 
@@ -77,7 +77,7 @@ namespace ClearPlan.Review
             var usedIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (ClinicalGoal goal in goals)
             {
-                string structure = Safe(goal.StructureId, "Unassigned structure");
+                string structure = Safe(goal.StructureId, "Struktur nicht zugeordnet");
                 bool matched = !string.IsNullOrWhiteSpace(goal.StructureId) &&
                     available.Contains(goal.StructureId) && structure == goal.StructureId;
                 string objective = Safe(goal.ObjectiveAsString, goal.MeasureType.ToString());
@@ -139,29 +139,42 @@ namespace ClearPlan.Review
                     Unit = unit,
                     Status = status.Status,
                     Severity = status.Severity,
-                    SourceLabel = "Eclipse Clinical Goals: assigned plan objectives",
-                    MappingDescription = matched ? "Native assignment" : "Unresolved or empty",
+                    Priority = ReviewGoalPresentation.PriorityLabel(goal.Priority.ToString()),
+                    SourceLabel = ReviewGoalPresentation.EclipseSourceLabel,
+                    MappingDescription = matched ? "Zuordnung in Eclipse" : "Nicht zugeordnet oder leer",
+                    // German base text; the English report translates the fixed fragments (ReviewLanguage.en.json).
                     Explanation = Safe(string.Format(CultureInfo.InvariantCulture,
-                        "Eclipse Clinical Goals; structure: {0} ({1}); objective: {2}; " +
-                        "achieved: {3}; variation: {4}; native evaluation: {5}.{6}",
-                        structure, matched ? "exact match" : "unresolved or empty", objective,
-                        Safe(goal.ActualValueAsString, "not available"),
-                        Safe(goal.VariationAcceptableAsString, "not specified"),
-                        goal.EvaluationResult, incomplete
-                            ? " Numeric projection incomplete: explicit compatible units required; native text retained."
-                            : string.Empty), "Native Eclipse clinical goal.")
+                        "Eclipse Clinical Goal; Struktur: {0} ({1}); Ziel: {2}; " +
+                        "Istwert: {3}; Variation: {4}; Bewertung in Eclipse: {5}.{6}",
+                        structure, matched ? "exakte Zuordnung" : "nicht zugeordnet oder leer", objective,
+                        Safe(goal.ActualValueAsString, "nicht verfügbar"),
+                        Safe(goal.VariationAcceptableAsString, "nicht angegeben"),
+                        EvaluationText(goal.EvaluationResult), incomplete
+                            ? " Zahlenwerte unvollständig: passende Einheiten fehlen; Originaltext aus Eclipse beibehalten."
+                            : string.Empty), "Eclipse Clinical Goal.")
                 });
             }
 
             source = rows.Count == 0
                 ? CreateSource(ReviewStatusCodes.NotConfigured,
-                    "No Eclipse clinical goals are assigned to the active planning item; no successful evaluation is inferred.")
+                    "In Eclipse sind für diesen Plan keine Clinical Goals hinterlegt; es wird kein bestandenes Ergebnis angenommen.")
                 : CreateSource(ReviewStatusCodes.Available,
                     rows.Count.ToString(CultureInfo.InvariantCulture) +
-                    " native Eclipse clinical goal(s) read, separately from RefDB constraints. " +
+                    " Eclipse Clinical Goal(s) gelesen; sie gelten vor den RefDB-Zielvorgaben (diese nur auf Wunsch in der GUI). " +
                     rows.Count(item => item.Status == ReviewStatusCodes.NotEvaluated)
-                        .ToString(CultureInfo.InvariantCulture) + " row(s) not evaluated or not structurally resolved.");
+                        .ToString(CultureInfo.InvariantCulture) + " Zeile(n) nicht bewertet oder keiner Struktur zugeordnet.");
             return rows;
+        }
+
+        private static string EvaluationText(GoalEvalResult status)
+        {
+            switch (status)
+            {
+                case GoalEvalResult.Passed: return "bestanden";
+                case GoalEvalResult.WithinVariationAcceptable: return "zulässige Variation";
+                case GoalEvalResult.Failed: return "nicht bestanden";
+                default: return "nicht bewertet";
+            }
         }
 
         private static ReviewStatusAndSeverity MapStatus(GoalEvalResult status)
@@ -233,7 +246,7 @@ namespace ClearPlan.Review
                 Status = status,
                 Optional = true,
                 UsedFallback = false,
-                PathDisplayLabel = "Active Eclipse Clinical Goals",
+                PathDisplayLabel = "Eclipse Clinical Goals des Plans",
                 Message = message
             };
         }

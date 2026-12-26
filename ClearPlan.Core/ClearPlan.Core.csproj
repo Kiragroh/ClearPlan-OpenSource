@@ -154,6 +154,7 @@
     <Compile Include="Review\ReviewFieldRow.cs" />
     <Compile Include="Review\ReviewPlanRow.cs" />
     <Compile Include="Review\ReviewPqmRow.cs" />
+    <Compile Include="Review\ReviewGoalPresentation.cs" />
     <Compile Include="Review\ReviewSnapshot.cs" />
     <Compile Include="Review\CollisionReportBeam.cs" />
     <Compile Include="Review\ReviewComparison.cs" />
@@ -185,6 +186,7 @@
     <Compile Include="PlanAnalysis\AngularMeterset.cs" />
     <Compile Include="Localization\ReviewLanguage.cs" />
     <EmbeddedResource Include="Localization\ReviewLanguage.en.json"><LogicalName>ClearPlan.ReviewLanguage.en.json</LogicalName><WithCulture>false</WithCulture></EmbeddedResource>
+    <EmbeddedResource Include="Localization\ReviewLanguage.de.json"><LogicalName>ClearPlan.ReviewLanguage.de.json</LogicalName><WithCulture>false</WithCulture></EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

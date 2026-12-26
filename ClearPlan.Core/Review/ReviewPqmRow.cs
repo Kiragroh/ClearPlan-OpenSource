@@ -55,6 +55,8 @@ namespace ClearPlan.Core.Review
         public string Explanation { get; set; }
         [JsonProperty("sourceLabel")] public string SourceLabel { get; set; }
         [JsonProperty("mappingDescription")] public string MappingDescription { get; set; }
+        /// <summary>P1 to P4 or R (report value only); omitted when the source has no priority.</summary>
+        [JsonProperty("priority", NullValueHandling = NullValueHandling.Ignore)] public string Priority { get; set; }
 
         [OnDeserialized]
         internal void RestoreOptionalCollections(StreamingContext context)

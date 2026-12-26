@@ -20,7 +20,7 @@ namespace ClearPlan.Reporting.MigraDoc
     /// </summary>
     public sealed class HtmlReviewReportRenderer
     {
-        private const string Missing = "Unavailable";
+        private static string Missing { get { return ReviewLanguage.Label("Nicht verfügbar", "Unavailable"); } }
 
         public string Render(ReviewReportDocument document)
         {
@@ -37,9 +37,9 @@ namespace ClearPlan.Reporting.MigraDoc
             html.Append("<title>Plan Quality Report — ").Append(E(document.PlanDisplayLabel)).Append("</title><style>").Append(Styles).Append(CompactStyles).Append("</style></head><body>");
             html.Append("<!-- THESIS: inspect the current detached review without reacquiring plan data. OWN-WORLD: Clinical Blueprint navy headings, teal wayfinding, white evidence tables. STORY: identify the plan, inspect goals and checks, then dose and image evidence. FIRST VIEWPORT: report identity and timestamp above a compact plan table and clinical goals. FORM: precisely scoped report extension of DESIGN.md, code-led. FINISH: regression tests and bounded desktop/mobile review; incumbent DESIGN.md retained. -->");
             html.Append("<div class=\"report\"><header><h1>Plan Quality Report</h1><p class=\"identity\">").Append(E(document.PatientDisplayLabel)).Append(" <span class=\"separator\">/</span> ").Append(E(document.PlanDisplayLabel)).Append("</p>");
-            html.Append("<p class=\"snapshot\">").Append(E(ReviewLanguage.Label("Aktueller Datenstand · ", "Current snapshot · "))).Append(document.GeneratedUtc == default(DateTimeOffset) ? Missing : E(document.GeneratedUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture))).Append("</p>");
-            if (document.Synthetic) html.Append("<p class=\"simulation\">SYNTHETIC DEMONSTRATION — NOT FOR CLINICAL USE</p>");
-            else if (!string.IsNullOrWhiteSpace(document.ModeLabel)) Paragraph(html, ReviewLanguage.Text(document.ModeLabel), "note");
+            html.Append("<p class=\"snapshot\">").Append(E(ReviewLanguage.Label("Aktueller Datenstand · ", "Current snapshot · "))).Append(document.GeneratedUtc == default(DateTimeOffset) ? Missing : E(ReportPdf.FormatLocal(document.GeneratedUtc))).Append("</p>");
+            if (document.Synthetic) html.Append("<p class=\"simulation\">").Append(E(ReviewLanguage.Label("SYNTHETISCHE DEMONSTRATION – NICHT FÜR DEN KLINISCHEN EINSATZ", "SYNTHETIC DEMONSTRATION — NOT FOR CLINICAL USE"))).Append("</p>");
+            else if (!string.IsNullOrWhiteSpace(document.ModeLabel)) Paragraph(html, ReportPdf.ModeText(document.ModeLabel), "note");
             html.Append("<p class=\"note\">").Append(E(ReviewLanguage.Label("Erfasste Prüfdaten · Nur lesend · Keine Behandlungsfreigabe.", "Captured review data · Read-only · Not treatment approval."))).Append("</p></header>");
             html.Append("<nav aria-label=\"").Append(E(ReviewLanguage.Label("Reportabschnitte", "Report sections"))).Append("\"><a href=\"#goals\">").Append(E(ReviewReportLabels.Text("Clinical goals"))).Append("</a><a href=\"#checks\">PlanCheck</a><a href=\"#dvh\">DVH</a><a href=\"#parameters\">").Append(E(ReviewReportLabels.Text("Plan parameters"))).Append("</a><a href=\"#ct\">CT</a>");
             if (document.IncludeBeamEyeViews) html.Append("<a href=\"#bev\">BEV / DRR</a>");
@@ -150,15 +150,38 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void Goals(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "goals", "Clinical goals");
-            var rows = document.VisiblePqmRows();
+            var rows = ReviewGoalPresentation.Order(document.VisiblePqmRows().Where(row => row != null),
+                row => row.SourceLabel, row => row.StableId, row => row.Priority);
+            bool hasEclipse = rows.Any(row => ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId) == ReviewGoalPresentation.EclipseKind);
+            if (!string.IsNullOrWhiteSpace(document.GoalSourceNote())) Paragraph(html, document.GoalSourceNote(), "note");
+            if (rows.Count == 0)
+                Paragraph(html, ReviewLanguage.Label(
+                    "Keine klinischen Ziele vorhanden: weder in Eclipse hinterlegt noch aus der Konfiguration zugeordnet. Das ist keine bestandene Prüfung.",
+                    "No clinical goals: none assigned in Eclipse and none matched from the configuration. This is not a passed review."), "empty");
+            string eclipseNote = ReportPdf.EclipseGoalNote(rows, Rows(document.Sources).ToList());
+            if (eclipseNote != null)
+                Paragraph(html, eclipseNote + (rows.Count == 0 ? "" : ReportPdf.GoalFallbackSuffix()), "note");
+            if (rows.Count == 0) { html.Append("</section>"); return; }
+            bool hasPriority = rows.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
             bool hasVariation = rows.Any(row => row.Variation.HasValue);
-            var headings = new List<string> { "Template structure → matched structure", "Objective", "Goal" };
+            var headings = new List<string>();
+            if (hasPriority) headings.Add("Prio.");
+            headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
             if (hasVariation) headings.Add("Variation");
             headings.Add("Achieved"); headings.Add("Result");
             Table(html, headings.ToArray());
+            string group = null;
             foreach (var row in rows)
             {
+                string kind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
+                if (kind != group)
+                {
+                    group = kind;
+                    html.Append("<tr class=\"goal-source\"><th scope=\"rowgroup\" colspan=\"").Append(headings.Count).Append("\">")
+                        .Append(E(ReviewGoalPresentation.SourceCaption(kind))).Append("</th></tr>");
+                }
                 html.Append("<tr>");
+                if (hasPriority) Cell(html, T(row.Priority, "–"));
                 Cell(html, row.TemplateStructure == row.ResolvedStructureId ? T(row.TemplateStructure) : T(row.TemplateStructure) + " → " + T(row.ResolvedStructureId));
                 Cell(html, row.Objective);
                 Cell(html, row.Goal.HasValue ? T(row.Comparator) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
@@ -204,10 +227,10 @@ namespace ClearPlan.Reporting.MigraDoc
                 Selected = true, Points = row.Points
             }).ToList();
             if (curves.Count > 0)
-                Image(html, ReviewImageRenderer.Dvh(new ReviewReportDocument { DvhSeries = curves }), "DVH · Dose [Gy] / volume [%]", "plot");
-            if (curves.Count == 0) Paragraph(html, "Unavailable — no valid selected or required-target DVH curve in this snapshot.", "empty");
-            Paragraph(html, "D98 / D50 / D2: dose at 98% / 50% / 2% volume. ~: stored estimate.", "note");
-            if (rows.Count > curves.Count) Paragraph(html, "Some curves are unavailable; available statistics remain below.", "note");
+                Image(html, ReviewImageRenderer.Dvh(new ReviewReportDocument { DvhSeries = curves }), ReviewLanguage.Label("DVH · Dosis [Gy] / Volumen [%]", "DVH · Dose [Gy] / volume [%]"), "plot");
+            if (curves.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine gültige ausgewählte oder für das Zielvolumen benötigte DVH-Kurve in diesem Datenstand.", "Unavailable — no valid selected or required-target DVH curve in this snapshot."), "empty");
+            Paragraph(html, ReviewLanguage.Label("D98 / D50 / D2: Dosis bei 98 % / 50 % / 2 % Volumen. ~: gespeicherter Schätzwert.", "D98 / D50 / D2: dose at 98% / 50% / 2% volume. ~: stored estimate."), "note");
+            if (rows.Count > curves.Count) Paragraph(html, ReviewLanguage.Label("Einige Kurven sind nicht verfügbar; die verfügbaren Werte stehen unten.", "Some curves are unavailable; available statistics remain below."), "note");
             Table(html, "Structure", "Volume [cm³]", "Dmin [Gy]", "D98 [Gy]", "Dmean [Gy]", "D50 [Gy]", "Dmax [Gy]", "D2 [Gy]");
             foreach (var row in rows)
             {
@@ -225,19 +248,19 @@ namespace ClearPlan.Reporting.MigraDoc
             Row(html, N(plan.TotalMetersetMu), N(plan.MuPerGy), N(plan.Pam), N(plan.MeanApertureAreaCm2), N(plan.SmallApertureFraction), N(plan.PlanNormalizationPercent));
             EndTable(html, 1, 6);
             Paragraph(html, ReviewImageRenderer.PamTargetSummary(plan) + " · " + T(plan.PamWeightingMode) +
-                (N(plan.Pam) == Missing ? " · " + ReviewLanguage.Text(ReviewImageRenderer.PamUnavailableReason(plan)) : ""), "note");
-            Paragraph(html, "Small aperture: < " + (analysis == null ? Missing : N(plan.SmallApertureThresholdCm2)) + " cm².", "note");
+                (N(plan.Pam) == Missing ? " · " + ReviewLanguage.GermanMessage(ReviewLanguage.Text(ReviewImageRenderer.PamUnavailableReason(plan))) : ""), "note");
+            Paragraph(html, ReviewLanguage.Label("Kleine Apertur: < ", "Small aperture: < ") + (analysis == null ? Missing : N(plan.SmallApertureThresholdCm2)) + " cm².", "note");
             var beams = Rows(plan.Beams).ToList();
             Table(html, "Beam", "Technique / energy", "MU", "PAM", "Mean aperture [cm²]", "Nominal MU/min", "Geometry / availability");
             foreach (var beam in beams) Row(html, beam.BeamId, Join(beam.Technique, beam.EnergyDisplay), N(beam.MetersetMu), N(beam.Pam), N(beam.MeanApertureAreaCm2), N(beam.NominalDoseRateMuPerMin), Join(ReviewLanguage.Text(beam.GeometryStatus), ReviewLanguage.Text(beam.GeometryReason)));
             EndTable(html, beams.Count, 7);
-            Paragraph(html, "Nominal MU/min: plan setting, not measured delivery. PAM / aperture metrics: descriptive.", "note");
+            Paragraph(html, ReviewLanguage.Label("Nominale MU/min: Planeinstellung, keine gemessene Bestrahlung. PAM und Aperturkennzahlen: beschreibend.", "Nominal MU/min: plan setting, not measured delivery. PAM / aperture metrics: descriptive."), "note");
             html.Append("<h3>").Append(E(ReviewReportLabels.Text("Target quality"))).Append("</h3>");
             var targets = Rows(plan.TargetQuality).ToList();
             Table(html, "Target / body", "Plan Rx [Gy]", "Target [cm³]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "Availability / scope");
             foreach (var target in targets) Row(html, Join(target.StructureId, target.BodyStructureId), N(target.ReferenceDoseGy), N(target.TargetVolumeCm3), N(target.PaddickCi), N(target.PlanCheckCi), N(target.GradientIndex), N(target.HomogeneityIndex), ReviewLanguage.Text(target.AvailabilityScope));
             EndTable(html, targets.Count, 8);
-            Paragraph(html, "GI: whole EXTERNAL V50 / V100. HI: (D2 − D98) / plan Rx. Rx is the displayed plan prescription.", "note");
+            Paragraph(html, ReviewLanguage.Label("GI: gesamtes EXTERNAL V50 / V100. HI: (D2 − D98) / Plan-Rx. Rx ist die angezeigte Planverordnung.", "GI: whole EXTERNAL V50 / V100. HI: (D2 − D98) / plan Rx. Rx is the displayed plan prescription."), "note");
             foreach (var warning in Rows(plan.Warnings)) Paragraph(html, ReviewLanguage.Text(warning), "note");
             html.Append("</section>");
         }
@@ -245,7 +268,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void Images(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "ct", "CT overview");
-            Paragraph(html, "Cached orthogonal views. Contours: thin; isodoses: thick.", "note");
+            Paragraph(html, ReviewLanguage.Label("Gespeicherte orthogonale Ansichten. Konturen: dünn; Isodosen: dick. Isodosen in Konturfarbe erhalten eine Ausweichfarbe.", "Cached orthogonal views. Contours: thin; isodoses: thick. Isodoses sharing a contour colour get a substitute colour."), "note");
             var images = ReviewImageRenderer.VisiblePlanImages(document);
             html.Append("<div class=\"ct-images\">");
             foreach (string kind in new[] { "transversal", "coronal", "sagittal" })
@@ -260,7 +283,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     string missingOverlays = ReviewImageRenderer.CtUnavailableOverlays(img);
                     if (!string.IsNullOrWhiteSpace(missingOverlays)) Paragraph(html, missingOverlays, "note");
                 }
-                else Paragraph(html, "Unavailable — " + (img == null ? "no cached view in this snapshot." : T(ReviewLanguage.Text(img.UnavailableReason), "invalid or unavailable cached image.")), "empty");
+                else Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – ", "Unavailable — ") + (img == null ? ReviewLanguage.Label("keine gespeicherte Ansicht in diesem Datenstand.", "no cached view in this snapshot.") : T(ReviewLanguage.Text(img.UnavailableReason), ReviewLanguage.Label("ungültiges oder nicht verfügbares Bild.", "invalid or unavailable cached image."))), "empty");
                 html.Append("</div>");
             }
             html.Append("</div></section>");
@@ -271,33 +294,33 @@ namespace ClearPlan.Reporting.MigraDoc
             Section(html, "bev", document.IncludeBeamEyeViews ? "Beam's-eye views and control-point trajectories" : "Control-point trajectories");
             if (document.Synthetic && document.IncludeBeamEyeViews) Paragraph(html,
                 Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(document.ScenarioId, StringComparer.Ordinal) ?
-                "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures." :
-                "Synthetic orthogonal slices are separate fixtures, not the source volume for the BEV DRRs.", "note");
+                ReviewLanguage.Label("Gemeinsames analytisches Phantom für CT, DVH und BEV; keine aus Aperturen berechnete Dosis.", "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures.") :
+                ReviewLanguage.Label("Synthetische Schnittbilder sind eigene Testbilder, nicht das Quellvolumen der BEV-DRRs.", "Synthetic orthogonal slices are separate fixtures, not the source volume for the BEV DRRs."), "note");
             var beams = document.PlanAnalysis == null ? new List<ReviewBeamAnalysis>() : Rows(document.PlanAnalysis.Beams).ToList();
             foreach (var beam in beams)
             {
                 var cp = ReviewImageRenderer.StartControlPoint(beam);
                 html.Append("<article class=\"field-review\"><h3>").Append(E(ReviewLanguage.Label("Feldübersicht | ", "Field review | "))).Append(E(beam.BeamId)).Append("</h3>");
-                if (document.IncludeBeamEyeViews) Paragraph(html, "Field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field.", "note");
+                if (document.IncludeBeamEyeViews) Paragraph(html, ReviewLanguage.Label("Feldstart · exakt CP 0 · keine über den Bogen integrierte Fluenz. Kontrollpunktverläufe: gesamtes Feld.", "Field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field."), "note");
                 html.Append("<div class=\"field-layout\"><div class=\"field-bev\">");
                 if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic))
                 {
                     Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.Render(beam, cp, cp.BevImage, document.Synthetic, 1500, 1000)), T(beam.BeamId) + " · CP " + cp.Index, "bev-raster");
                     Paragraph(html, ReviewImageRenderer.StartAngles(cp), "note");
                 }
-                else Paragraph(html, document.IncludeBeamEyeViews ? T(beam.BeamId) + " · Field start · CP 0 — DRR unavailable." : "Beam imagery omitted by report option.", "note");
+                else Paragraph(html, document.IncludeBeamEyeViews ? T(beam.BeamId) + ReviewLanguage.Label(" · Feldstart · CP 0 – DRR nicht verfügbar.", " · Field start · CP 0 — DRR unavailable.") : ReviewLanguage.Label("Feldbilder per Reportoption ausgelassen.", "Beam imagery omitted by report option."), "note");
                 html.Append("</div><div class=\"field-traces\">");
-                Image(html, ReviewImageRenderer.ControlPointTraces(beam), "Dose rate above effective aperture area, by control-point index", "parameter-traces");
+                Image(html, ReviewImageRenderer.ControlPointTraces(beam), ReviewLanguage.Label("Dosisrate über effektiver Aperturfläche, je Kontrollpunktindex", "Dose rate above effective aperture area, by control-point index"), "parameter-traces");
                 Paragraph(html, beam.DoseRateEstimateStatus == "Estimated"
-                    ? "Estimate profile: " + T(beam.DoseRateEstimateProfile) + "; gantry assumption: " + N(beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond) + " deg/s; estimated duration: " + N(beam.EstimatedBeamDurationSeconds) + " s. Configured assumptions require local verification."
-                    : "Rate estimate unavailable; check machine profile and native input completeness.", "note");
+                    ? ReviewLanguage.Label("Schätzprofil: ", "Estimate profile: ") + T(beam.DoseRateEstimateProfile) + ReviewLanguage.Label("; Gantry-Annahme: ", "; gantry assumption: ") + N(beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond) + ReviewLanguage.Label(" °/s; geschätzte Dauer: ", " deg/s; estimated duration: ") + N(beam.EstimatedBeamDurationSeconds) + ReviewLanguage.Label(" s. Konfigurierte Annahmen lokal prüfen.", " s. Configured assumptions require local verification.")
+                    : ReviewLanguage.Label("Dosisratenschätzung nicht verfügbar; Maschinenprofil und Vollständigkeit der Eingangsdaten prüfen.", "Rate estimate unavailable; check machine profile and native input completeness."), "note");
                 if (!string.IsNullOrWhiteSpace(beam.DoseRateEstimateReason))
-                    html.Append("<details><summary>Model assumptions / availability</summary><p class=\"note rate-assumptions\" tabindex=\"0\">").Append(E(ReviewLanguage.Text(beam.DoseRateEstimateReason))).Append("</p></details>");
+                    html.Append("<details><summary>").Append(E(ReviewLanguage.Label("Modellannahmen / Verfügbarkeit", "Model assumptions / availability"))).Append("</summary><p class=\"note rate-assumptions\" tabindex=\"0\">").Append(E(ReviewLanguage.Text(beam.DoseRateEstimateReason))).Append("</p></details>");
                 html.Append("</div></div>");
-                Paragraph(html, "Estimated plan trajectory: dashed, PlanCheck-style segment averages. Supplied plan values: solid. Not measured delivery. Model excludes acceleration, leaf/jaw motion, ramping and holds; index is not time.", "note");
+                Paragraph(html, ReviewLanguage.Label("Geschätzter Planverlauf: gestrichelt, Segmentmittelwerte wie PlanCheck. Gelieferte Planwerte: durchgezogen. Keine gemessene Bestrahlung. Ohne Beschleunigung, Lamellen- und Blendenbewegung, Rampen und Pausen; der Index ist keine Zeit.", "Estimated plan trajectory: dashed, PlanCheck-style segment averages. Supplied plan values: solid. Not measured delivery. Model excludes acceleration, leaf/jaw motion, ramping and holds; index is not time."), "note");
                 html.Append("</article>");
             }
-            if (beams.Count == 0) Paragraph(html, "Unavailable — no detached beam analysis in this snapshot.", "empty");
+            if (beams.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine Feldauswertung in diesem Datenstand.", "Unavailable — no detached beam analysis in this snapshot."), "empty");
             html.Append("</section>");
         }
 
@@ -313,7 +336,7 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var group = visible.Where(overlay => overlay.Kind == kind).ToList();
                 if (group.Count == 0) continue;
-                html.Append("<div class=\"ct-legend-group\"><span class=\"ct-legend-heading\">").Append(kind == "structure" ? "Contours" : "Isodoses").Append("</span><ul>");
+                html.Append("<div class=\"ct-legend-group\"><span class=\"ct-legend-heading\">").Append(kind == "structure" ? ReviewLanguage.Label("Konturen", "Contours") : ReviewLanguage.Label("Isodosen", "Isodoses")).Append("</span><ul>");
                 foreach (var overlay in group)
                     html.Append("<li><span aria-hidden=\"true\" class=\"ct-legend-key ").Append(kind)
                         .Append("\" style=\"border-top-color:").Append(SafeColor(overlay.ColorHex)).Append("\"></span>")
@@ -369,7 +392,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private static string N(double? value) { return value.HasValue && Finite(value.Value) && value >= 0 ? value.Value.ToString("0.###", CultureInfo.InvariantCulture) : Missing; }
         private static string Estimate(double? value, bool estimated) { return N(value) == Missing ? Missing : (estimated ? "~" : "") + N(value); }
         private static string WithUnit(double? value, string unit) { return N(value) == Missing ? Missing : N(value) + (string.IsNullOrWhiteSpace(unit) ? "" : " " + unit); }
-        private static string T(string value, string fallback = Missing) { return string.IsNullOrWhiteSpace(value) ? fallback : value; }
+        private static string T(string value, string fallback = null) { return string.IsNullOrWhiteSpace(value) ? (fallback ?? Missing) : value; }
         private static string E(string value) { return WebUtility.HtmlEncode(T(value)); }
         private static string Join(params string[] values) { return T(string.Join(" · ", values.Where(value => !string.IsNullOrWhiteSpace(value)))); }
         private static string SafeColor(string value) { return value != null && value.Length == 7 && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit) ? value : "#0F766E"; }
@@ -381,7 +404,12 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             string status = (value ?? "").ToLowerInvariant();
             string css = status == "pass" || status == "passed" ? "pass" : status == "fail" || status == "failed" ? "fail" : status == "variation" || status == "warning" ? "variation" : "info";
-            html.Append("<td><span class=\"status ").Append(css).Append("\">").Append(E(ReviewReportLabels.Status(value))).Append("</span>");
+            // Symbol plus colour: green check, red cross, yellow warning triangle (readable without colour).
+            string kind = StatusGlyphs.Kind(value);
+            string glyph = kind == StatusGlyphs.Check ? "\u2714" : kind == StatusGlyphs.Cross ? "\u2716" : kind == StatusGlyphs.Warning ? "\u26A0" : null;
+            html.Append("<td><span class=\"status ").Append(css).Append("\">");
+            if (glyph != null) html.Append("<span class=\"glyph\" aria-hidden=\"true\">").Append(glyph).Append("</span> ");
+            html.Append(E(ReviewReportLabels.Status(value))).Append("</span>");
             if (!string.IsNullOrWhiteSpace(reason)) html.Append("<br>").Append(E(ReviewLanguage.Text(reason)));
             html.Append("</td>");
         }
@@ -400,6 +428,7 @@ namespace ClearPlan.Reporting.MigraDoc
 ";
         private const string Styles = @"
 .field-review{margin-top:24px}.field-layout{display:table;table-layout:fixed;width:100%}.field-bev,.field-traces{display:table-cell;vertical-align:top}.field-bev{width:62.3%;padding-right:12px}.field-traces{width:37.7%}.parameter-traces{width:100%}.field-review h3{margin:0 0 8px}.field-review .note{font-size:12px;margin:6px 0}@media(max-width:800px){.field-layout,.field-bev,.field-traces{display:block;width:100%;padding:0}.field-traces{max-width:620px;margin-top:16px}}@media print{.field-review{page-break-before:always;page-break-inside:avoid;margin-top:0}.field-layout{display:table}.field-bev,.field-traces{display:table-cell}.field-bev{width:62.3%;padding-right:3mm}.field-traces{width:37.7%;margin-top:0}.field-review .note{font-size:8pt}.field-review details{display:none}.field-review h3{font-size:14pt}}
+.goal-source th{background:#FFFFFF;color:#16324A;font-size:12px;font-weight:600;padding-top:12px;border-bottom:1px solid #D6DDE4}.glyph{font-weight:700;margin-right:2px}.pass .glyph{color:#2E7D32}.fail .glyph{color:#C62828}.variation .glyph{color:#B07A00}
 .ct-legend{margin:10px 0;font-size:12px;line-height:1.4;color:#202B38}.ct-legend-group{margin:0 0 7px}.ct-legend-heading{display:block;font-size:11px;font-weight:600;color:#526474;margin-bottom:3px}.ct-legend ul{list-style:none;padding:0;margin:0}.ct-legend li{display:inline-block;max-width:100%;margin:0 12px 4px 0;overflow-wrap:break-word;word-wrap:break-word}.ct-legend-key{display:inline-block;vertical-align:middle;width:18px;margin-right:5px;border-top:1px solid}.ct-legend-key.isodose{border-top-width:3px}
 .rate-assumptions{max-height:6em;overflow-y:auto;padding-right:8px}.rate-assumptions:focus{outline:2px solid #0F766E;outline-offset:2px}@media print{.rate-assumptions{max-height:none;overflow:visible}}
 *{box-sizing:border-box}html{background:#F3F5F7;color:#202B38}body{margin:0;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.5}::selection{background:#D9ECE9;color:#16324A}.report{max-width:1440px;margin:0 auto;padding:32px;background:#FFFFFF}header{padding-bottom:20px;border-bottom:1px solid #D6DDE4}h1{margin:0 0 12px;font-size:30px;line-height:1.15;color:#16324A;font-weight:600}h2{margin:0 0 12px;font-size:22px;line-height:1.25;color:#16324A;font-weight:600}h3{margin:22px 0 10px;font-size:17px;font-weight:600;color:#16324A}.identity{font-size:20px;margin:0 0 8px;overflow-wrap:break-word;word-wrap:break-word}.separator{color:#0F766E;padding:0 6px}.snapshot{margin:0;color:#526474}.simulation{display:inline-block;padding:6px 10px;background:#FFF5DD;color:#704B12;border:1px solid #D99B36;font-weight:600}.note{max-width:100ch;margin:10px 0;color:#526474}.empty{padding:12px;background:#EEF1F4;color:#526474}.note,.empty{overflow-wrap:break-word;word-wrap:break-word}nav{padding:14px 0;border-bottom:1px solid #D6DDE4}nav a{display:inline-block;margin-right:22px;padding:4px 0;color:#0F766E;text-decoration:underline}a:hover{color:#16324A}a:focus,.table-scroll:focus{outline:2px solid #0F766E;outline-offset:2px}section{margin-top:32px;page-break-inside:auto}.table-scroll{width:100%;overflow-x:auto;margin:12px 0 16px;border:1px solid #D6DDE4}table{width:100%;min-width:760px;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}th{text-align:left;vertical-align:top;font-weight:600;background:#EEF1F4;color:#16324A}th,td{padding:9px 11px;border-bottom:1px solid #D6DDE4;word-wrap:break-word;overflow-wrap:break-word;max-width:360px}td{vertical-align:top}tbody tr:nth-child(even){background:#F7F9FA}tbody tr:last-child td{border-bottom:0}.status{display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px}.pass{background:#EAF6EE;color:#116632}.fail{background:#FDEDEC;color:#B42318}.variation{background:#FFF5DD;color:#704B12}.info{background:#EAF2F7;color:#38546B}img{max-width:100%;height:auto;display:block}.plot{width:100%;min-width:0}.ct-images{font-size:0}.ct-image{display:inline-block;vertical-align:top;width:33.333%;padding:0 10px 0 0;font-size:14px}.ct-raster{width:100%}.bev-image{max-width:1200px;page-break-inside:avoid}.bev-raster{width:100%}footer{margin-top:36px;padding-top:16px;border-top:1px solid #D6DDE4;color:#526474;font-size:12px}@media(max-width:800px){.report{padding:20px 16px}h1{font-size:26px}.identity{font-size:18px}.ct-image{width:100%;max-width:640px;padding:0}nav a{margin-right:14px}.plot{min-width:680px}#dvh{overflow-x:auto}}@media print{@page{size:A4 landscape;margin:12mm}html,body{background:#FFFFFF}.report{max-width:none;padding:0;font-size:11px}nav{display:none}section{margin-top:22px}h2,h3{page-break-after:avoid}.table-scroll{overflow:visible}table{min-width:0;font-size:10px}th,td{padding:5px 6px}thead{display:table-header-group}tr{page-break-inside:avoid}.plot{width:100%;min-width:0;max-height:135mm;object-fit:contain}.ct-image{width:33.333%;font-size:11px}.bev-image{max-width:225mm}.note{font-size:11px}a{color:#16324A;text-decoration:none}}

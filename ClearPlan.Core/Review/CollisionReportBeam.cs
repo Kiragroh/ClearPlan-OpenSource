@@ -15,8 +15,9 @@ namespace ClearPlan.Core.Review
         public bool BodyOnly { get; set; }
         public bool CtCoverageIncomplete { get; set; }
         [JsonIgnore] public string ScopeNote { get { return
-            (CtCoverageIncomplete ? "Outside the CT field of view, collisions remain possible. " : "") +
-            (BodyOnly ? "Body only; no separate table model." : "Captured body and support surfaces."); } }
+            (CtCoverageIncomplete ? ClearPlan.Core.Localization.ReviewLanguage.Label("Außerhalb des CT-Bildfelds bleiben Kollisionen möglich. ", "Outside the CT field of view, collisions remain possible. ") : "") +
+            (BodyOnly ? ClearPlan.Core.Localization.ReviewLanguage.Label("Nur Körperkontur; kein eigenes Tischmodell.", "Body only; no separate table model.")
+                      : ClearPlan.Core.Localization.ReviewLanguage.Label("Körperkontur und Lagerungshilfen erfasst.", "Captured body and support surfaces.")); } }
         public string Summary { get; set; }
         public byte[] OverviewPng { get; set; }
         // Captured with OverviewPng at MinimumRow; absent in older private sidecars.

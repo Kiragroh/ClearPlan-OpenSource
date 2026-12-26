@@ -371,6 +371,7 @@ namespace ClearPlan.Simulator
         {
             document.IncludeBeamEyeViews = workspaceViewModel.IncludeBeamEyeViews;
             document.HideUnmatched = workspaceViewModel.HideUnmatched;
+            document.IncludeConfiguredGoals = workspaceViewModel.IncludeConfiguredGoals;
             document.HiddenStructureIds = workspaceViewModel.HiddenStructureIds.ToList();
         }
 

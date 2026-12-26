@@ -71,10 +71,42 @@ namespace ClearPlan.Reporting
         public List<string> HiddenStructureIds { get; set; }
         public int DisabledCheckCount { get; set; }
 
+        /// <summary>RefDB/configured goals next to Eclipse Clinical Goals only when switched on in the GUI.</summary>
+        public bool IncludeConfiguredGoals { get; set; }
+
         public List<ReviewReportPqmRow> VisiblePqmRows()
         {
+            bool eclipse = HasEclipseGoals();
             return (PqmRows ?? new List<ReviewReportPqmRow>()).Where(row => row != null &&
-                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId))).ToList();
+                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId)) &&
+                ClearPlan.Core.Review.ReviewGoalPresentation.IsActive(GoalKind(row), eclipse, IncludeConfiguredGoals)).ToList();
+        }
+
+        public bool HasEclipseGoals()
+        {
+            return ClearPlan.Core.Review.ReviewGoalPresentation.HasEclipseGoals(PqmRows, row => row.SourceLabel, row => row.StableId);
+        }
+
+        /// <summary>Names which goal source the report uses when the plan has Eclipse Clinical Goals; null otherwise.</summary>
+        public string GoalSourceNote()
+        {
+            if (!HasEclipseGoals()) return null;
+            int configured = (PqmRows ?? new List<ReviewReportPqmRow>()).Count(row => row != null &&
+                GoalKind(row) != ClearPlan.Core.Review.ReviewGoalPresentation.EclipseKind &&
+                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId)));
+            if (configured == 0) return null;
+            if (IncludeConfiguredGoals)
+                return ClearPlan.Core.Localization.ReviewLanguage.Label(
+                    "Es gelten die Eclipse Clinical Goals des Plans. Die Zielvorgaben aus der Konfiguration (RefDB) wurden in der GUI zusätzlich zugeschaltet und stehen getrennt darunter.",
+                    "The plan's Eclipse Clinical Goals apply. The configured goals (RefDB) were switched on in the GUI and are listed separately below.");
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label(
+                "Es gelten die Eclipse Clinical Goals des Plans. {0} Zielvorgabe(n) aus der Konfiguration (RefDB) ausgeblendet; sie lassen sich in der GUI zuschalten.",
+                "The plan's Eclipse Clinical Goals apply. {0} configured goal(s) (RefDB) hidden; they can be switched on in the GUI."), configured);
+        }
+
+        private static string GoalKind(ReviewReportPqmRow row)
+        {
+            return ClearPlan.Core.Review.ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
         }
 
         public List<ReviewReportStructureMappingRow> VisibleStructureMappings()
@@ -154,6 +186,7 @@ namespace ClearPlan.Reporting
         public string Explanation { get; set; }
         public string SourceLabel { get; set; }
         public string MappingDescription { get; set; }
+        public string Priority { get; set; }
     }
 
     public sealed class ReviewReportCheckRow

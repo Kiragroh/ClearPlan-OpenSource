@@ -17,17 +17,20 @@ namespace ClearPlan.Core.Tests
     {
         public static void AllSectionsAndDoseStatisticsArePresent()
         {
-            var document = Fixture();
-            string html = WebUtility.HtmlDecode(Render(document));
-            foreach (string label in new[] { "Clinical goals", "PlanCheck", "Structure mapping", "DVH", "Plan parameters", "Target quality", "CT overview", "Beam's-eye views", "Volume [cm³]", "Dmin [Gy]", "D98 [Gy]", "Dmean [Gy]", "D50 [Gy]", "Dmax [Gy]", "D2 [Gy]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "MU", "PAM", "Current snapshot", "2026-09-08 10:00 UTC", "SYNTHETIC", "NOT FOR CLINICAL USE" })
-                TestAssert.True(html.Contains(label), "Missing HTML report content: " + label);
-            TestAssert.True(html.Contains("12.345") && html.Contains("51.25") && html.Contains("59.75"));
-            TestAssert.False(html.Contains("Unit range") || html.Contains(">Samples<"));
-            TestAssert.True(html.Contains("Control-point trajectories"), "HTML quicklook must include the same rate/aperture plots as PDF.");
-            TestAssert.True(html.Contains("Estimated plan trajectory"), "The report must qualify estimated rather than measured delivery.");
-            document.PlanAnalysis.Beams[0].DoseRateEstimateReason = "Synthetic assumption <not approved>";
-            string withAssumptions = Render(document);
-            TestAssert.True(withAssumptions.Contains("Model assumptions / availability") && withAssumptions.Contains("Synthetic assumption &lt;not approved&gt;"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var document = Fixture();
+                string html = WebUtility.HtmlDecode(Render(document));
+                foreach (string label in new[] { "Clinical goals", "PlanCheck", "Structure mapping", "DVH", "Plan parameters", "Target quality", "CT overview", "Beam's-eye views", "Volume [cm³]", "Dmin [Gy]", "D98 [Gy]", "Dmean [Gy]", "D50 [Gy]", "Dmax [Gy]", "D2 [Gy]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "MU", "PAM", "Current snapshot", new DateTimeOffset(2026, 9, 8, 10, 0, 0, TimeSpan.Zero).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), "SYNTHETIC", "NOT FOR CLINICAL USE" })
+                    TestAssert.True(html.Contains(label), "Missing HTML report content: " + label);
+                TestAssert.True(html.Contains("12.345") && html.Contains("51.25") && html.Contains("59.75"));
+                TestAssert.False(html.Contains("Unit range") || html.Contains(">Samples<"));
+                TestAssert.True(html.Contains("Control-point trajectories"), "HTML quicklook must include the same rate/aperture plots as PDF.");
+                TestAssert.True(html.Contains("Estimated plan trajectory"), "The report must qualify estimated rather than measured delivery.");
+                document.PlanAnalysis.Beams[0].DoseRateEstimateReason = "Synthetic assumption <not approved>";
+                string withAssumptions = Render(document);
+                TestAssert.True(withAssumptions.Contains("Model assumptions / availability") && withAssumptions.Contains("Synthetic assumption &lt;not approved&gt;"));
+            }
         }
 
         public static void HostileTextCannotBecomeMarkupOrAttributes()
@@ -123,18 +126,21 @@ namespace ClearPlan.Core.Tests
 
         public static void MissingAndNonfiniteValuesRemainUnavailable()
         {
-            var document = new ReviewReportDocument { PatientDisplayLabel = "Synthetic ÄÖÜ ß", PlanDisplayLabel = "Synthetic plan" };
-            document.PlanAnalysis = new ReviewPlanAnalysis { TotalMetersetMu = double.NaN, Pam = double.PositiveInfinity };
-            document.DvhSeries.Add(new ReviewReportDvhSeries { DisplayName = "Synthetic invalid", Selected = true, VolumeCc = double.NaN,
-                Statistics = new ReviewDvhStatistics { MeanDoseGy = double.NegativeInfinity },
-                Points = new List<ReviewReportDvhPoint> { new ReviewReportDvhPoint { DoseGy = double.NaN, VolumePercent = 100 }, new ReviewReportDvhPoint { DoseGy = 1, VolumePercent = 0 } } });
-            string html = Render(document);
-            TestAssert.True(html.Contains("Unavailable") && WebUtility.HtmlDecode(html).Contains("Synthetic ÄÖÜ ß"));
-            TestAssert.False(html.Contains("NaN") || html.Contains("Infinity") || html.Contains("<td>0</td>"));
-            TestAssert.False(html.Contains("data:image/png;base64,"), "An invalid DVH must not produce a misleading curve.");
-            document.Plans = null; document.PqmRows = null; document.PlanCheckRows = null; document.StructureMappings = null;
-            document.DvhSeries = null; document.PlanImages = null; document.FieldRows = null; document.Notes = null;
-            TestAssert.True(Render(document).Contains("Unavailable"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var document = new ReviewReportDocument { PatientDisplayLabel = "Synthetic ÄÖÜ ß", PlanDisplayLabel = "Synthetic plan" };
+                document.PlanAnalysis = new ReviewPlanAnalysis { TotalMetersetMu = double.NaN, Pam = double.PositiveInfinity };
+                document.DvhSeries.Add(new ReviewReportDvhSeries { DisplayName = "Synthetic invalid", Selected = true, VolumeCc = double.NaN,
+                    Statistics = new ReviewDvhStatistics { MeanDoseGy = double.NegativeInfinity },
+                    Points = new List<ReviewReportDvhPoint> { new ReviewReportDvhPoint { DoseGy = double.NaN, VolumePercent = 100 }, new ReviewReportDvhPoint { DoseGy = 1, VolumePercent = 0 } } });
+                string html = Render(document);
+                TestAssert.True(html.Contains("Unavailable") && WebUtility.HtmlDecode(html).Contains("Synthetic ÄÖÜ ß"));
+                TestAssert.False(html.Contains("NaN") || html.Contains("Infinity") || html.Contains("<td>0</td>"));
+                TestAssert.False(html.Contains("data:image/png;base64,"), "An invalid DVH must not produce a misleading curve.");
+                document.Plans = null; document.PqmRows = null; document.PlanCheckRows = null; document.StructureMappings = null;
+                document.DvhSeries = null; document.PlanImages = null; document.FieldRows = null; document.Notes = null;
+                TestAssert.True(Render(document).Contains("Unavailable"));
+            }
         }
 
         public static void OutputHasNoExternalDependencies()

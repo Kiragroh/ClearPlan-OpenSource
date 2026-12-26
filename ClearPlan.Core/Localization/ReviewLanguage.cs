@@ -37,10 +37,27 @@ namespace ClearPlan.Core.Localization
 
         public static string Text(string source)
         {
-            if (source == null || Code != "en") return source;
+            if (source == null) return source;
             string translated;
+            // German view: stored English system messages (calculators, ESAPI reasons) are shown in German.
+            // Display only; the stored value is never changed and rules keep comparing it.
+            if (Code != "en") return germanMessages.Value.TryGetValue(source,out translated) ? translated : source;
             return translations.Value.TryGetValue(source,out translated) ? translated : source;
         }
+        /// <summary>German view of stored English system messages made of several sentences, numbers kept.</summary>
+        public static string GermanMessage(string source)
+        {
+            if (string.IsNullOrEmpty(source) || Code == "en") return source;
+            string exact = Text(source); if (exact != source) return exact;
+            string result = source;
+            foreach (var pattern in germanPatterns.Value) result = pattern.Key.Replace(result, pattern.Value);
+            return result;
+        }
+        private static readonly Lazy<Dictionary<string,string>> germanMessages = new Lazy<Dictionary<string,string>>(() => LoadCatalog("ClearPlan.ReviewLanguage.de.json"));
+        private static readonly Lazy<List<KeyValuePair<Regex,string>>> germanPatterns = new Lazy<List<KeyValuePair<Regex,string>>>(() =>
+            germanMessages.Value.OrderByDescending(entry => entry.Key.Length).Select(entry => new KeyValuePair<Regex,string>(
+                new Regex(Regex.Escape(entry.Key).Replace("\\{0}", "(?<a>-?[0-9]+)").Replace("\\{1}", "(?<b>-?[0-9]+)"), RegexOptions.CultureInvariant),
+                entry.Value.Replace("$", "$$").Replace("{0}", "${a}").Replace("{1}", "${b}"))).ToList());
         // For explicitly designated generated display messages, never identity cells.
         public static string Display(string source)
         {
@@ -62,9 +79,10 @@ namespace ClearPlan.Core.Localization
             public RenderScope(string language) { previous=renderCode;renderCode=language; }
             public void Dispose() { renderCode=previous; }
         }
-        private static Dictionary<string,string> LoadCatalog()
+        private static Dictionary<string,string> LoadCatalog() { return LoadCatalog("ClearPlan.ReviewLanguage.en.json"); }
+        private static Dictionary<string,string> LoadCatalog(string resource)
         {
-            using(var stream=typeof(ReviewLanguage).Assembly.GetManifestResourceStream("ClearPlan.ReviewLanguage.en.json"))
+            using(var stream=typeof(ReviewLanguage).Assembly.GetManifestResourceStream(resource))
             using(var reader=new StreamReader(stream,Encoding.UTF8))
                 return JsonConvert.DeserializeObject<Dictionary<string,string>>(reader.ReadToEnd());
         }

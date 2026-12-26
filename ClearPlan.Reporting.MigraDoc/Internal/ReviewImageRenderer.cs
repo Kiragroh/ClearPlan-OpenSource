@@ -1,4 +1,5 @@
 using System;
+using ClearPlan.Core.Localization;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -24,39 +25,39 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
 
         public static string StartAngles(ReviewControlPointSample cp)
         {
-            return cp == null ? "Field start · CP 0 unavailable." : string.Format(CultureInfo.InvariantCulture,
-                "Field start · CP {0}; gantry {1:0.#} deg; collimator {2:0.#} deg; couch {3:0.#} deg.",
+            return cp == null ? ReviewLanguage.Label("Feldstart · CP 0 nicht verfügbar.", "Field start · CP 0 unavailable.") : string.Format(CultureInfo.InvariantCulture,
+                ReviewLanguage.Label("Feldstart · CP {0}; Gantry {1:0.#}°; Kollimator {2:0.#}°; Tisch {3:0.#}°.", "Field start · CP {0}; gantry {1:0.#} deg; collimator {2:0.#} deg; couch {3:0.#} deg."),
                 cp.Index, cp.GantryAngleDegrees, cp.CollimatorAngleDegrees, cp.PatientSupportAngleDegrees);
         }
 
         public static string PqmUnavailableReason(ReviewReportPqmRow row)
         {
             if (row == null || row.Status == ReviewStatusCodes.Pass || row.Status == ReviewStatusCodes.Fail || row.Status == ReviewStatusCodes.Variation) return "";
-            if (string.IsNullOrWhiteSpace(row.ResolvedStructureId)) return "Structure unmatched.";
+            if (string.IsNullOrWhiteSpace(row.ResolvedStructureId)) return ReviewLanguage.Label("Struktur nicht zugeordnet.", "Structure unmatched.");
             string detail = (row.Explanation ?? "").ToLowerInvariant();
-            if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return "DVH unavailable.";
-            if (!row.AchievedValue.HasValue) return "Measurement unavailable.";
-            if (detail.Contains("confirm") || detail.Contains("scope")) return "Goal scope unconfirmed.";
-            return "Goal not assessed.";
+            if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return ReviewLanguage.Label("DVH nicht verfügbar.", "DVH unavailable.");
+            if (!row.AchievedValue.HasValue) return ReviewLanguage.Label("Messwert nicht verfügbar.", "Measurement unavailable.");
+            if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Geltungsbereich des Ziels nicht bestätigt.", "Goal scope unconfirmed.");
+            return ReviewLanguage.Label("Ziel nicht bewertet.", "Goal not assessed.");
         }
 
         public static string PamTargetSummary(ReviewPlanAnalysis plan)
         {
-            string target = string.IsNullOrWhiteSpace(plan.TargetStructureId) ? "Unavailable" : plan.TargetStructureId;
-            string summary = "PAM target: " + target;
+            string target = string.IsNullOrWhiteSpace(plan.TargetStructureId) ? ReviewLanguage.Label("nicht verfügbar", "Unavailable") : plan.TargetStructureId;
+            string summary = ReviewLanguage.Label("PAM-Zielvolumen: ", "PAM target: ") + target;
             if (string.Equals(plan.TargetSelectionMode, "AutomaticLowestPam", StringComparison.Ordinal))
                 return summary + string.Format(CultureInfo.InvariantCulture,
-                    " · Automatic lowest valid PAM · {0}/{1} eligible PTVs valid. Numerical selection, not clinical superiority.",
+                    ReviewLanguage.Label(" · automatisch kleinster gültiger PAM · {0}/{1} infrage kommende PTVs gültig. Numerische Auswahl, keine klinische Wertung.", " · Automatic lowest valid PAM · {0}/{1} eligible PTVs valid. Numerical selection, not clinical superiority."),
                     plan.PamValidTargetCandidateCount, plan.PamTargetCandidateCount);
-            if (string.Equals(plan.TargetSelectionMode, "Explicit", StringComparison.Ordinal)) summary += " · Explicit selection";
+            if (string.Equals(plan.TargetSelectionMode, "Explicit", StringComparison.Ordinal)) summary += ReviewLanguage.Label(" · ausdrücklich ausgewählt", " · Explicit selection");
             return summary;
         }
 
         public static string PamUnavailableReason(ReviewPlanAnalysis plan)
         {
             if (plan.TargetSelectionMode == "AutomaticLowestPam" && plan.PamValidTargetCandidateCount == 0)
-                return "No valid PTV candidate.";
-            return string.IsNullOrWhiteSpace(plan.PamReason) ? "Required geometry unavailable." : plan.PamReason;
+                return ReviewLanguage.Label("Kein gültiges PTV.", "No valid PTV candidate.");
+            return string.IsNullOrWhiteSpace(plan.PamReason) ? ReviewLanguage.Label("Benötigte Geometrie nicht verfügbar.", "Required geometry unavailable.") : plan.PamReason;
         }
 
         public static ReviewControlPointSample RepresentativeControlPoint(ReviewBeamAnalysis beam)
@@ -176,11 +177,11 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
         public static string CtSummary(ReviewPlanImage image)
         {
             var viewport = PlanImageViewport.Calculate(image);
-            string summary = (viewport.HasIsocenter ? "Isocenter-centered" : "Isocenter unavailable; image-centered") +
+            string summary = (viewport.HasIsocenter ? ReviewLanguage.Label("Auf das Isozentrum zentriert", "Isocenter-centered") : ReviewLanguage.Label("Isozentrum nicht verfügbar; auf das Bild zentriert", "Isocenter unavailable; image-centered")) +
                 string.Format(CultureInfo.InvariantCulture, " · FOV {0:0} mm", viewport.HalfExtentMillimeters * 2);
             var window = System.Text.RegularExpressions.Regex.Match(image.Caption ?? "", @"\bW\s*\d+(?:\.\d+)?\s*/\s*L\s*-?\d+(?:\.\d+)?\s*HU\b");
             if (window.Success) summary += " · " + window.Value;
-            if (viewport.UsesDoseRegion && image.DoseFocusRegion.CoverageLimited) summary += " · Dose extent coverage-limited";
+            if (viewport.UsesDoseRegion && image.DoseFocusRegion.CoverageLimited) summary += ReviewLanguage.Label(" · Dosisbereich durch die Bildabdeckung begrenzt", " · Dose extent coverage-limited");
             return summary + ".";
         }
 
@@ -193,7 +194,13 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
                 var items = overlays.Where(item => string.Equals(item.Kind, kind, StringComparison.OrdinalIgnoreCase)).ToList();
                 string label = kind == "structure" ? "contour" : "isodose";
                 int missing = items.Count(item => item.SourceStatus != ReviewStatusCodes.Available);
-                if (items.Count == 0) parts.Add(label + " overlays not shown");
+                if (ReviewLanguage.Code != "en")
+                {
+                    string german = kind == "structure" ? "Konturen" : "Isodosen";
+                    if (items.Count == 0) parts.Add(german + " nicht eingeblendet");
+                    else if (missing > 0) parts.Add(missing + " " + (kind == "structure" ? (missing == 1 ? "Kontur" : "Konturen") : (missing == 1 ? "Isodose" : "Isodosen")) + " nicht verfügbar");
+                }
+                else if (items.Count == 0) parts.Add(label + " overlays not shown");
                 else if (missing > 0) parts.Add(missing + " " + label + (missing == 1 ? " unavailable" : "s unavailable"));
             }
             return string.Join("; ", parts);

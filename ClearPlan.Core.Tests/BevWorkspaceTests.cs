@@ -9,18 +9,21 @@ namespace ClearPlan.Core.Tests
     {
         public static void SyntheticMetadataIsExplicitAndReported()
         {
-            var snapshot = ClearPlan.Core.Simulation.SyntheticScenarioFactory.Create("baseline-pass");
-            TestAssert.Equal(100.0, snapshot.PlanAnalysis.PlanNormalizationPercent.Value);
-            foreach (var beam in snapshot.PlanAnalysis.Beams)
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                TestAssert.True(!string.IsNullOrWhiteSpace(beam.EnergyDisplay));
-                TestAssert.True(!string.IsNullOrWhiteSpace(beam.Technique));
+                var snapshot = ClearPlan.Core.Simulation.SyntheticScenarioFactory.Create("baseline-pass");
+                TestAssert.Equal(100.0, snapshot.PlanAnalysis.PlanNormalizationPercent.Value);
+                foreach (var beam in snapshot.PlanAnalysis.Beams)
+                {
+                    TestAssert.True(!string.IsNullOrWhiteSpace(beam.EnergyDisplay));
+                    TestAssert.True(!string.IsNullOrWhiteSpace(beam.Technique));
+                }
+                var report = new ClearPlan.Reporting.ReviewSnapshotReportMapper().Map(snapshot);
+                var method = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).GetMethod("CreateReviewReport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var document = (MigraDoc.DocumentObjectModel.Document)method.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { report });
+                string text = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
+                TestAssert.True(text.Contains("Plan normalization: 100 %"));
             }
-            var report = new ClearPlan.Reporting.ReviewSnapshotReportMapper().Map(snapshot);
-            var method = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).GetMethod("CreateReviewReport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            var document = (MigraDoc.DocumentObjectModel.Document)method.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { report });
-            string text = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
-            TestAssert.True(text.Contains("Plan normalization: 100 %"));
         }
         public static void RejectsClinicalDrrInSyntheticSnapshot()
         {

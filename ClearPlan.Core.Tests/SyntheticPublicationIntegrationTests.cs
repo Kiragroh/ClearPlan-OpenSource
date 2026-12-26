@@ -132,17 +132,20 @@ namespace ClearPlan.Core.Tests
 
         public static void ReportsDescribeSharedPhantomAccurately()
         {
-            var snapshot = SyntheticPublicationScenarioFactory.Create(false);
-            var report = new ClearPlan.Reporting.ReviewSnapshotReportMapper().Map(snapshot);
-            var method = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic);
-            var document = (MigraDoc.DocumentObjectModel.Document)method.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { report });
-            string ddl = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
-            string html = new ClearPlan.Reporting.MigraDoc.HtmlReviewReportRenderer().Render(report);
-            foreach (string rendered in new[] { ddl, html })
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                TestAssert.False(rendered.Contains("not the source volume for the BEV DRRs"), "Publication CT and BEV share one analytical phantom, unlike the old fixtures.");
-                TestAssert.True(rendered.Contains("Shared analytical phantom"));
-                TestAssert.True(rendered.Contains("not dose calculated from apertures"));
+                var snapshot = SyntheticPublicationScenarioFactory.Create(false);
+                var report = new ClearPlan.Reporting.ReviewSnapshotReportMapper().Map(snapshot);
+                var method = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic);
+                var document = (MigraDoc.DocumentObjectModel.Document)method.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { report });
+                string ddl = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
+                string html = new ClearPlan.Reporting.MigraDoc.HtmlReviewReportRenderer().Render(report);
+                foreach (string rendered in new[] { ddl, html })
+                {
+                    TestAssert.False(rendered.Contains("not the source volume for the BEV DRRs"), "Publication CT and BEV share one analytical phantom, unlike the old fixtures.");
+                    TestAssert.True(rendered.Contains("Shared analytical phantom"));
+                    TestAssert.True(rendered.Contains("not dose calculated from apertures"));
+                }
             }
         }
 

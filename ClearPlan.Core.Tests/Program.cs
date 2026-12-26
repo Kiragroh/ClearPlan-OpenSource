@@ -56,6 +56,20 @@ namespace ClearPlan.Core.Tests
                 new TestCase("ReviewLog.SettingsRoundTripReviewLogPaths", ReviewLogTests.SettingsRoundTripReviewLogPaths),
                 new TestCase("ReviewLog.NativeEntriesStayReadOnly", ReviewLogTests.NativeEntriesStayReadOnly),
                 new TestCase("ReviewLog.ExampleExportMatchesExpectations", ReviewLogTests.ExampleExportMatchesExpectations),
+                new TestCase("GoalPresentation.PriorityLabelsFollowEclipse", GoalPresentationTests.PriorityLabelsFollowEclipse),
+                new TestCase("GoalPresentation.GoalsAreOrderedBySourceThenPriority", GoalPresentationTests.GoalsAreOrderedBySourceThenPriority),
+                new TestCase("GoalPresentation.EclipseLabelKeepsReviewLogKind", GoalPresentationTests.EclipseLabelKeepsReviewLogKind),
+                new TestCase("GoalPresentation.PriorityIsOptionalInStoredJson", GoalPresentationTests.PriorityIsOptionalInStoredJson),
+                new TestCase("GoalPresentation.PdfGoalTableShowsSourcePrioritySymbols", GoalPresentationTests.PdfGoalTableShowsSourcePrioritySymbols),
+                new TestCase("GoalPresentation.PdfWithoutGoalsDoesNotReadAsPassed", GoalPresentationTests.PdfWithoutGoalsDoesNotReadAsPassed),
+                new TestCase("GoalPresentation.PdfNamesRefDbAsChosenSourceWithoutEclipseGoals", GoalPresentationTests.PdfNamesRefDbAsChosenSourceWithoutEclipseGoals),
+                new TestCase("GoalPresentation.GermanReportHasNoFixedEnglishSentences", GoalPresentationTests.GermanReportHasNoFixedEnglishSentences),
+                new TestCase("GoalPresentation.HtmlGoalsShowSourcePriorityAndSymbols", GoalPresentationTests.HtmlGoalsShowSourcePriorityAndSymbols),
+                new TestCase("GoalPresentation.IsodoseAvoidsStructureColour", GoalPresentationTests.IsodoseAvoidsStructureColour),
+                new TestCase("GoalPresentation.StoredEnglishMessagesReadGerman", GoalPresentationTests.StoredEnglishMessagesReadGermanInGermanReports),
+                new TestCase("GoalPresentation.GuiRowsShowPriorityAndSourceKind", GoalPresentationTests.GuiRowsShowPriorityAndSourceKind),
+                new TestCase("GoalPresentation.ConfiguredGoalsOnlySubstitute", GoalPresentationTests.ConfiguredGoalsOnlySubstituteForEclipseGoals),
+                new TestCase("GoalPresentation.GuiSwitchesConfiguredGoals", GoalPresentationTests.GuiSwitchesConfiguredGoalsOnRequest),
                 new TestCase("ReviewLanguage.EnglishGermanRoundTrip", ReviewLanguageTests.EnglishGermanRoundTrip),
                 new TestCase("ReviewLanguage.SettingsDisplayBindingsKeepConfigurationContentRaw", ReviewLanguageTests.SettingsDisplayBindingsKeepConfigurationContentRaw),
                 new TestCase("ReviewLanguage.LiveBindingsAndReportScope", ReviewLanguageTests.LiveBindingsAndReportScope),
@@ -585,6 +599,8 @@ namespace ClearPlan.Core.Tests
                 {
                     failures++;
                     Console.Error.WriteLine("FAIL {0}: {1}", test.Name, exception.Message);
+                    if (Environment.GetEnvironmentVariable("CLEARPLAN_TEST_TRACE") == "1")
+                        Console.Error.WriteLine(exception.StackTrace);
                 }
             }
 

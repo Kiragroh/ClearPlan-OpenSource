@@ -77,6 +77,7 @@ namespace ClearPlan.Core.Review
                     !PercentFor(o).HasValue || Levels.Any(l => l.Enabled && Math.Abs(l.Percent - PercentFor(o).Value) < 0.000001)).ToList();
                 foreach (var overlay in image.Overlays.Where(o => o != null && o.Kind == "isodose" && PercentFor(o).HasValue))
                     overlay.ColorHex = Levels.Single(l => l.Enabled && Math.Abs(l.Percent - PercentFor(overlay).Value) < 0.000001).ColorHex;
+                AvoidContourColours(image);
                 return image;
             }
             var existingDose = image.Overlays.Where(o => o != null && o.Kind == "isodose" && o.SourceStatus == ReviewStatusCodes.Available).ToList();
@@ -105,7 +106,52 @@ namespace ClearPlan.Core.Review
                     ColorHex = level.ColorHex.ToUpperInvariant(), Source = plane.Source,
                     SourceStatus = ReviewStatusCodes.Available, Paths = paths });
             }
+            AvoidContourColours(image);
             return image;
+        }
+
+        // Substitutes for an isodose that would share a contour colour; distinct from typical contour palettes.
+        private static readonly string[] SubstituteColours = { "#FF00FF", "#FFFFFF", "#00E5FF", "#FF8C00", "#FFD700", "#9B59FF", "#7CFC00", "#1E90FF" };
+
+        /// <summary>
+        /// Display only: an isodose drawn in the colour of a contour of the same view is
+        /// indistinguishable from it (e.g. the 95 % line in the PTV colour). Such a level gets
+        /// a substitute colour in this image; the legend reads the same overlay colour. Contour
+        /// colours and the configured levels stay unchanged.
+        /// </summary>
+        public static void AvoidContourColours(ReviewPlanImage image)
+        {
+            if (image == null || image.Overlays == null) return;
+            var contours = image.Overlays.Where(o => o != null && o.Kind == "structure" && o.SourceStatus == ReviewStatusCodes.Available)
+                .Select(o => Rgb(o.ColorHex)).Where(c => c != null).ToList();
+            if (contours.Count == 0) return;
+            var isodoses = image.Overlays.Where(o => o != null && o.Kind == "isodose" && o.SourceStatus == ReviewStatusCodes.Available).ToList();
+            var used = isodoses.Select(o => Rgb(o.ColorHex)).Where(c => c != null).ToList();
+            foreach (var overlay in isodoses)
+            {
+                var colour = Rgb(overlay.ColorHex);
+                if (colour == null || !contours.Any(c => Close(c, colour))) continue;
+                foreach (string candidate in SubstituteColours)
+                {
+                    var substitute = Rgb(candidate);
+                    if (contours.Any(c => Close(c, substitute)) || used.Any(c => Close(c, substitute))) continue;
+                    overlay.ColorHex = candidate;
+                    used.Add(substitute);
+                    break;
+                }
+            }
+        }
+
+        private static int[] Rgb(string hex)
+        {
+            if (hex == null || !Regex.IsMatch(hex, "^#[0-9a-fA-F]{6}$")) return null;
+            return new[] { Convert.ToInt32(hex.Substring(1, 2), 16), Convert.ToInt32(hex.Substring(3, 2), 16), Convert.ToInt32(hex.Substring(5, 2), 16) };
+        }
+
+        private static bool Close(int[] a, int[] b)
+        {
+            int dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+            return dr * dr + dg * dg + db * db < 48 * 48;
         }
         public static double? PercentFor(ReviewImageOverlay overlay)
         {

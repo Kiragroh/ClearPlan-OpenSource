@@ -519,6 +519,7 @@
                                           IsReadOnly="True"
                                           MaxHeight="300">
                                     <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding Priority}" Width="52"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -529,7 +530,7 @@
                                     <DataGridTextColumn Header="{lang:Translate Value='Variation'}" Binding="{Binding VariationText}" Width="100" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="{lang:Translate Value='Erreicht'}" Binding="{Binding AchievedText}" Width="100" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{Binding SourceLabel}" Width="1*" MinWidth="115">
+                                    <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{lang:Translate Path=SourceText}" Width="1*" MinWidth="115">
                                         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style></DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                 </DataGrid.Columns>
@@ -708,6 +709,9 @@
                                    Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
                         <TextBlock Text="{lang:Translate Value='Template, feste Strukturzuordnung und dosimetrische Bewertung bleiben gemeinsam sichtbar.'}" Style="{StaticResource ClinicalBlueprintPageSubtitle}"/>
                     <CheckBox Content="{lang:Translate Value='Nicht zugeordnete Kriterien ausblenden (GUI + Report)'}" IsChecked="{Binding HideUnmatched, Mode=TwoWay}" Margin="0,12,0,0"/>
+                    <CheckBox Content="{lang:Translate Value='RefDB-Zielvorgaben zusätzlich zu den Eclipse Clinical Goals zeigen (GUI + Report)'}"
+                              ToolTip="{lang:Translate Value='Hat der Plan Eclipse Clinical Goals, gelten diese. Die RefDB springt sonst nur ein, wenn der Plan keine Eclipse Clinical Goals hat.'}"
+                              IsChecked="{Binding IncludeConfiguredGoals, Mode=TwoWay}" IsEnabled="{Binding HasEclipseGoals}" Margin="0,6,0,0"/>
                         <TextBlock Text="{lang:Translate Path=PqmVisibilityText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,4,0,0"/>
                     </StackPanel>
                     <Border Style="{StaticResource ClinicalBlueprintCard}" Margin="0,0,0,16">
@@ -722,6 +726,7 @@
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True">
                             <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding Priority}" Width="52"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -732,7 +737,7 @@
                                     <DataGridTextColumn Header="{lang:Translate Value='Variation'}" Binding="{Binding VariationText}" Width="100" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="{lang:Translate Value='Erreicht'}" Binding="{Binding AchievedText}" Width="100" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{Binding SourceLabel}" Width="1*" MinWidth="115">
+                                    <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{lang:Translate Path=SourceText}" Width="1*" MinWidth="115">
                                         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style></DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                 </DataGrid.Columns>

@@ -20,6 +20,7 @@ namespace ClearPlan.Presentation.ViewModels
         private bool showSelectedDvhOnly;
         private bool updatingDvhSelections;
         private bool hideUnmatched = true;
+        private bool includeConfiguredGoals;
         private bool includeBeamEyeViews = true;
         private bool ariaEnabled, ariaBusy;
         private string ariaStatus = "ARIA-Upload ist nicht eingerichtet. Pfad unter Einstellungen hinterlegen.";
@@ -80,11 +81,14 @@ namespace ClearPlan.Presentation.ViewModels
             Plans = new ObservableCollection<ReviewPlanRowViewModel>(
                 (snapshot.Plans ?? new List<ReviewPlanRow>())
                     .Select(row => new ReviewPlanRowViewModel(row)));
+            // Same order as the report: Eclipse Clinical Goals, configured goals, default rule; each by priority.
             PqmRows = new ObservableCollection<ReviewPqmRowViewModel>(
-                (snapshot.PqmRows ?? new List<ReviewPqmRow>())
+                ReviewGoalPresentation.Order(snapshot.PqmRows ?? new List<ReviewPqmRow>())
                     .Select(row => new ReviewPqmRowViewModel(row)));
             VisiblePqmRows = CollectionViewSource.GetDefaultView(PqmRows);
-            VisiblePqmRows.Filter = row => !HideUnmatched || !string.IsNullOrWhiteSpace(((ReviewPqmRowViewModel)row).ResolvedStructureId);
+            HasEclipseGoals = PqmRows.Any(row => row.SourceKind == ReviewGoalPresentation.EclipseKind);
+            VisiblePqmRows.Filter = row => (!HideUnmatched || !string.IsNullOrWhiteSpace(((ReviewPqmRowViewModel)row).ResolvedStructureId)) &&
+                IsGoalActive((ReviewPqmRowViewModel)row);
             PlanCheckRows =
                 new ObservableCollection<ReviewCheckRowViewModel>(
                     (snapshot.PlanCheckRows ?? new List<ReviewCheckRow>())
@@ -136,7 +140,7 @@ namespace ClearPlan.Presentation.ViewModels
             DetailPlotController = ReviewPlotFactory.CreateHoverController();
 
             SourceStatusSummary = BuildSourceStatusSummary(Sources);
-            PqmSummary = BuildStatusSummary(PqmRows.Select(row => row.StatusCode));
+            PqmSummary = BuildStatusSummary(ActivePqmRows().Select(row => row.StatusCode));
             PlanCheckSummary = BuildStatusSummary(
                 PlanCheckRows.Select(row => row.StatusCode));
             if (snapshot.DisabledCheckCount > 0) PlanCheckSummary += " · " + snapshot.DisabledCheckCount + " Befunde gemäß Einstellungen nicht einbezogen";
@@ -151,7 +155,7 @@ namespace ClearPlan.Presentation.ViewModels
 
             // Display-only counters for the navigation rail and overview tiles.
             // They count the same rows as the summaries above and change no result.
-            PqmNavCount = BuildNavCount(PqmRows.Select(row => row.StatusCode));
+            PqmNavCount = BuildNavCount(ActivePqmRows().Select(row => row.StatusCode));
             PlanCheckNavCount = BuildNavCount(
                 PlanCheckRows.Select(row => row.StatusCode));
             FieldNavCount = string.Format(
@@ -161,7 +165,7 @@ namespace ClearPlan.Presentation.ViewModels
                     row.IdStatusCode == ReviewStatusCodes.Pass &&
                     row.NameStatusCode == ReviewStatusCodes.Pass),
                 FieldRows.Count);
-            IList<string> reviewStatuses = PqmRows.Select(row => row.StatusCode)
+            IList<string> reviewStatuses = ActivePqmRows().Select(row => row.StatusCode)
                 .Concat(PlanCheckRows.Select(row => row.StatusCode))
                 .ToList();
             ReviewHintCount = reviewStatuses.Count(
@@ -440,6 +444,43 @@ namespace ClearPlan.Presentation.ViewModels
             get { return includeBeamEyeViews; }
             set { includeBeamEyeViews = value; OnPropertyChanged("IncludeBeamEyeViews"); }
         }
+        /// <summary>True when the plan has Eclipse Clinical Goals; configured (RefDB) goals then only show when switched on.</summary>
+        public bool HasEclipseGoals { get; private set; }
+
+        /// <summary>Show configured (RefDB) goals next to Eclipse Clinical Goals, in the GUI and the report.</summary>
+        public bool IncludeConfiguredGoals
+        {
+            get { return includeConfiguredGoals; }
+            set
+            {
+                if (includeConfiguredGoals == value) return;
+                includeConfiguredGoals = value;
+                VisiblePqmRows.Refresh();
+                UpdateGoalSummaries();
+                OnPropertyChanged("IncludeConfiguredGoals"); OnPropertyChanged("PqmVisibilityText");
+            }
+        }
+
+        private bool IsGoalActive(ReviewPqmRowViewModel row)
+        {
+            return ReviewGoalPresentation.IsActive(row.SourceKind, HasEclipseGoals, IncludeConfiguredGoals);
+        }
+
+        private IEnumerable<ReviewPqmRowViewModel> ActivePqmRows()
+        {
+            return PqmRows.Where(IsGoalActive);
+        }
+
+        private void UpdateGoalSummaries()
+        {
+            PqmSummary = BuildStatusSummary(ActivePqmRows().Select(row => row.StatusCode));
+            PqmNavCount = BuildNavCount(ActivePqmRows().Select(row => row.StatusCode));
+            var statuses = ActivePqmRows().Select(row => row.StatusCode).Concat(PlanCheckRows.Select(row => row.StatusCode)).ToList();
+            ReviewHintCount = statuses.Count(value => value == ReviewStatusCodes.Variation || value == ReviewStatusCodes.Info);
+            ReviewFailCount = statuses.Count(value => value == ReviewStatusCodes.Fail);
+            foreach (string name in new[] { "PqmSummary", "PqmNavCount", "ReviewHintCount", "ReviewFailCount" }) OnPropertyChanged(name);
+        }
+
         public string PqmVisibilityText { get { return HideUnmatched ?
             PqmRows.Count(row => string.IsNullOrWhiteSpace(row.ResolvedStructureId)) + " nicht zugeordnete Kriterien ausgeblendet · Zuordnung bleibt unter PQM möglich" : "Alle Kriterien sichtbar"; } }
         public IEnumerable<string> HiddenStructureIds { get { return structureVisibility.Where(pair => !pair.Value).Select(pair => pair.Key).ToArray(); } }
@@ -457,6 +498,7 @@ namespace ClearPlan.Presentation.ViewModels
         {
             if (previous == null || previous.IsSynthetic != IsSynthetic || previous.ActivePlanKey != ActivePlanKey) return;
             HideUnmatched = previous.HideUnmatched;
+            IncludeConfiguredGoals = previous.IncludeConfiguredGoals;
             IncludeBeamEyeViews = previous.IncludeBeamEyeViews;
             foreach (var pair in previous.structureVisibility) SetStructureVisibility(pair.Key, pair.Value);
             PlanImages.ShowStructures = previous.PlanImages.ShowStructures;

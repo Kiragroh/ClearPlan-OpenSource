@@ -187,7 +187,7 @@ namespace ClearPlan.Reporting
                 Unit = pqm.Unit,
                 Status = pqm.Status,
                 Severity = pqm.Severity,
-                Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription
+                Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription, Priority = pqm.Priority
             };
         }
 

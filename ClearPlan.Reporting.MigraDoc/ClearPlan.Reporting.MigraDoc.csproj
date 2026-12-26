@@ -90,6 +90,7 @@
   <ItemGroup>
     <Compile Include="Internal\DVHstatsContent.cs" />
     <Compile Include="Internal\ReviewImageRenderer.cs" />
+    <Compile Include="Internal\StatusGlyphs.cs" />
     <Compile Include="Internal\HeaderAndFooter.cs" />
     <Compile Include="Internal\PatientInfo.cs" />
     <Compile Include="Internal\RefsContent.cs" />

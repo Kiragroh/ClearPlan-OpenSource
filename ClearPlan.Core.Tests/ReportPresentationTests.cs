@@ -172,19 +172,22 @@ namespace ClearPlan.Core.Tests
 
         public static void PatientFooterKeepsSyntheticAndPseudonymContextsSeparate()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
-            data.PatientDisplayLabel = "DO-NOT-COPY-NATIVE-IDENTITY";
-            var method = typeof(ReportPdf).GetMethod("AddReviewHeaderAndFooter", BindingFlags.Instance | BindingFlags.NonPublic);
-            var document = new Document(); var section = document.AddSection();
-            method.Invoke(new ReportPdf(), new object[] { section, data, "" });
-            string ddl = DdlWriter.WriteToString(document);
-            TestAssert.True(ddl.Contains("Synthetic demo patient") && ddl.Contains("ID: DEMO-"), "Synthetic footer needs explicit dummy name and ID.");
-            TestAssert.False(ddl.Contains("DO-NOT-COPY-NATIVE-IDENTITY"));
-            data.Synthetic = false;
-            data.PatientDisplayLabel = "Pseudonym: REVIEW-007";
-            document = new Document(); section = document.AddSection();
-            method.Invoke(new ReportPdf(), new object[] { section, data, "" });
-            TestAssert.True(DdlWriter.WriteToString(document).Contains("Pseudonym: REVIEW-007"), "Do not bypass the existing GUI anonymization choice.");
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+                data.PatientDisplayLabel = "DO-NOT-COPY-NATIVE-IDENTITY";
+                var method = typeof(ReportPdf).GetMethod("AddReviewHeaderAndFooter", BindingFlags.Instance | BindingFlags.NonPublic);
+                var document = new Document(); var section = document.AddSection();
+                method.Invoke(new ReportPdf(), new object[] { section, data, "" });
+                string ddl = DdlWriter.WriteToString(document);
+                TestAssert.True(ddl.Contains("Synthetic demo patient") && ddl.Contains("ID: DEMO-"), "Synthetic footer needs explicit dummy name and ID.");
+                TestAssert.False(ddl.Contains("DO-NOT-COPY-NATIVE-IDENTITY"));
+                data.Synthetic = false;
+                data.PatientDisplayLabel = "Pseudonym: REVIEW-007";
+                document = new Document(); section = document.AddSection();
+                method.Invoke(new ReportPdf(), new object[] { section, data, "" });
+                TestAssert.True(DdlWriter.WriteToString(document).Contains("Pseudonym: REVIEW-007"), "Do not bypass the existing GUI anonymization choice.");
+            }
         }
 
         public static void LegacyReportAlsoRepeatsPatientIdentity()
@@ -291,6 +294,7 @@ namespace ClearPlan.Core.Tests
             data.PlanAnalysis.Pam = null;
             data.PlanAnalysis.PamReason = "No explicit, unambiguous target structure selected. PAM is structure-specific.";
             data.Sources.Clear();
+            data.PlanCheckRows.Clear(); // PlanCheck flows on after the summary; this test measures the summary alone.
             foreach (int length in new[] { 48, 230, 180, 198, 690, 300 })
             {
                 string sentence = "Synthetic source status and configuration provenance, explicitly separate from clinical approval. ";
@@ -317,42 +321,48 @@ namespace ClearPlan.Core.Tests
 
         public static void CtSectionsHaveDedicatedPages()
         {
-            var document = new Document(); var section = document.AddSection();
-            typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { section, SyntheticPlanImageFactory.Create("synthetic-plan"), false });
-            TestAssert.Equal(2, section.Elements.Cast<DocumentObject>().OfType<PageBreak>().Count());
-            TestAssert.True(DdlWriter.WriteToString(document).Contains("Isocenter"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var document = new Document(); var section = document.AddSection();
+                typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(), new object[] { section, SyntheticPlanImageFactory.Create("synthetic-plan"), false });
+                TestAssert.Equal(2, section.Elements.Cast<DocumentObject>().OfType<PageBreak>().Count());
+                TestAssert.True(DdlWriter.WriteToString(document).Contains("Isocenter"));
+            }
         }
 
         public static void CtImageIsLargerAndItsIsocenterIsCentered()
         {
-            var images = SyntheticPlanImageFactory.Create("synthetic-plan");
-            var image = images[0];
-            image.IsocenterPixelX = image.WidthPixels * 0.3;
-            image.IsocenterPixelY = image.HeightPixels * 0.7;
-            string encoded = (string)typeof(ReportPdf).Assembly.GetType("ClearPlan.Reporting.MigraDoc.Internal.ReviewImageRenderer")
-                .GetMethod("Ct", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { image });
-            using (var stream = new System.IO.MemoryStream(Convert.FromBase64String(encoded.Substring(7))))
-            using (var bitmap = new System.Drawing.Bitmap(stream))
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var color = bitmap.GetPixel(720, 720);
-                TestAssert.True(color.G > color.R + 25 && color.B > color.G + 20,
-                    "The projected isocenter crosshair must lie at the exact image center, not at the old full-CT position.");
+                var images = SyntheticPlanImageFactory.Create("synthetic-plan");
+                var image = images[0];
+                image.IsocenterPixelX = image.WidthPixels * 0.3;
+                image.IsocenterPixelY = image.HeightPixels * 0.7;
+                string encoded = (string)typeof(ReportPdf).Assembly.GetType("ClearPlan.Reporting.MigraDoc.Internal.ReviewImageRenderer")
+                    .GetMethod("Ct", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { image });
+                using (var stream = new System.IO.MemoryStream(Convert.FromBase64String(encoded.Substring(7))))
+                using (var bitmap = new System.Drawing.Bitmap(stream))
+                {
+                    var color = bitmap.GetPixel(720, 720);
+                    TestAssert.True(color.G > color.R + 25 && color.B > color.G + 20,
+                        "The projected isocenter crosshair must lie at the exact image center, not at the old full-CT position.");
+                }
+                var document = new Document(); var section = document.AddSection();
+                typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(), new object[] { section, images, false });
+                var table = section.Elements.Cast<DocumentObject>().OfType<Table>().First();
+                TestAssert.True(table.Columns[0].Width.Centimeter >= 17,
+                    "CT image panel still smaller than 17 cm despite available landscape width.");
+                TestAssert.True(DdlWriter.WriteToString(document).Contains("Isocenter-centered"));
+                var paginated = CreateDocument(); paginated.Sections[0].Elements.Clear();
+                typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(), new object[] { paginated.Sections[0], images, false });
+                var renderer = new MigraDoc.Rendering.PdfDocumentRenderer(true) { Document = paginated };
+                renderer.RenderDocument();
+                TestAssert.Equal(3, renderer.PdfDocument.PageCount);
+                AssertPageBodyClearsFooter(renderer, paginated.Sections[0]);
             }
-            var document = new Document(); var section = document.AddSection();
-            typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { section, images, false });
-            var table = section.Elements.Cast<DocumentObject>().OfType<Table>().First();
-            TestAssert.True(table.Columns[0].Width.Centimeter >= 17,
-                "CT image panel still smaller than 17 cm despite available landscape width.");
-            TestAssert.True(DdlWriter.WriteToString(document).Contains("Isocenter-centered"));
-            var paginated = CreateDocument(); paginated.Sections[0].Elements.Clear();
-            typeof(ReportPdf).GetMethod("AddPlanImages", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { paginated.Sections[0], images, false });
-            var renderer = new MigraDoc.Rendering.PdfDocumentRenderer(true) { Document = paginated };
-            renderer.RenderDocument();
-            TestAssert.Equal(3, renderer.PdfDocument.PageCount);
-            AssertPageBodyClearsFooter(renderer, paginated.Sections[0]);
         }
 
         public static void SyntheticCtBannerDoesNotCoverOrientation()
@@ -409,7 +419,7 @@ namespace ClearPlan.Core.Tests
             var document=new Document(); var section=document.AddSection();
             typeof(ReportPdf).GetMethod("AddPqmRows",BindingFlags.Instance|BindingFlags.NonPublic)
                 .Invoke(new ReportPdf(),new object[] {section,new List<ReviewReportPqmRow>()});
-            TestAssert.True(DdlWriter.WriteToString(document).Contains("PQM not evaluated"));
+            TestAssert.True(DdlWriter.WriteToString(document).Contains("Keine klinischen Ziele") && DdlWriter.WriteToString(document).Contains("keine bestandene Prüfung"));
             TestAssert.Equal(0,section.Elements.Cast<DocumentObject>().OfType<Table>().Count());
         }
         public static void DvhTableLeadsWithRequiredTargetsAndRetainsManualChoices()
@@ -472,45 +482,51 @@ namespace ClearPlan.Core.Tests
         }
         public static void UnknownPhysicalLayersAreNotPresentedAsOne()
         {
-            var document=new Document();var section=document.AddSection();
-            var analysis=SyntheticPlanAnalysisFactory.Create(false,true);
-            analysis.Beams[0].GeometryStatus="unavailable";analysis.Beams[0].MlcLayerCount=1;
-            typeof(ReportPdf).GetMethod("AddPlanAnalysis",BindingFlags.Instance|BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(),new object[] {section,analysis});
-            TestAssert.True(DdlWriter.WriteToString(document).Contains("Unverified"),
-                "An unavailable native profile must not turn the DTO default layer count into a physical assertion.");
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var document=new Document();var section=document.AddSection();
+                var analysis=SyntheticPlanAnalysisFactory.Create(false,true);
+                analysis.Beams[0].GeometryStatus="unavailable";analysis.Beams[0].MlcLayerCount=1;
+                typeof(ReportPdf).GetMethod("AddPlanAnalysis",BindingFlags.Instance|BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(),new object[] {section,analysis});
+                TestAssert.True(DdlWriter.WriteToString(document).Contains("Unverified"),
+                    "An unavailable native profile must not turn the DTO default layer count into a physical assertion.");
+            }
         }
         public static void PamSelectionCountsAreCompactAndExplicit()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
-            data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
-            var plan = data.PlanAnalysis;
-            plan.TargetSelectionMode = "AutomaticLowestPam";
-            plan.TargetStructureId = "PTV_SELECTED_SYNTHETIC";
-            plan.PamTargetCandidateCount = 3;
-            plan.PamValidTargetCandidateCount = 2;
-            plan.TargetSelectionProvenance = "LONG_SELECTION_PROSE_MUST_NOT_PRINT";
-            foreach (string text in ParameterTexts(data))
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                TestAssert.True(text.Contains("PTV_SELECTED_SYNTHETIC") && text.Contains("2/3 eligible PTVs valid"));
-                TestAssert.True(text.Contains("Automatic") && text.Contains("lowest valid PAM") && text.Contains("not clinical superiority"));
-                TestAssert.False(text.Contains("LONG_SELECTION_PROSE_MUST_NOT_PRINT"));
-            }
-            plan.TargetSelectionMode = "Explicit";
-            foreach (string text in ParameterTexts(data))
-            {
-                TestAssert.True(text.Contains("PTV_SELECTED_SYNTHETIC") && text.Contains("Explicit selection"));
-                TestAssert.False(text.Contains("2/3 eligible PTVs valid") || text.Contains("Automatic"));
-            }
-            plan.TargetSelectionMode = "AutomaticLowestPam";
-            plan.PamValidTargetCandidateCount = 0;
-            plan.TargetStructureId = null;
-            plan.Pam = null;
-            plan.PamReason = "No eligible PTV has complete PAM. LONG_SELECTION_PROSE_MUST_NOT_PRINT";
-            foreach (string text in ParameterTexts(data))
-            {
-                TestAssert.True(text.Contains("0/3 eligible PTVs valid") && text.Contains("No valid PTV candidate"));
-                TestAssert.False(text.Contains("LONG_SELECTION_PROSE_MUST_NOT_PRINT"));
+                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
+                var plan = data.PlanAnalysis;
+                plan.TargetSelectionMode = "AutomaticLowestPam";
+                plan.TargetStructureId = "PTV_SELECTED_SYNTHETIC";
+                plan.PamTargetCandidateCount = 3;
+                plan.PamValidTargetCandidateCount = 2;
+                plan.TargetSelectionProvenance = "LONG_SELECTION_PROSE_MUST_NOT_PRINT";
+                foreach (string text in ParameterTexts(data))
+                {
+                    TestAssert.True(text.Contains("PTV_SELECTED_SYNTHETIC") && text.Contains("2/3 eligible PTVs valid"));
+                    TestAssert.True(text.Contains("Automatic") && text.Contains("lowest valid PAM") && text.Contains("not clinical superiority"));
+                    TestAssert.False(text.Contains("LONG_SELECTION_PROSE_MUST_NOT_PRINT"));
+                }
+                plan.TargetSelectionMode = "Explicit";
+                foreach (string text in ParameterTexts(data))
+                {
+                    TestAssert.True(text.Contains("PTV_SELECTED_SYNTHETIC") && text.Contains("Explicit selection"));
+                    TestAssert.False(text.Contains("2/3 eligible PTVs valid") || text.Contains("Automatic"));
+                }
+                plan.TargetSelectionMode = "AutomaticLowestPam";
+                plan.PamValidTargetCandidateCount = 0;
+                plan.TargetStructureId = null;
+                plan.Pam = null;
+                plan.PamReason = "No eligible PTV has complete PAM. LONG_SELECTION_PROSE_MUST_NOT_PRINT";
+                foreach (string text in ParameterTexts(data))
+                {
+                    TestAssert.True(text.Contains("0/3 eligible PTVs valid") && text.Contains("No valid PTV candidate"));
+                    TestAssert.False(text.Contains("LONG_SELECTION_PROSE_MUST_NOT_PRINT"));
+                }
             }
         }
 
@@ -525,18 +541,21 @@ namespace ClearPlan.Core.Tests
 
         public static void MissingTargetQualityDoesNotReserveAnEmptyPage()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
-            data.IncludeBeamEyeViews = false;
-            data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
-            data.PlanAnalysis.TargetQuality = new List<ReviewTargetQuality> { new ReviewTargetQuality { StructureId = "PTV_SYNTHETIC", TargetVolumeCm3 = 1 } };
-            var create = typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic);
-            var populated = (Document)create.Invoke(new ReportPdf(), new object[] { data });
-            int withQuality = populated.Sections[0].Elements.Cast<DocumentObject>().OfType<PageBreak>().Count();
-            data.PlanAnalysis.TargetQuality.Clear();
-            var unavailable = (Document)create.Invoke(new ReportPdf(), new object[] { data });
-            TestAssert.Equal(withQuality, unavailable.Sections[0].Elements.Cast<DocumentObject>().OfType<PageBreak>().Count(),
-                "Compact target quality must flow in the summary, without a dedicated page in either state.");
-            TestAssert.True(DdlWriter.WriteToString(unavailable).Contains("PTV quality unavailable"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                data.IncludeBeamEyeViews = false;
+                data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
+                data.PlanAnalysis.TargetQuality = new List<ReviewTargetQuality> { new ReviewTargetQuality { StructureId = "PTV_SYNTHETIC", TargetVolumeCm3 = 1 } };
+                var create = typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic);
+                var populated = (Document)create.Invoke(new ReportPdf(), new object[] { data });
+                int withQuality = populated.Sections[0].Elements.Cast<DocumentObject>().OfType<PageBreak>().Count();
+                data.PlanAnalysis.TargetQuality.Clear();
+                var unavailable = (Document)create.Invoke(new ReportPdf(), new object[] { data });
+                TestAssert.Equal(withQuality, unavailable.Sections[0].Elements.Cast<DocumentObject>().OfType<PageBreak>().Count(),
+                    "Compact target quality must flow in the summary, without a dedicated page in either state.");
+                TestAssert.True(DdlWriter.WriteToString(unavailable).Contains("PTV quality unavailable"));
+            }
         }
 
         public static void CompactCtPlateUsesOnePageAndSharedLegend()
@@ -651,43 +670,46 @@ namespace ClearPlan.Core.Tests
         }
         public static void ReportOptionsFilterOnlyTheRenderedEvidence()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
-            data.PlanImages = SyntheticPlanImageFactory.Create(data.ActivePlanKey);
-            data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
-            data.Sources[0].Message = "SOURCE_PROSE_MUST_NOT_PRINT";
-            data.PqmRows[0].TemplateStructure = "UNMATCHED_PQM_MUST_NOT_PRINT";
-            data.PqmRows[0].ResolvedStructureId = " ";
-            data.DvhSeries[0].StructureId = "HIDDEN_STRUCTURE";
-            data.DvhSeries[0].DisplayName = "HIDDEN_STRUCTURE";
-            data.DvhSeries[0].RequiredForTargetReview = true;
-            data.PlanImages[0].Overlays.Add(new ClearPlan.Core.Review.ReviewImageOverlay { Kind = "structure", Label = "HIDDEN_STRUCTURE", SourceStatus = "available",
-                Paths = new List<ClearPlan.Core.Review.ReviewImagePath> { new ClearPlan.Core.Review.ReviewImagePath {
-                    Points = new List<ClearPlan.Core.Review.ReviewImagePoint> { new ClearPlan.Core.Review.ReviewImagePoint { X = 5, Y = 5 },
-                        new ClearPlan.Core.Review.ReviewImagePoint { X = 25, Y = 25 } } } } });
-            foreach (var option in new Dictionary<string, object> { { "IncludeBeamEyeViews", false }, { "HideUnmatched", true },
-                { "HiddenStructureIds", new List<string> { "hidden_structure" } }, { "DisabledCheckCount", 2 } })
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var property = typeof(ReviewReportDocument).GetProperty(option.Key);
-                TestAssert.NotNull(property, "Missing report option " + option.Key);
-                property.SetValue(data, option.Value, null);
+                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                data.PlanImages = SyntheticPlanImageFactory.Create(data.ActivePlanKey);
+                data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
+                data.Sources[0].Message = "SOURCE_PROSE_MUST_NOT_PRINT";
+                data.PqmRows[0].TemplateStructure = "UNMATCHED_PQM_MUST_NOT_PRINT";
+                data.PqmRows[0].ResolvedStructureId = " ";
+                data.DvhSeries[0].StructureId = "HIDDEN_STRUCTURE";
+                data.DvhSeries[0].DisplayName = "HIDDEN_STRUCTURE";
+                data.DvhSeries[0].RequiredForTargetReview = true;
+                data.PlanImages[0].Overlays.Add(new ClearPlan.Core.Review.ReviewImageOverlay { Kind = "structure", Label = "HIDDEN_STRUCTURE", SourceStatus = "available",
+                    Paths = new List<ClearPlan.Core.Review.ReviewImagePath> { new ClearPlan.Core.Review.ReviewImagePath {
+                        Points = new List<ClearPlan.Core.Review.ReviewImagePoint> { new ClearPlan.Core.Review.ReviewImagePoint { X = 5, Y = 5 },
+                            new ClearPlan.Core.Review.ReviewImagePoint { X = 25, Y = 25 } } } } });
+                foreach (var option in new Dictionary<string, object> { { "IncludeBeamEyeViews", false }, { "HideUnmatched", true },
+                    { "HiddenStructureIds", new List<string> { "hidden_structure" } }, { "DisabledCheckCount", 2 } })
+                {
+                    var property = typeof(ReviewReportDocument).GetProperty(option.Key);
+                    TestAssert.NotNull(property, "Missing report option " + option.Key);
+                    property.SetValue(data, option.Value, null);
+                }
+                var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(), new object[] { data });
+                string ddl = DdlWriter.WriteToString(document);
+                TestAssert.False(ddl.Contains("SOURCE_PROSE_MUST_NOT_PRINT") || ddl.Contains("UNMATCHED_PQM_MUST_NOT_PRINT") || ddl.Contains("HIDDEN_STRUCTURE"));
+                TestAssert.False(ddl.Contains("Beam's-eye view"));
+                TestAssert.True(ddl.Contains("checks disabled") && ddl.Contains("unmatched goal"));
+                TestAssert.True(data.PlanImages[0].Overlays.Any(item => item.Label == "HIDDEN_STRUCTURE"));
+                TestAssert.True(data.DvhSeries.Any(item => item.StructureId == "HIDDEN_STRUCTURE"));
+                var empty = new Document(); var section = empty.AddSection();
+                typeof(ReportPdf).GetMethod("AddFieldReviews", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(new ReportPdf(), new object[] { section, data.PlanAnalysis, false, true });
+                TestAssert.Equal(data.PlanAnalysis.Beams.Count, section.Elements.Cast<DocumentObject>().OfType<Table>().Count(),
+                    "Missing native DRRs share the trajectory page; they must not add a separate empty image page.");
+                TestAssert.True(DdlWriter.WriteToString(empty).Contains("DRR unavailable"));
+                foreach (var panel in section.Elements.Cast<DocumentObject>().OfType<Table>())
+                    TestAssert.Equal(0, panel.Rows[0].Cells[0].Elements.Cast<DocumentObject>().OfType<MigraDoc.DocumentObjectModel.Shapes.Image>().Count(),
+                        "Missing native DRRs must remain missing; no synthetic fallback is allowed.");
             }
-            var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { data });
-            string ddl = DdlWriter.WriteToString(document);
-            TestAssert.False(ddl.Contains("SOURCE_PROSE_MUST_NOT_PRINT") || ddl.Contains("UNMATCHED_PQM_MUST_NOT_PRINT") || ddl.Contains("HIDDEN_STRUCTURE"));
-            TestAssert.False(ddl.Contains("Beam's-eye view"));
-            TestAssert.True(ddl.Contains("checks disabled") && ddl.Contains("unmatched goal"));
-            TestAssert.True(data.PlanImages[0].Overlays.Any(item => item.Label == "HIDDEN_STRUCTURE"));
-            TestAssert.True(data.DvhSeries.Any(item => item.StructureId == "HIDDEN_STRUCTURE"));
-            var empty = new Document(); var section = empty.AddSection();
-            typeof(ReportPdf).GetMethod("AddFieldReviews", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { section, data.PlanAnalysis, false, true });
-            TestAssert.Equal(data.PlanAnalysis.Beams.Count, section.Elements.Cast<DocumentObject>().OfType<Table>().Count(),
-                "Missing native DRRs share the trajectory page; they must not add a separate empty image page.");
-            TestAssert.True(DdlWriter.WriteToString(empty).Contains("DRR unavailable"));
-            foreach (var panel in section.Elements.Cast<DocumentObject>().OfType<Table>())
-                TestAssert.Equal(0, panel.Rows[0].Cells[0].Elements.Cast<DocumentObject>().OfType<MigraDoc.DocumentObjectModel.Shapes.Image>().Count(),
-                    "Missing native DRRs must remain missing; no synthetic fallback is allowed.");
         }
         public static void TablesUseAvailablePageWidth()
         {
@@ -744,18 +766,21 @@ namespace ClearPlan.Core.Tests
 
         public static void ReportLabelsControlPointTracesAndSelectedBev()
         {
-            string ddl = DdlWriter.WriteToString(CreateDocument());
-            TestAssert.True(ddl.Contains("Control-point trajectories"));
-            TestAssert.False(ddl.Contains("Nominal: dashed") || ddl.Contains("any dashed line is the nominal"),
-                "Nominal MU/min must not be presented as a trajectory in the report.");
-            TestAssert.True(ddl.Contains("Nominal MU/min is a field setting, not a trajectory"));
-            TestAssert.True(ddl.Contains("Estimated plan trajectory"), "PDF must distinguish the newly supported estimate from supplied planned values.");
-            string renderer = File.ReadAllText(Path.Combine("ClearPlan.Reporting.MigraDoc", "Internal", "ReviewImageRenderer.cs"));
-            TestAssert.False(renderer.Contains("TraceRuns(samples, cp => cp.NominalDoseRateMuPerMin"));
-            TestAssert.True(renderer.Contains("EstimatedDoseRateMuPerMin"));
-            TestAssert.True(ddl.Contains("CP 0;"), "BEV reports must show explicitly labeled beam-start geometry.");
-            TestAssert.True(ddl.Contains("Field start"), "Start apertures are not representative arc-integrated fluence.");
-            TestAssert.True(ddl.Contains("not the source volume for the BEV DRRs"), "Synthetic slices and DRRs use distinct fixtures and must not imply shared anatomy.");
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                string ddl = DdlWriter.WriteToString(CreateDocument());
+                TestAssert.True(ddl.Contains("Control-point trajectories"));
+                TestAssert.False(ddl.Contains("Nominal: dashed") || ddl.Contains("any dashed line is the nominal"),
+                    "Nominal MU/min must not be presented as a trajectory in the report.");
+                TestAssert.True(ddl.Contains("Nominal MU/min is a field setting, not a trajectory"));
+                TestAssert.True(ddl.Contains("Estimated plan trajectory"), "PDF must distinguish the newly supported estimate from supplied planned values.");
+                string renderer = File.ReadAllText(Path.Combine("ClearPlan.Reporting.MigraDoc", "Internal", "ReviewImageRenderer.cs"));
+                TestAssert.False(renderer.Contains("TraceRuns(samples, cp => cp.NominalDoseRateMuPerMin"));
+                TestAssert.True(renderer.Contains("EstimatedDoseRateMuPerMin"));
+                TestAssert.True(ddl.Contains("CP 0;"), "BEV reports must show explicitly labeled beam-start geometry.");
+                TestAssert.True(ddl.Contains("Field start"), "Start apertures are not representative arc-integrated fluence.");
+                TestAssert.True(ddl.Contains("not the source volume for the BEV DRRs"), "Synthetic slices and DRRs use distinct fixtures and must not imply shared anatomy.");
+            }
         }
 
         private static Document CreateDocument()

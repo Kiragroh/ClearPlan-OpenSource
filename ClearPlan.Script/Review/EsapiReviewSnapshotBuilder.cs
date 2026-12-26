@@ -353,7 +353,8 @@ namespace ClearPlan.Review
                     Severity = mapped.Severity,
                     Explanation = BuildPqmExplanation(item),
                     SourceLabel = ClinicalReviewValueMapper.SanitizeClinicalLabel(item.Source, "Configured constraint source"),
-                    MappingDescription = item.MappingDescription
+                    MappingDescription = item.MappingDescription,
+                    Priority = ReviewGoalPresentation.PriorityLabel(item.Priority)
                 });
             }
 
