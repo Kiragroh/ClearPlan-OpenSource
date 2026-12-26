@@ -141,5 +141,7 @@ ClearPlan never repeats an upload by itself. PDFs and receipts are kept in
 ## Test status
 
 The request, error handling, and receipts were tested with simulated answers.
-This route has not yet been tested by ClearPlan v3.4.0 against an ARIA server.
+In December 2026, the upload client of ClearPlan v3.4.0 sent one PDF report to a test patient on an ARIA server.
+ARIA accepted it, and the stored file was identical to the one sent. Document type and time were correct.
+The client was started outside Eclipse. The upload button inside Eclipse has not yet been tested with this route.
 Step 5 is therefore required at every site.

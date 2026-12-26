@@ -5,7 +5,7 @@
 - Fixed: the CT approval check now runs for every plan. In v3.3.0 it had no effect with the public calculator, because it waited for a code that only a local calculator produced.
 - Added the field-start view with target outlines, both leaf layers and their shared opening, and the smallest modelled distance per field with gantry and couch angle.
 - Eclipse Clinical Goals now take precedence; RefDB goals are used when a plan has none. Report texts are available in German and English, with status symbols.
-- Added report upload through ARIA Web Services (InsertDocument) next to FHIR, with the same confirmation, single send and receipts. Off by default; tested with simulated answers only. See docs/ARIA_WEB_SERVICES_SETUP.md.
+- Added report upload through ARIA Web Services (InsertDocument) next to FHIR, with the same confirmation, single send and receipts. Off by default; tested with simulated answers and one test upload to an ARIA server, not yet from inside Eclipse. See docs/ARIA_WEB_SERVICES_SETUP.md.
 - Not a commissioned clinical release. 26 of 47 phantom comparisons were repeated with this version; the others used an earlier build.
 
 ## [3.3.0] Review log and revised review interface
