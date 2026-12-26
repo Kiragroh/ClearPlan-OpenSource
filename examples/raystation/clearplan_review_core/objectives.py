@@ -6,7 +6,7 @@ Accepted forms (whitespace ignored, comma or dot decimal separator):
   D<v>cc[Gy|cGy|%]    dose to the hottest v cm3 (relative volume = v / ROI volume)   e.g. D0.035cc[Gy]
   Dmax / Dmin / Dmean [Gy|cGy|%]   (also Max[Gy], Min[Gy], Mean[Gy]); unit defaults to Gy
   V<d>Gy|cGy|%[%|cc]  volume receiving at least dose d (d in % = percent of Rx)      e.g. V20Gy[%]
-  CV<d>Gy|cGy|%[%|cc] complement volume = ROI volume - V(d)                           e.g. CV20Gy[cc]
+  CV<d>Gy|cGy|%[%|cc] volume receiving at most dose d (TG-263)                       e.g. CV20Gy[cc]
 
 Output-unit "%" for D objectives and dose-unit "%" for V objectives are relative to the prescribed
 total dose (Rx). "cc" is logged as "cm3" (ClearPlan unit code).
@@ -14,6 +14,7 @@ total dose (Rx). "cc" is logged as "cm3" (ClearPlan unit code).
 
 import math
 import re
+from decimal import Decimal
 
 from . import evaluator
 from .review_log import number
@@ -119,6 +120,33 @@ def _check_dose(value):
     return float(value)
 
 
+def _cold_volume(dose, name, threshold_gy, total):
+    """TG-263 CV includes a plateau at the threshold. Invert D(v) in volume, not dose."""
+    threshold_gy = _check_dose(threshold_gy)
+    maximum, minimum = dose.dose_at_relative_volumes(name, [0.0, 1.0])
+    if _check_dose(maximum) <= 0 or _check_dose(minimum) > maximum:
+        raise ValueError("unavailable or inconsistent dose")
+    if maximum <= threshold_gy:
+        return total
+    if minimum > threshold_gy:
+        return 0.0
+    lo, hi = 0.0, 1.0
+    hit_threshold = False
+    for _ in range(48):
+        mid = (lo + hi) / 2.0
+        point, = dose.dose_at_relative_volumes(name, [mid])
+        if not minimum <= _check_dose(point) <= maximum:
+            raise ValueError("non-monotone inverse DVH")
+        if point == threshold_gy:
+            hit_threshold = True
+        if point > threshold_gy:
+            lo, maximum = mid, point
+        else:
+            hi, minimum = mid, point
+    # Match C#: round only the final volume in cc or percentage points.
+    return round(total * (1.0 - (lo + hi) / 2.0), 7 if hit_threshold else 9)
+
+
 def measure(objective, roi, dose, rx_gy):
     """Measure one objective read-only. Returns Measurement(value in output unit | None, note)."""
     if dose is None:
@@ -142,6 +170,17 @@ def measure(objective, roi, dose, rx_gy):
             gy = _check_dose(list(dose.dose_at_relative_volumes(roi.name, [relative]))[0])
             return Measurement(_dose_out(gy, objective.output_unit, rx_gy))
         # volume at dose
+        if objective.complement:
+            # Convert in decimal: 57% of 30 Gy must include exactly 17.1 Gy.
+            threshold = Decimal(str(objective.dose))
+            if objective.dose_unit == "%":
+                threshold = threshold * Decimal(str(rx_gy)) / 100
+            elif objective.dose_unit == "cGy":
+                threshold /= 100
+            elif objective.dose_unit != "Gy":
+                return Measurement(None, "Unsupported dose unit.")
+            total = 100.0 if objective.output_unit == "%" else volume
+            return Measurement(_cold_volume(dose, roi.name, float(threshold), total))
         if objective.dose_unit == "%":
             dose_gy = objective.dose / 100.0 * rx_gy
         else:
@@ -151,10 +190,6 @@ def measure(objective, roi, dose, rx_gy):
             value = fraction * 100.0
         else:
             value = fraction * volume
-        if objective.complement:
-            value = evaluator.try_complement_volume(value, volume, "%" if objective.output_unit == "%" else "cc")
-            if value is None:
-                return Measurement(None, "Complement volume not defined.")
         return Measurement(value)
     except Exception:  # dose engine refused (no dose, unknown ROI, ...): unavailable, never 0
         return Measurement(None, "Dose query failed.")

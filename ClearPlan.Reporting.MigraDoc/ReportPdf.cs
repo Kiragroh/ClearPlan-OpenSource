@@ -37,7 +37,6 @@ namespace ClearPlan.Reporting.MigraDoc
             { "Dose / fraction [Gy]", "Dosis / Fraktion [Gy]" }, { "Fractions", "Fraktionen" }, { "Target", "Zielvolumen" },
             { "Total MU", "Gesamt-MU" }, { "MU / Gy per fraction", "MU / Gy je Fraktion" },
             { "Mean aperture [cm2]", "Mittlere Apertur [cm2]" }, { "Mean aperture [cm²]", "Mittlere Apertur [cm²]" },
-            { "Small-aperture fraction", "Anteil kleiner Aperturen" }, { "Small aperture fraction", "Anteil kleiner Aperturen" },
             { "Beam", "Feld" }, { "Field", "Feld" }, { "MLC model", "MLC-Modell" }, { "Layers", "Lagen" },
             { "Geometry", "Geometrie" }, { "Availability note", "Verfügbarkeitshinweis" },
             { "Geometry / availability", "Geometrie / Verfügbarkeit" }, { "Availability / scope", "Verfügbarkeit / Geltungsbereich" },
@@ -337,17 +336,16 @@ namespace ClearPlan.Reporting.MigraDoc
                 return;
             }
             string missing = ReviewLanguage.Label("Nicht verfügbar", "Unavailable");
-            Table table = CreateTable(section, 4.2, 4.2, 4.2, 5.2, 5.5);
-            AddHeader(table, "Total MU", "MU / Gy per fraction", "PAM [0-1]", "Mean aperture [cm2]", "Small-aperture fraction");
+            Table table = CreateTable(section, 5.8, 5.8, 5.8, 5.9);
+            AddHeader(table, "Total MU", "MU / Gy per fraction", "PAM [0-1]", "Mean aperture [cm2]");
             SetCells(table.AddRow(), Safe(FormatNumber(analysis.TotalMetersetMu), missing), Safe(FormatNumber(analysis.MuPerGy), missing),
                 analysis.Pam.HasValue ? FormatNumber(analysis.Pam) : missing,
-                Safe(FormatNumber(analysis.MeanApertureAreaCm2), missing), Safe(FormatNumber(analysis.SmallApertureFraction), missing));
+                Safe(FormatNumber(analysis.MeanApertureAreaCm2), missing));
             Paragraph note = section.AddParagraph(ReviewImageRenderer.PamTargetSummary(analysis) +
                 (analysis.PamWeightingMode == "BeamWeightFactor"
                     ? ReviewLanguage.Label(" | Feldgewichtung wie PlanCheck. ", " | PlanCheck beam weighting. ")
                     : ReviewLanguage.Label(" | Feldgewichtung nach MU. ", " | MU beam weighting. ")) +
-                ReviewLanguage.Label("Kleine Apertur: < ", "Small aperture: < ") + FormatNumber(analysis.SmallApertureThresholdCm2) +
-                ReviewLanguage.Label(" cm². Beschreibende Kennzahlen.", " cm2. Descriptive metrics."));
+                ReviewLanguage.Label("Beschreibende Kennzahlen.", "Descriptive metrics."));
             note.Format.Font.Size = 8;
             note.Format.SpaceAfter = Unit.FromPoint(0);
             if (!analysis.Pam.HasValue)

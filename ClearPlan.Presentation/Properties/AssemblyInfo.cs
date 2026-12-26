@@ -9,4 +9,4 @@ using System.Runtime.InteropServices;
 [assembly: Guid("7a389754-42f7-4d79-afe5-c351cb8c5ae0")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("3.4.0.0")]
-[assembly: AssemblyInformationalVersion("3.2.0")]
+[assembly: AssemblyInformationalVersion("3.4.0")]

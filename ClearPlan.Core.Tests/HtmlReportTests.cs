@@ -308,7 +308,8 @@ namespace ClearPlan.Core.Tests
                 Points = new List<ReviewReportDvhPoint> { new ReviewReportDvhPoint { DoseGy = 0, VolumePercent = 100 }, new ReviewReportDvhPoint { DoseGy = double.MaxValue, VolumePercent = 0 } } });
             string html = Render(document);
             TestAssert.Equal(0, ImageCount(html, "ct-raster") + ImageCount(html, "bev-raster") + ImageCount(html, "plot"), "Finite inputs must also stay inside raster-safe bounds.");
-            TestAssert.True(WebUtility.HtmlDecode(html).Contains("Small aperture: < 4 cm²"));
+            TestAssert.True(WebUtility.HtmlDecode(html).Contains("Mean aperture [cm²]"));
+            TestAssert.False(html.Contains("Small aperture"), "The small-aperture fraction is not a report metric.");
             TestAssert.True(html.Contains(document.PlanAnalysis.PamWeightingMode));
         }
 

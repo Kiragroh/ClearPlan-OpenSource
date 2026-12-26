@@ -244,12 +244,11 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             Section(html, "parameters", "Plan parameters");
             var plan = analysis ?? new ReviewPlanAnalysis();
-            Table(html, "Total MU", "MU / Gy", "PAM", "Mean aperture [cm²]", "Small aperture fraction", "Normalization [%]");
-            Row(html, N(plan.TotalMetersetMu), N(plan.MuPerGy), N(plan.Pam), N(plan.MeanApertureAreaCm2), N(plan.SmallApertureFraction), N(plan.PlanNormalizationPercent));
-            EndTable(html, 1, 6);
+            Table(html, "Total MU", "MU / Gy", "PAM", "Mean aperture [cm²]", "Normalization [%]");
+            Row(html, N(plan.TotalMetersetMu), N(plan.MuPerGy), N(plan.Pam), N(plan.MeanApertureAreaCm2), N(plan.PlanNormalizationPercent));
+            EndTable(html, 1, 5);
             Paragraph(html, ReviewImageRenderer.PamTargetSummary(plan) + " · " + T(plan.PamWeightingMode) +
                 (N(plan.Pam) == Missing ? " · " + ReviewLanguage.GermanMessage(ReviewLanguage.Text(ReviewImageRenderer.PamUnavailableReason(plan))) : ""), "note");
-            Paragraph(html, ReviewLanguage.Label("Kleine Apertur: < ", "Small aperture: < ") + (analysis == null ? Missing : N(plan.SmallApertureThresholdCm2)) + " cm².", "note");
             var beams = Rows(plan.Beams).ToList();
             Table(html, "Beam", "Technique / energy", "MU", "PAM", "Mean aperture [cm²]", "Nominal MU/min", "Geometry / availability");
             foreach (var beam in beams) Row(html, beam.BeamId, Join(beam.Technique, beam.EnergyDisplay), N(beam.MetersetMu), N(beam.Pam), N(beam.MeanApertureAreaCm2), N(beam.NominalDoseRateMuPerMin), Join(ReviewLanguage.Text(beam.GeometryStatus), ReviewLanguage.Text(beam.GeometryReason)));

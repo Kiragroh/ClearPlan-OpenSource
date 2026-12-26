@@ -81,6 +81,44 @@ class PhantomQuantities(unittest.TestCase):
 
 
 class EdgeCases(unittest.TestCase):
+    def test_cv_includes_the_dose_plateau_without_changing_v(self):
+        from clearplan_review_core import objectives
+        # 500 cc below, 200 cc at and 300 cc above exactly 21 Gy.
+        dvh = fr.Dvh([(0, 1.0), (2099.99, 1.0), (2100, 0.5), (2100, 0.3), (2100.01, 0.0)])
+        dose = raystation_adapter.RayStationDose(fr.FakeTotalDose({"Liver": dvh}))
+        roi = raystation_adapter.RoiInfo("Liver", volume_cc=1000.0)
+        from clearplan_review_core import evaluator
+        achieved = objectives.measure(objectives.parse("CV21Gy[cc]"), roi, dose, 30).value
+        self.assertEqual(evaluator.NOT_MET, evaluator.evaluate_numeric(achieved, ">", 700, None))
+        self.assertEqual(evaluator.GOAL, evaluator.evaluate_numeric(achieved, ">=", 700, None))
+        for expr, want in (("CV21Gy[cc]", 700), ("CV2100cGy[%]", 70), ("CV70%[cc]", 700),
+                           ("V21Gy[cc]", 500), ("CV20.9998Gy[cc]", 0), ("CV21.0002Gy[cc]", 1000)):
+            m = objectives.measure(objectives.parse(expr), roi, dose, 30)
+            self.assertAlmostEqual(want, m.value, places=8, msg=expr)
+
+    def test_cv_same_threshold_in_gy_cgy_and_percent(self):
+        from clearplan_review_core import objectives
+        # 57% of 30 Gy is 17.1 Gy, including the plateau at 1710 cGy.
+        dvh = fr.Dvh([(0, 1.0), (1709.99, 1.0), (1710, 0.5), (1710, 0.3), (1710.01, 0.0)])
+        dose = raystation_adapter.RayStationDose(fr.FakeTotalDose({"Liver": dvh}))
+        roi = raystation_adapter.RoiInfo("Liver", volume_cc=1000.0)
+        for expr in ("CV17.1Gy[cc]", "CV1710cGy[cc]", "CV57%[cc]"):
+            self.assertEqual(700, objectives.measure(objectives.parse(expr), roi, dose, 30).value, expr)
+
+    def test_cv_no_rounding_before_absolute_volume_conversion(self):
+        from clearplan_review_core import objectives
+        dvh = fr.Dvh([(0, 1.0), (2100, 1.0), (2100, 44.0 / 101), (2200, 0.0)])
+        dose = raystation_adapter.RayStationDose(fr.FakeTotalDose({"Liver": dvh}))
+        roi = raystation_adapter.RoiInfo("Liver", volume_cc=101.0)
+        value = objectives.measure(objectives.parse("CV21Gy[cc]"), roi, dose, None).value
+        self.assertEqual(57.0, value)
+
+    def test_cv_rejects_an_empty_dose_response(self):
+        from clearplan_review_core import objectives
+        dose = raystation_adapter.RayStationDose(fr.FakeTotalDose({"Liver": fr.Dvh([(0, 0.0)])}))
+        roi = raystation_adapter.RoiInfo("Liver", volume_cc=1000.0)
+        self.assertIsNone(objectives.measure(objectives.parse("CV21Gy[cc]"), roi, dose, None).value)
+
     def test_zero_volume_roi_is_not_evaluated(self):
         _, result = review(rectum_volume=0.0)
         for code in ("Rectum-D0.035cc", "Rectum-V18", "Rectum-CV20", "Rectum-Dmean"):

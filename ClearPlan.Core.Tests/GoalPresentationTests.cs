@@ -127,7 +127,7 @@ namespace ClearPlan.Core.Tests
             string[] english =
             {
                 "Plan analysis unavailable", "Plan normalization:", "Nominal MU/min: plan setting", "Shared legend:",
-                "Not evaluated is not passed", "Dose in Gy. D98", "GI: whole EXTERNAL", "Generated:", "Small aperture:",
+                "Not evaluated is not passed", "Dose in Gy. D98", "GI: whole EXTERNAL", "Generated:", "Descriptive metrics.",
                 "Isodoses / plan Rx:", "Structures:  ", "Context: ", "PQM not evaluated", "Estimated plan trajectory", "Synthetic demo patient"
             };
             string german = FullDdl("de");

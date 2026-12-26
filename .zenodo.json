@@ -2,7 +2,7 @@
   "upload_type": "software",
   "title": "ClearPlan v3.4.0: configurable plan review and reporting through treatment planning system scripting",
   "version": "3.4.0",
-  "publication_date": "2026-11-25",
+  "publication_date": "2026-12-27",
   "license": "MIT",
   "access_right": "open",
   "creators": [
@@ -36,7 +36,7 @@
       "affiliation": "University Hospital Leipzig"
     }
   ],
-  "description": "Source code of ClearPlan v3.4.0 and the companion material of the Short Communication 'Configurable plan review and reporting through treatment planning system scripting'. The release combines the phantom-verified review-log line (structured review log, SQLite importer, retrospective evaluation, RayStation example) with the revised review interface shown in the manuscript figures. The companion archive contains the verification goal configurations and comparison procedure (Supplement S4), the independent recalculation scripts (S4) and the aggregation script for the routine logs (S6). Not a clinical installer; local commissioning is required.",
+  "description": "Source code of ClearPlan v3.4.0 and the verification material of the Short Communication 'Configurable plan review and reporting through treatment planning system scripting'. ClearPlan reads the active plan in Eclipse without modifying it, applies configurable goals and rules, and generates a report that can be uploaded to the patient record after confirmation. New in this version: optional local plan rules, field-start view of targets and leaf openings, precedence of Eclipse Clinical Goals, report upload through ARIA Web Services, and an inclusive threshold for complementary volume goals. The folders paper/v3.3.0-companion and paper/v3.4.0-companion contain the test goal configurations, the independent recalculation scripts and the comparison results for two phantom plans (Supplement S4). The RayStation example was tested with simulated objects only. Not a clinical installer; local commissioning is required.",
   "keywords": [
     "radiotherapy",
     "plan review",
@@ -49,7 +49,7 @@
   "related_identifiers": [
     {
       "relation": "isNewVersionOf",
-      "identifier": "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.2.0",
+      "identifier": "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.3.0",
       "resource_type": "software"
     }
   ]

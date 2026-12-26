@@ -1,0 +1,48 @@
+plan,item,clearplan_v3.4.0,independent,limit_abs,verdict,esapi_direct,counted
+single-layer,goal 1 PTV D98%[Gy],24.2,24.109609982928152,0.25,pass,24.203900739574816,yes
+single-layer,goal 2 Rektum Position 1 Mean[Gy],14.03,13.99963240239651,0.25,pass,14.028302079846627,yes
+single-layer,goal 3 Rektum Position 1 Max[Gy],25.56,25.53743425438097,0.5,pass,25.55611602113434,yes
+single-layer,goal 4 Rektum Position 1 CV20Gy[cc],23.082824327,22.935583333333334,0.6880674999999999,pass,,yes
+single-layer,goal 6 PTV Max[Gy],26.04,26.03890862808924,0.5,pass,26.03890862808924,yes
+single-layer,goal 7 PTV D98%,24.203900739574816,24.109609982928152,0.25,pass,24.203900739574816,yes
+single-layer,goal 8 Prostata Position 1 D98%,24.70990290229858,24.711239291492017,0.25,pass,24.70990290229858,yes
+single-layer,plan total_mu,1248.2249501139336,1248.2249501139336,0.01,pass,,yes
+single-layer,plan mu_per_gy,249.64499002278671,249.64499002278671,0.0002496449900227867,pass,,yes
+single-layer,plan pam,0.3222589922005642,0.32063918039901773,0.02,pass,,yes
+single-layer,plan mean_aperture_cm2,19.228198017485127,19.22819801748513,0.19228198017485132,pass,,yes
+single-layer,plan small_aperture_fraction,0.0,0.0,0.01,pass,,no (review log only)
+single-layer,PTV paddick_ci,0.48840038262327806,0.495559198490091,0.02477795992450455,pass,0.488400382623278,yes
+single-layer,PTV gradient_index,6.642484415535198,6.907780929060897,0.3453890464530449,pass,6.642484415535198,yes
+single-layer,PTV homogeneity_index,0.04865297204024671,0.05236480636287595,0.01,pass,0.04865297204024671,yes
+single-layer,PTV target_volume_cm3,76.84224629707018,76.88,2.3063999999999996,pass,76.84224629707018,yes
+single-layer,beam-1 total_mu,624.1124750569668,624.1124750569668,0.01,pass,,yes
+single-layer,beam-1 pam,0.35602262810767243,0.3536689042293733,0.02,pass,,yes
+single-layer,beam-1 mean_aperture_cm2,18.506320992933563,18.50632099293356,0.18506320992933561,pass,,yes
+single-layer,beam-1 small_aperture_fraction,0.0,0.0,0.01,pass,,no (review log only)
+single-layer,beam-2 total_mu,624.1124750569668,624.1124750569668,0.01,pass,,yes
+single-layer,beam-2 pam,0.2884953562934559,0.2876094565686621,0.02,pass,,yes
+single-layer,beam-2 mean_aperture_cm2,19.950075042036694,19.950075042036698,0.19950075042036697,pass,,yes
+single-layer,beam-2 small_aperture_fraction,0.0,0.0,0.01,pass,,no (review log only)
+double-layer,goal 1 PTV_High D98%[Gy],78.15,77.74442951816374,0.8,pass,78.15129012367487,yes
+double-layer,goal 2 Rectum Mean[Gy],12.41,12.433214610257767,0.8,pass,12.410613137099162,yes
+double-layer,goal 3 Rectum Max[Gy],78.52,78.92314189242195,1.6,pass,78.518315,yes
+double-layer,goal 4 Rectum CV20Gy[cc],29.035691407,29.194666666666667,0.87584,pass,,yes
+double-layer,goal 6 PTV_High Max[Gy],83.45,83.36033343336986,1.6,pass,83.44623999999999,yes
+double-layer,goal 7 PTV_High D98%,78.15129012367487,77.74442951816374,0.8,pass,78.15129012367487,yes
+double-layer,plan total_mu,512.5942316208661,512.5942316208661,0.01,pass,,yes
+double-layer,plan mu_per_gy,256.29711581043307,256.29711581043307,0.0002562971158104331,pass,,yes
+double-layer,plan pam,0.30778901653996393,0.3070497193678015,0.02,pass,,yes
+double-layer,plan mean_aperture_cm2,14.514690921974033,14.51469092197403,0.1451469092197403,pass,,yes
+double-layer,plan small_aperture_fraction,0.019811796491910127,0.019811796491910123,0.01,pass,,no (review log only)
+double-layer,PTV_High paddick_ci,0.813757541578264,0.824625107876556,0.0412312553938278,pass,0.8137575415782639,yes
+double-layer,PTV_High gradient_index,4.9049244555677225,5.061011552610632,0.25305057763053157,pass,4.9049244555677225,yes
+double-layer,PTV_High homogeneity_index,0.05474391495077011,0.05972190431543147,0.01,pass,0.05474391495077011,yes
+double-layer,PTV_High target_volume_cm3,35.878576640458945,36.205,1.08615,pass,35.878576640458945,yes
+double-layer,beam-3 total_mu,257.656444370855,257.656444370855,0.01,pass,,yes
+double-layer,beam-3 pam,0.277264354655768,0.2766217356952667,0.02,pass,,yes
+double-layer,beam-3 mean_aperture_cm2,15.008963870776391,15.008963870776396,0.15008963870776396,pass,,yes
+double-layer,beam-3 small_aperture_fraction,0.0,0.0,0.01,pass,,no (review log only)
+double-layer,beam-2 total_mu,254.93778725001118,254.93778725001118,0.01,pass,,yes
+double-layer,beam-2 pam,0.33863919348525773,0.3378021871247735,0.02,pass,,yes
+double-layer,beam-2 mean_aperture_cm2,14.015147045364547,14.015147045364541,0.14015147045364543,pass,,yes
+double-layer,beam-2 small_aperture_fraction,0.0398348660249431,0.03983486602494309,0.01,pass,,no (review log only)

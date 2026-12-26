@@ -156,8 +156,7 @@ namespace ClearPlan.Presentation.ViewModels
                 new AnalysisMetricRow("MU/Gy", "MU pro Fraktionsdosis", value.MuPerGy, "MU/Gy", "Gesamt-MU / verschriebene Dosis pro Fraktion"),
                 new AnalysisMetricRow("Normalization", "Plannormierung", value.PlanNormalizationPercent, "%", "TPS-Einstellung; beschreibt keine klinische Überlegenheit und ersetzt keinen Dosisvergleich"),
                 new AnalysisMetricRow("PAM", "Plan Aperture Modulation", value.Pam, "1", value.PamReason ?? "Zielbezogen; MU-gewichteter verdeckter Projektionsanteil"),
-                new AnalysisMetricRow("Area", "Mittlere Aperturfläche", value.MeanApertureAreaCm2, "cm²", "MU-gewichtet; effektive Öffnung aller Lagen"),
-                new AnalysisMetricRow("Small", "Anteil kleiner Öffnungen", value.SmallApertureFraction, "1", "MU-gewichteter CP-Anteil mit Fläche < " + Number(value.SmallApertureThresholdCm2) + " cm²; kein SAS10")
+                new AnalysisMetricRow("Area", "Mittlere Aperturfläche", value.MeanApertureAreaCm2, "cm²", "MU-gewichtet; effektive Öffnung aller Lagen")
             };
         }
     }

@@ -101,12 +101,12 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal("Plan Quality Report", document.Info.Title);
             string ddl = DdlWriter.WriteToString(document);
             TestAssert.False(ddl.Contains(data.Title));
-            TestAssert.True(ddl.Contains("ClearPlan") && ddl.Contains("3.2.0"), "Repeating footer must identify the software version.");
+            TestAssert.True(ddl.Contains("ClearPlan") && ddl.Contains(ReviewReportDocument.LocalBuildLabel), "Repeating footer must identify the software version.");
             var first = document.Sections[0].Elements[0] as Paragraph;
             TestAssert.True(first != null && !first.Format.Font.Color.Equals(Colors.White), "No decorative white-on-warning banner.");
             var html = new HtmlReviewReportRenderer().Render(data);
             TestAssert.True(html.Contains("<h1>Plan Quality Report</h1>"));
-            TestAssert.True(html.Contains("<footer>ClearPlan") && html.Contains("3.2.0"));
+            TestAssert.True(html.Contains("<footer>ClearPlan") && html.Contains(ReviewReportDocument.LocalBuildLabel));
             TestAssert.True(html.Contains("incomplete geometry"), "Quiet styling must not hide unavailable clinical data.");
         }
 

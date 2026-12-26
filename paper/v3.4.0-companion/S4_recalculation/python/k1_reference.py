@@ -128,7 +128,7 @@ def dvh_metrics(d, w, rx):
         "volume_cm3": d.size * w, "mean_gy": float(d.mean()), "max_gy": float(d.max()),
         "d98_gy": dose_at(0.98), "d2_gy": dose_at(0.02),
         "v_rx_cm3": float((d >= rx).sum() * w), "v20gy_cm3": float((d >= 20).sum() * w),
-        "cv20gy_cm3": float((d < 20).sum() * w),
+        "cv20gy_cm3": float((d <= 20).sum() * w),
     }
 
 
@@ -458,8 +458,8 @@ def compare(exp, ref, goals, params, tol, gui):
             continue
         ind = (ref["structures"].get(structure) or {}).get(key)
         es = ref["esapi"].get(structure, {})
-        esv = {"d98_gy": es.get("d98_gy"), "mean_gy": es.get("mean_gy"), "max_gy": es.get("max_gy"),
-               "cv20gy_cm3": None if es.get("v20gy_cm3") is None else es["volume_cm3"] - es["v20gy_cm3"]}[key]
+        # A legacy V20 (>=20 Gy) alone cannot establish inclusive CV20 (<=20 Gy).
+        esv = es.get(key)
         t_ind = ti["volume"] if key.endswith("cm3") else ti["dose_max"] if key == "max_gy" else ti["dose_mean_d98_d2"]
         t_es = te["volume"] if key.endswith("cm3") else te["dose"]
         add("goal %d %s %s" % (row_no, structure, objective), achieved, ind, t_ind, esv, t_es,

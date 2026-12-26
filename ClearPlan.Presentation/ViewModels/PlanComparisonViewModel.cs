@@ -61,7 +61,6 @@ namespace ClearPlan.Presentation.ViewModels
                     var before = previous.First(m => m.Key == row.Key);
                     bool compatible = row.Key != "PAM" || string.Equals(ReferenceSnapshot.PlanAnalysis.TargetStructureId,
                         current.PlanAnalysis.TargetStructureId, StringComparison.OrdinalIgnoreCase);
-                    if (row.Key == "Small") compatible = ReferenceSnapshot.PlanAnalysis.SmallApertureThresholdCm2 == current.PlanAnalysis.SmallApertureThresholdCm2;
                     Parameters.Add(new MetricComparisonRowViewModel(row.Name, before.Value, row.Value, row.Unit, compatible));
                 }
             }

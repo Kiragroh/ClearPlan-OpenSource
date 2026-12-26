@@ -86,6 +86,21 @@ def beam(cps, mlc="Varian High Definition 120", outlines=None):
 
 
 class Synthetic(unittest.TestCase):
+    def test_cv_includes_equal_doses_but_v_stays_inclusive_too(self):
+        d = np.array([19.99999, 20, 20, 20.00001, 20.00002])
+        values = k.dvh_metrics(d, 0.5, 25)
+        self.assertEqual(values["cv20gy_cm3"], 1.5)
+        self.assertEqual(values["v20gy_cm3"], 2.0)
+
+    def test_v20_alone_cannot_validate_cv20(self):
+        ref = {"structures": {"OAR": {"cv20gy_cm3": 1.5}},
+               "esapi": {"OAR": {"volume_cm3": 2.5, "v20gy_cm3": 2.0}},
+               "target_quality": {}, "beams": []}
+        row, = k.compare({"rx_gy": 25, "label": "test"}, ref,
+                         [(1, "goal", "OAR", "CV20Gy[cc]", 1.5, "cc")], [], TOL, {})
+        self.assertEqual(row["independent_verdict"], "pass")
+        self.assertEqual(row["esapi_verdict"], "not comparable")
+
     def test_dvh_and_target_quality(self):
         with tempfile.TemporaryDirectory() as tmp:
             exp = k.load_export(make_export(tmp, []))

@@ -25,6 +25,8 @@ namespace ClearPlan.Core.Tests
                     ConvertsOnlyExplicitCompatibleDoseUnits();
                     PreservesDecimalColorRatio();
                     ComplementsVolumeInItsOwnUnit();
+                    CountsTheThresholdPlateauInColdVolume();
+                    AcceptsSamplingCoverageAboveOne();
                     UsesSameUnitForComplementColorRatio();
                 }
             }
@@ -141,6 +143,52 @@ namespace ClearPlan.Core.Tests
             Complement(30, double.NaN, "cc", null, false, 0);
             Complement(30, 500, "Gy", null, false, 0);
             Complement(30, 500, "cc", -1, false, 0);
+        }
+
+        private static void CountsTheThresholdPlateauInColdVolume()
+        {
+            // 500 cc below, 200 cc at, 300 cc above. Subtracting V21 would lose 200 cc.
+            Func<double, double> step = hotPercent =>
+                hotPercent <= 30 ? 21.00001 : hotPercent <= 50 ? 21.0 : 20.99999;
+            Cold(step, 21, "cc", 700);
+            Cold(step, 21, "%", 70);
+            Cold(step, 20.99999, "%", 50);
+            Cold(step, 21.00001, "cc", 1000);
+            Cold(step, 20.99998, "cc", 0);
+            Cold(v => 21, 21, "cc", 1000);
+            Cold(v => 30 - 0.3 * v, 21, "cc", 700);
+            // Interpolation immediately above the plateau may still round to exactly 21 Gy.
+            Cold(v => v < 30 ? 21 + (30 - v) / 30 * 0.0001 : 21, 21, "cc", 700);
+            // Rounding 57/101 before converting it to cc can flip the comparator.
+            double exact;
+            TestAssert.True(PqmNumericEvaluator.TryColdVolume(
+                v => v <= 4400.0 / 101 ? 22 : 21, 21, 101, "cc", null, out exact));
+            TestAssert.Equal(57.0, exact);
+            Cold(v => v <= 30.0004 ? 22 : 21, 21, "cc", 699.996);
+            Cold(v => v == 0 ? 30 : double.NaN, 21, "cc", null);
+            Cold(v => 0, 21, "cc", null);
+            Cold(v => v, 21, "%", null);
+            Cold(step, double.NaN, "cc", null);
+            Cold(step, 21, "Gy", null);
+        }
+
+        private static void AcceptsSamplingCoverageAboveOne()
+        {
+            // Value reported by Eclipse for the double-layer phantom plan.
+            TestAssert.True(PqmNumericEvaluator.HasSufficientCoverage(1, 1.000515803922202));
+            TestAssert.True(PqmNumericEvaluator.HasSufficientCoverage(0.9, 0.9));
+            TestAssert.False(PqmNumericEvaluator.HasSufficientCoverage(0.899, 1));
+            TestAssert.False(PqmNumericEvaluator.HasSufficientCoverage(1, 0.899));
+            TestAssert.False(PqmNumericEvaluator.HasSufficientCoverage(double.NaN, 1));
+            TestAssert.False(PqmNumericEvaluator.HasSufficientCoverage(1, double.NaN));
+            TestAssert.False(PqmNumericEvaluator.HasSufficientCoverage(1, double.PositiveInfinity));
+        }
+
+        private static void Cold(Func<double, double> inverse, double dose, string unit, double? expected)
+        {
+            object[] args = { inverse, dose, 1000.0, unit, null, 0.0 };
+            TestAssert.Equal(expected.HasValue, Call("TryColdVolume", args));
+            if (expected.HasValue) Near(expected.Value, (double)args[5]);
         }
 
         private static void Complement(double actual, double organ, string unit, double? minimum, bool expected, double expectedValue)

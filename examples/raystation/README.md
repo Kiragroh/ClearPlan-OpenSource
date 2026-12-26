@@ -104,7 +104,7 @@ The loader rejects a malformed table as a whole and never applies part of it.
 | `D<x>cc` | relative volume = x / ROI volume (`GetRoiVolume`, cm3); unavailable if x > ROI volume |
 | `Dmax / Dmin / Dmean` | `GetDoseStatistic(Max / Min / Average)` |
 | `V<d>[%]`, `V<d>[cc]` | `GetRelativeVolumeAtDoseValues([d])` x 100 or x ROI volume |
-| `CV<d>` | ROI volume (or 100 %) minus V(d) |
+| `CV<d>` | Volume receiving **at most** d, from the inverse DVH (`GetDoseAtRelativeVolumes`); see [threshold convention](../../docs/configuration-guide.md#complementary-volumes) |
 | `paddick_ci` | TV_PIV^2 / (TV x PIV); TV_PIV = target rel. volume at Rx x TV, PIV = External rel. volume at Rx x External volume |
 | `gradient_index` | V_External(50 % Rx) / V_External(100 % Rx) |
 | `homogeneity_index` | (D2% - D98%) / Rx |
@@ -207,8 +207,8 @@ non-clinical installation of your RayStation version before use.
 | `Case.PatientModel.StructureSets[exam.Name].RoiGeometries[name]` | geometry of the planning exam | [example] |
 | `RoiGeometry.HasContours()`, `RoiGeometry.GetRoiVolume()` (cm3) | contour presence, volume | [example] |
 | `Plan.TreatmentCourse.TotalDose` | dose for all quantities | [example] |
-| `TotalDose.GetDoseAtRelativeVolumes(RoiName, RelativeVolumes)` (cGy) | D x %, D x cc, D2/D98 | [example] |
-| `TotalDose.GetRelativeVolumeAtDoseValues(RoiName, DoseValues)` (cGy in, fraction out) | V, CV, Paddick CI, GI | [example] |
+| `TotalDose.GetDoseAtRelativeVolumes(RoiName, RelativeVolumes)` (cGy) | D x %, D x cc, D2/D98, CV | [example] |
+| `TotalDose.GetRelativeVolumeAtDoseValues(RoiName, DoseValues)` (cGy in, fraction out) | V, Paddick CI, GI | [example] |
 | `TotalDose.GetDoseStatistic(RoiName, DoseType="Max" / "Average")` | Dmax, Dmean | [example] |
 | `TotalDose.GetDoseStatistic(..., DoseType="Min")` | Dmin | [verify] |
 | `TotalDose.DoseValues` (None = no dose) | `plan-has-dose` | [verify] |

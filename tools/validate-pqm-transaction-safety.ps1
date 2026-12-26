@@ -9,8 +9,10 @@ $mainViewModel = Get-Content -LiteralPath $mainViewModelPath -Raw
 $pqmViewModel = Get-Content -LiteralPath $pqmViewModelPath -Raw
 $mainView = Get-Content -LiteralPath $mainViewPath -Raw
 
-if ($mainViewModel -notmatch "nextPqmSummaries" -or
-    $mainViewModel -notmatch "PqmSummaries\s*=\s*nextPqmSummaries") {
+# The table is calculated completely into a local variable first. A failure in the
+# calculator therefore leaves the visible table unchanged.
+if ($mainViewModel -notmatch
+    "(?s)var\s+objectives\s*=\s*new\s+PQMSummaryCalculator\(\)\.EvaluateTable\(.*?\);\s*Objectives\s*=\s*objectives;\s*PqmSummaries\s*=\s*new\s+ObservableCollection<PQMSummaryViewModel>\(objectives\)") {
     throw "PQM table recalculation is not committed transactionally."
 }
 

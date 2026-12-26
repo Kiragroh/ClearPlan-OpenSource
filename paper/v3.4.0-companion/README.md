@@ -20,7 +20,22 @@ below 2% as well.
 - `python/k1_reference.py`: corrected reference; the earlier version remains as `stepped_silhouette`.
 - `python/test_k1_reference.py`: includes the sphere test.
 - `clearplan_core_check.cs`: runs the ClearPlan calculation library on the exported phantom geometry.
-  The surface is joined from the contours, not taken from Eclipse.
-  Monitor units, open area, small-aperture fraction, and PAM were repeated with v3.4.0 in this way
-  (26 of the 47 comparisons) and stayed within their limits.
-- The other 21 comparisons need the dose-volume data of Eclipse. They were done with an earlier build.
+  The surface is joined from the contours, not taken from Eclipse. This was an offline check before the runs below.
+
+**Native runs with v3.4.0.** On 27 December 2026, ClearPlan v3.4.0 read both phantom plans in
+Eclipse (read-only). All 41 comparisons with the independent recalculation were within the limits in
+`tolerances.json`: 21 for the single-layer plan and 20 for the double-layer plan.
+`native_comparison.csv` lists every value. It also has six rows for the small-aperture fraction,
+which only the review log stores. They were within the limit but are not counted. The runs used the entry point and goal table (revision 1)
+from the v3.3.0 companion. The reference used the dose, contours and leaf positions exported on
+3 November 2026.
+
+A first run that day left CV20 of the double-layer plan empty. Eclipse reported a sampling coverage
+of 1.0005, and a new check accepted no value above 1. We corrected the check, added a test and
+repeated both runs. The results are from the repeated runs.
+
+**CV threshold.** Since v3.4.0, CV20 includes tissue at exactly 20 Gy. The two CV20 comparisons in
+`native_comparison.csv` use this definition in ClearPlan and in the reference. In these phantoms no
+measurable volume lies at exactly 20 Gy, so the values equal those of the earlier definition. The
+boundary itself is tested with synthetic dose distributions in `ClearPlan.Core.Tests`. The export
+contains V20 only; the direct ESAPI column is therefore empty for CV20.

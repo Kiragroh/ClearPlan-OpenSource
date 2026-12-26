@@ -7,10 +7,9 @@ CT overlays, and optional BEV/geometry views into one review workflow. Its purpo
 is to make a clinic's own checks and documentation easier to maintain, inspect,
 and reuse—not to approve a treatment plan automatically.
 
-The current release is **[v3.3.0](https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.3.0)**, a development release requiring
+The current release is **[v3.4.0](https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.4.0)**, a development release requiring
 local commissioning. It accompanies the Short Communication on configurable plan review
-and reporting ([release notes](docs/releases/v3.3.0.md)); the older
-[v3.2.0 release](https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.2.0) is retained.
+and reporting ([release notes](docs/releases/v3.4.0.md)). [Earlier releases](https://github.com/Kiragroh/ClearPlan-OpenSource/releases) are retained.
 Software tests are not evidence of clinical safety or effectiveness.
 
 ## Start here

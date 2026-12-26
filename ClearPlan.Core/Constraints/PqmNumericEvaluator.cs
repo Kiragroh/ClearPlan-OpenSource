@@ -82,6 +82,55 @@ namespace ClearPlan.Core.Constraints
             return !double.IsNaN(converted) && !double.IsInfinity(converted);
         }
 
+        // TG-263 (pp. 24-25): CVx includes dose exactly x. Subtract the volume
+        // strictly ABOVE x, not ordinary Vx (which includes the same plateau).
+        // The inverse DVH takes hot volume in percent and returns the threshold's dose unit.
+        public static bool TryColdVolume(Func<double, double> doseAtHotPercent, double threshold,
+            double organVolumeCc, string volumeUnit, double? minimumVolume, out double volume)
+        {
+            volume = 0;
+            double total;
+            if (doseAtHotPercent == null || !FiniteDose(threshold) ||
+                !TryComplementVolume(0, organVolumeCc, volumeUnit, minimumVolume, out total))
+                return false;
+            double highDose = doseAtHotPercent(0), lowDose = doseAtHotPercent(100);
+            if (!FiniteDose(highDose) || !FiniteDose(lowDose) || highDose <= 0 || lowDose > highDose)
+                return false;
+            if (highDose <= threshold) { volume = total; return true; }
+            if (lowDose > threshold) return true;
+
+            double lo = 0, hi = 100;
+            bool hitThreshold = false;
+            // Bisect volume, never offset the requested dose by a bin or tolerance.
+            for (int i = 0; i < 48; i++)
+            {
+                double mid = (lo + hi) / 2;
+                double dose = doseAtHotPercent(mid);
+                if (!FiniteDose(dose) || dose > highDose || dose < lowDose) return false;
+                if (dose == threshold) hitThreshold = true;
+                if (dose > threshold) { lo = mid; highDose = dose; }
+                else { hi = mid; lowDose = dose; }
+            }
+            // Round only in the requested output unit, never in the intermediate
+            // fraction. Inverse interpolation at a plateau amplifies numerical noise.
+            double coldFraction = 1 - (lo + hi) / 200;
+            volume = Math.Round(total * coldFraction, hitThreshold ? 7 : 9);
+            return true;
+        }
+
+        // Eclipse can report a sampling coverage slightly above 1 (1.0005 for a rectum
+        // contour with 2 mm slices), so only the lower limit is tested.
+        public static bool HasSufficientCoverage(double doseCoverage, double samplingCoverage)
+        {
+            return doseCoverage >= 0.9 && !double.IsInfinity(doseCoverage) &&
+                samplingCoverage >= 0.9 && !double.IsInfinity(samplingCoverage);
+        }
+
+        private static bool FiniteDose(double dose)
+        {
+            return dose >= 0 && !double.IsInfinity(dose);
+        }
+
         public static bool TryComplementVolume(double volumeAtDose, double organVolumeCc, string volumeUnit,
             double? minimumVolume, out double complement)
         {

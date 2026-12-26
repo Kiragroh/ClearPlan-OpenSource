@@ -1,12 +1,14 @@
 # Changelog
 
-## [3.4.0] Local plan rules, field-start view, clinical goals
+## [3.4.0.0] Local plan rules, field-start view, clinical goals
 - Added four optional local rules without programming: appointment on another machine (CSV export), gating, cardiac implant and beam energy, and couch structure. All are off by default; missing data never passes. See docs/LOCAL_PLAN_RULES.md.
 - Fixed: the CT approval check now runs for every plan. In v3.3.0 it had no effect with the public calculator, because it waited for a code that only a local calculator produced.
 - Added the field-start view with target outlines, both leaf layers and their shared opening, and the smallest modelled distance per field with gantry and couch angle.
 - Eclipse Clinical Goals now take precedence; RefDB goals are used when a plan has none. Report texts are available in German and English, with status symbols.
 - Added report upload through ARIA Web Services (InsertDocument) next to FHIR, with the same confirmation, single send and receipts. Off by default; tested with simulated answers and one test upload to an ARIA server, not yet from inside Eclipse. See docs/ARIA_WEB_SERVICES_SETUP.md.
-- Not a commissioned clinical release. 26 of 47 phantom comparisons were repeated with this version; the others used an earlier build.
+- Changed: complementary volume goals such as CV21Gy[cc] now include tissue at exactly the threshold dose, as defined in TG-263. Recheck existing CV goals. See docs/configuration-guide.md.
+- Removed: small-aperture fraction from report and review interface. The review log still stores it.
+- Not a commissioned clinical release. All 41 phantom comparisons were repeated with this version in Eclipse. The optional local rules and the upload button have not been tested inside Eclipse.
 
 ## [3.3.0] Review log and revised review interface
 - Added the structured review log (five linked CSV tables, pseudonymised identifiers, rule-set fingerprint, report SHA-256), the SQLite importer with example views and retrospective evaluation with the same rules; see docs/REVIEW_LOG.md.

@@ -26,6 +26,20 @@ Excel uses `Structures`, `Tables`, and `Constraints`; keep IDs unique, relations
 explicit, and units valid. Do not merge cells in data ranges. Stock tables require
 confirmation; `ReviewRows` is not executable policy. See [stock maintenance](../tools/stock-catalog/README.md).
 
+## Complementary volumes
+
+In the [TG-263 notation of Mayo et al.](https://www.aapm.org/pubs/reports/RPT_263.pdf#page=24),
+`CV21Gy[cc]` counts the volume **at or below** 21 Gy. A goal of `>=700` also
+accepts exactly 700 cm³; `>700` does not. These are two distinct comparisons.
+The same dose plateau belongs to `V21Gy[cc]` (at or above 21 Gy), so do not
+calculate CV by subtracting V from the total.
+
+The read-only adapters locate the boundary on the inverse cumulative DVH.
+The result reflects the TPS interpolation and dose resolution. Before local use,
+test a plateau, a continuous curve and unavailable dose in both volume units.
+Recheck existing CV goals and saved results: earlier versions used total minus V.
+Historical reports are not recalculated automatically.
+
 ## Editable settings
 
 | Item | Path key | Effect |

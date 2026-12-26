@@ -50,9 +50,16 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $workbookValidator = Join-Path $PSScriptRoot "validate-constraint-workbook.py"
-& python -B -m unittest discover -s (Join-Path $PSScriptRoot "clinical-report") -p "test_report_delivery_gate.py"
-if ($LASTEXITCODE -ne 0) {
-    throw "Native report delivery guard tests failed with exit code $LASTEXITCODE."
+# The native report tools stay at the authors' site and are not part of the public tree.
+$nativeReportTools = Join-Path $PSScriptRoot "clinical-report"
+if (Test-Path -LiteralPath $nativeReportTools -PathType Container) {
+    & python -B -m unittest discover -s $nativeReportTools -p "test_report_delivery_gate.py"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Native report delivery guard tests failed with exit code $LASTEXITCODE."
+    }
+}
+else {
+    Write-Host "Native report delivery guard tests skipped: tools/clinical-report is not part of this tree."
 }
 if (Test-Path -LiteralPath $workbookValidator -PathType Leaf) {
     & python $workbookValidator
