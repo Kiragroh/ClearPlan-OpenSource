@@ -351,7 +351,11 @@
                     <StackPanel Margin="16" MaxWidth="760" HorizontalAlignment="Left">
                         <TextBlock Text="{lang:Translate Value='Anzeige-Einstellungen'}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                                   Text="{lang:Translate Value='Zoom der Schnittbilder (Isodose und Rand) und BEV-Anzeige. Es gilt die persönliche Einstellung, falls vorhanden, sonst der globale Standard. Nur Darstellung; Prüfung, Report und Log bleiben unverändert.'}"/>
+                                   Text="{lang:Translate Value='Die BEV-Auswahl gilt für die Ansicht und für Feldstartbilder in PDF und HTML. Berechnungen bleiben unverändert.'}"/>
+                        <WrapPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="ShowDrrPreference" Content="DRR" Click="ChangeBevLayers" Margin="0,0,18,4"/>
+                            <CheckBox x:Name="ShowPtvPreference" Content="{lang:Translate Value='PTV-Konturen'}" Click="ChangeBevLayers" Margin="0,0,18,4"/>
+                        </WrapPanel>
                         <TextBlock x:Name="DisplayPreferencesSummary" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <WrapPanel>
                             <Button x:Name="ResetUserDisplayButton" Content="{lang:Translate Value='Meine Einstellungen löschen (globalen Standard nutzen)'}" Click="ResetUserDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>

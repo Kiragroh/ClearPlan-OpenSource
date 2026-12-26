@@ -119,8 +119,8 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var point = beam.MinimumRow;
                 html.Append("<tr>");
-                Cell(html, beam.BeamId); Cell(html, point == null ? "—" : point.GantryDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°");
-                Cell(html, point == null ? "—" : point.CouchDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°");
+                Cell(html, beam.BeamId); Cell(html, beam.MinimumGantryText);
+                Cell(html, beam.MinimumCouchText);
                 CollisionCell(html, CollisionLabel(beam.Status), beam.Status);
                 Cell(html, point == null ? "—" : point.BodyDistance);
                 Cell(html, point == null ? "—" : point.TableDistance);
@@ -128,7 +128,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 html.Append("</tr>");
             }
             EndTable(html, beams.Count, 7);
-            Paragraph(html, "Clear: assessed geometry at sampled positions (10° + endpoints). Distances: conservative bound … sampled distance. Uncertain: assessment unavailable; Hit: model overlap. Machine illustration is schematic; no treatment clearance.", "note");
+            Paragraph(html, "Clear / Hit / Uncertain · samples every 10° and endpoints. All = all sampled angles. Range: lower bound to sample.", "note");
             html.Append("</section>");
         }
         private static string CollisionLabel(string status) { return status == "body-clear" || status == "model-clear" || status == "clear" || status == "pass" ? "Clear" : status == "partial-clear" ? "Partly assessed" : status == "model-hit" ? "Model hit" : status == "hit" ? "Hit" : "Uncertain"; }
@@ -231,7 +231,7 @@ namespace ClearPlan.Reporting.MigraDoc
             Table(html, "Beam", "Technique / energy", "MU", "PAM", "Mean aperture [cm²]", "Nominal MU/min", "Geometry / availability");
             foreach (var beam in beams) Row(html, beam.BeamId, Join(beam.Technique, beam.EnergyDisplay), N(beam.MetersetMu), N(beam.Pam), N(beam.MeanApertureAreaCm2), N(beam.NominalDoseRateMuPerMin), Join(ReviewLanguage.Text(beam.GeometryStatus), ReviewLanguage.Text(beam.GeometryReason)));
             EndTable(html, beams.Count, 7);
-            Paragraph(html, "Nominal MU/min: plan setting, not measured delivery. PAM / aperture metrics: descriptive.", "note");
+            Paragraph(html, "Nominal MU/min is a field setting, not a trajectory. Estimated plan trajectory: dashed. Supplied values: solid.", "note");
             html.Append("<h3>").Append(E(ReviewReportLabels.Text("Target quality"))).Append("</h3>");
             var targets = Rows(plan.TargetQuality).ToList();
             Table(html, "Target / body", "Plan Rx [Gy]", "Target [cm³]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "Availability / scope");
@@ -278,23 +278,22 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var cp = ReviewImageRenderer.StartControlPoint(beam);
                 html.Append("<article class=\"field-review\"><h3>").Append(E(ReviewLanguage.Label("Feldübersicht | ", "Field review | "))).Append(E(beam.BeamId)).Append("</h3>");
-                if (document.IncludeBeamEyeViews) Paragraph(html, "Field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field.", "note");
+                if (document.IncludeBeamEyeViews) Paragraph(html, "Field start · CP 0    /    Control-point trajectories · whole field", "note");
                 html.Append("<div class=\"field-layout\"><div class=\"field-bev\">");
-                if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic))
+                if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic, document.BevDisplayMode))
                 {
-                    Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.Render(beam, cp, cp.BevImage, document.Synthetic, 1500, 1000)), T(beam.BeamId) + " · CP " + cp.Index, "bev-raster");
+                    Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.RenderReport(beam, cp, cp.BevImage, document.Synthetic, 1500, 1000, displayMode:document.BevDisplayMode, targetIds:document.BevTargetIds)), T(beam.BeamId) + " · CP " + cp.Index, "bev-raster");
                     Paragraph(html, ReviewImageRenderer.StartAngles(cp), "note");
                 }
                 else Paragraph(html, document.IncludeBeamEyeViews ? T(beam.BeamId) + " · Field start · CP 0 — DRR unavailable." : "Beam imagery omitted by report option.", "note");
                 html.Append("</div><div class=\"field-traces\">");
                 Image(html, ReviewImageRenderer.ControlPointTraces(beam), "Dose rate above effective aperture area, by control-point index", "parameter-traces");
                 Paragraph(html, beam.DoseRateEstimateStatus == "Estimated"
-                    ? "Estimate profile: " + T(beam.DoseRateEstimateProfile) + "; gantry assumption: " + N(beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond) + " deg/s; estimated duration: " + N(beam.EstimatedBeamDurationSeconds) + " s. Configured assumptions require local verification."
-                    : "Rate estimate unavailable; check machine profile and native input completeness.", "note");
+                    ? "Estimated duration: " + N(beam.EstimatedBeamDurationSeconds) + " s"
+                    : "No rate estimate", "note");
                 if (!string.IsNullOrWhiteSpace(beam.DoseRateEstimateReason))
                     html.Append("<details><summary>Model assumptions / availability</summary><p class=\"note rate-assumptions\" tabindex=\"0\">").Append(E(ReviewLanguage.Text(beam.DoseRateEstimateReason))).Append("</p></details>");
                 html.Append("</div></div>");
-                Paragraph(html, "Estimated plan trajectory: dashed, PlanCheck-style segment averages. Supplied plan values: solid. Not measured delivery. Model excludes acceleration, leaf/jaw motion, ramping and holds; index is not time.", "note");
                 html.Append("</article>");
             }
             if (beams.Count == 0) Paragraph(html, "Unavailable — no detached beam analysis in this snapshot.", "empty");
@@ -341,11 +340,13 @@ namespace ClearPlan.Reporting.MigraDoc
             return true;
         }
 
-        private static bool ValidBev(ReviewBeamAnalysis beam, ReviewControlPointSample cp, bool synthetic)
+        private static bool ValidBev(ReviewBeamAnalysis beam, ReviewControlPointSample cp, bool synthetic, string layerMode)
         {
-            if (cp.BevImage == null || cp.BevImage.WidthPixels > 2048 || cp.BevImage.HeightPixels > 2048 ||
+            if ((cp.BevImage != null && (cp.BevImage.WidthPixels > 2048 || cp.BevImage.HeightPixels > 2048)) ||
                 (cp.Aperture != null && cp.Aperture.EffectiveOpenings != null && cp.Aperture.EffectiveOpenings.Count > 10000)) return false;
-            return BeamEyeViewRenderer.InspectState(beam, cp, cp.BevImage, synthetic).ImageAvailable;
+            var state = BeamEyeViewRenderer.InspectState(beam, cp, cp.BevImage, synthetic);
+            return BeamEyeViewRenderer.ShowsImage(layerMode) ? state.ImageAvailable : state.GeometryAvailable ||
+                (layerMode == "ptv" && cp.DisplayTargets != null && cp.DisplayTargets.Count > 0);
         }
 
         private static bool ValidCurve(ReviewReportDvhSeries row)

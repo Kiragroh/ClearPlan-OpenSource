@@ -1,4 +1,10 @@
 {
+  "Feldstart im Bericht": "Field start in report",
+  "Nur das Bild abschalten. Die Dosisratenkurve bleibt erhalten.": "Omit the image only. The dose rate plot is retained.",
+  "PTV-Konturen": "PTV outlines",
+  "Bildhintergrund in Ansicht und Bericht einblenden.": "Show the background in the viewer and report.",
+  "Ein Umriss je zugeordnetem PTV am Feldstart. Die Auswahl gilt auch für den Bericht.": "Show each mapped PTV once at field start. Also applies to the report.",
+  "Die BEV-Auswahl gilt für die Ansicht und für Feldstartbilder in PDF und HTML. Berechnungen bleiben unverändert.": "The selected layers apply to the viewer and field-start images in PDF and HTML. Calculations are unchanged.",
   "Nominale Einstellung": "Nominal setting",
   "Feldstart": "Field start",
   "Dosis-Fokus": "Dose focus",

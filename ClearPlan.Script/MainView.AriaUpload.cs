@@ -78,7 +78,7 @@ namespace ClearPlan
                     var patient=await client.ResolvePatientAsync(patientId,config.PatientIdentifierSystem,cancellation);
                     if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
                     ShowAriaStatus("ARIA: aktueller Planreport wird vorbereitet …",AnalysisStatusSeverity.Info);
-                    var analysis=workspace.IncludeBeamEyeViews ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
+                    var analysis=workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
                     await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
                     cancellation.ThrowIfCancellationRequested();
                     if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();

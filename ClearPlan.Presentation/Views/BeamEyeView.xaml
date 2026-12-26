@@ -16,12 +16,10 @@
   <DockPanel Margin="0,0,0,8">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
     <TextBlock Text="{lang:Translate Value='Anzeige'}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-    <RadioButton GroupName="BevMode" Content="{lang:Translate Value='DRR + MLC'}" IsChecked="{Binding BevModeDrr, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
-                 ToolTip="{lang:Translate Value='CT-Projektion (DRR) mit MLC und Blenden.'}"/>
-    <RadioButton GroupName="BevMode" Content="{lang:Translate Value='PTV + MLC'}" IsChecked="{Binding BevModePtv, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
-                 ToolTip="{lang:Translate Value='Projektion des Zielvolumens mit MLC und Blenden; ohne DRR.'}"/>
-    <RadioButton GroupName="BevMode" Content="{lang:Translate Value='Nur MLC'}" IsChecked="{Binding BevModeMlc, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,24,0"
-                 ToolTip="{lang:Translate Value='Nur MLC und Blenden, ohne DRR und ohne Zielvolumen.'}"/>
+    <CheckBox x:Name="ShowDrrLayer" Content="DRR" IsChecked="{Binding ShowDrrLayer, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,14,0"
+              ToolTip="{lang:Translate Value='Bildhintergrund in Ansicht und Bericht einblenden.'}"/>
+    <CheckBox x:Name="ShowPtvLayer" Content="{lang:Translate Value='PTV-Konturen'}" IsChecked="{Binding ShowPtvLayer, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,18,0"
+              ToolTip="{lang:Translate Value='Ein Umriss je zugeordnetem PTV am Feldstart. Die Auswahl gilt auch für den Bericht.'}"/>
     <Button Content="{lang:Translate Value='Für mich speichern'}" Command="{x:Static vm:DisplayPreferenceActions.SaveForUserCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="10,4" Margin="0,0,18,0"
             ToolTip="{lang:Translate Value='Zoom-Isodose und BEV-Anzeige als persönliche Einstellung speichern. Löschen unter Einstellungen › Anzeige.'}"/>
     <CheckBox x:Name="BevDetailZoom" Content="{lang:Translate Value='Details vergrößern'}" VerticalAlignment="Center" Margin="0,0,18,0" ToolTip="{lang:Translate Value='Standard: gesamte Feldöffnung sichtbar. Detailansicht: vergrößert und scrollbar.'}"/>

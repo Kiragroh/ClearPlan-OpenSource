@@ -264,7 +264,13 @@ namespace ClearPlan.Reporting.MigraDoc
                     CultureInfo.InvariantCulture));
             AddPlanRows(section, data.Plans);
             AddPqmRows(section, data.VisiblePqmRows());
+            // Keep the index table and its underlying volumes together when a long goal
+            // list would otherwise leave only a few rows of the first table on the page.
+            var targetRows = data.PlanAnalysis == null ? null : data.PlanAnalysis.TargetQuality;
+            if (targetRows != null && targetRows.Count >= 5 && data.VisiblePqmRows().Count >= 16)
+                section.AddPageBreak();
             AddTargetQuality(section, data.PlanAnalysis);
+            AddTargetQualityInputs(section, data.PlanAnalysis);
             AddPlanAnalysis(section, data.PlanAnalysis);
             if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
                 section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
@@ -299,9 +305,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 dvhImage.LockAspectRatio = true;
             }
             AddDvhRows(section, data.VisibleDvhSeries());
-            AddTargetQualityInputs(section, data.PlanAnalysis);
-
-            AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows);
+            AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows, data.BevDisplayMode, data.BevTargetIds,
+                data.ScenarioId == Core.Simulation.SandboxSnapshotFile.ScenarioIdValue);
             if (data.CollisionBeams != null && data.CollisionBeams.Count > 0) AddCollisionSweeps(section, data.CollisionBeams);
             else if (data.CollisionPreviewPng != null && data.CollisionPreviewPng.Length > 0)
             {
@@ -359,7 +364,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 SetCells(beams.AddRow(), beam.BeamId, beam.MlcModel, beam.GeometryStatus=="available" ? beam.MlcLayerCount.ToString(CultureInfo.InvariantCulture) : "Unverified",
                     FormatNumber(beam.MetersetMu), FormatNumber(beam.NominalDoseRateMuPerMin), beam.GeometryStatus,
                     beam.GeometryStatus == "available" ? "Geometry supplied." : "Physical geometry unverified.");
-            Paragraph doseRate = section.AddParagraph("Nominal MU/min: plan setting, not measured delivery.");
+            Paragraph doseRate = section.AddParagraph("Nominal MU/min is a field setting, not a trajectory. Estimated plan trajectory: dashed. Supplied values: solid.");
             doseRate.Format.Font.Size = 8;
             doseRate.Format.SpaceAfter = Unit.FromPoint(0);
             if (!(analysis.Beams ?? new List<ReviewBeamAnalysis>()).Any(HasRateTrajectory))
@@ -378,7 +383,8 @@ namespace ClearPlan.Reporting.MigraDoc
             else
             {
                 Table table = CreateTable(section, 5.3, 2.4, 3.0, 3.3, 3.0, 4.3);
-                AddHeader(table, "PTV", "Plan Rx [Gy]", "Paddick CI", "1 / Paddick CI", "GI V50/V100", "HI (PlanCheck)");
+                table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.65);
+            AddHeader(table, "PTV", "Plan Rx [Gy]", "Paddick CI", "1 / Paddick CI", "GI V50/V100", "HI (PlanCheck)");
                 foreach (var row in rows)
                 {
                     SetCells(table.AddRow(), row.StructureId, QualityNumber(row.ReferenceDoseGy), QualityNumber(row.PaddickCi),
@@ -395,6 +401,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (rows == null || rows.Count == 0) return;
             AddHeading(section, ReviewLanguage.Label("Eingangswerte der Zielvolumenmetriken", "Target quality inputs"));
             Table inputs = CreateTable(section, 5.3, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0);
+            inputs.TopPadding = inputs.BottomPadding = Unit.FromMillimeter(0.65);
             AddHeader(inputs, "PTV / inputs", "TV [cm3]", "TV at Rx [cm3]", "Body V100 [cm3]", "Body V50 [cm3]", "D2 [Gy]", "D98 [Gy]");
             foreach (var row in rows) SetCells(inputs.AddRow(), row.StructureId, QualityNumber(row.TargetVolumeCm3),
                 QualityNumber(row.CoveredTargetVolumeCm3), QualityNumber(row.BodyV100Cm3), QualityNumber(row.BodyV50Cm3), QualityNumber(row.D2Gy), QualityNumber(row.D98Gy));
@@ -447,7 +454,7 @@ namespace ClearPlan.Reporting.MigraDoc
                         (key.Label ?? "").IndexOf("Gy", StringComparison.OrdinalIgnoreCase) < 0 ? " / " + FormatNumber(key.DoseGy) + " Gy" : "") + "    ");
                 }
             }
-            section.AddParagraph("Shared legend: levels present in at least one plane. No line is added where that dose level is absent. Verify anatomy, dose and contours in the TPS.").Format.Font.Size = 8;
+            section.AddParagraph("Shared legend: levels present in at least one plane.").Format.Font.Size = 8;
             if (synthetic) section.AddParagraph(sharedAnalyticalPhantom ?
                 "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures." :
                 "Synthetic CT fixture; not the source volume for the BEV DRRs.").Format.Font.Size = 8;
@@ -522,8 +529,9 @@ namespace ClearPlan.Reporting.MigraDoc
         { AddFieldReviewsWithNames(section, analysis, synthetic, includeBeamEyeViews, null); }
 
         private void AddFieldReviewsWithNames(Section section, ReviewPlanAnalysis analysis, bool synthetic, bool includeBeamEyeViews,
-            IList<ReviewReportFieldRow> fieldRows)
+            IList<ReviewReportFieldRow> fieldRows, string layerMode = "drr", string[] targetIds = null, bool capturedOnly = false)
         {
+            bool showDrr = ClearPlan.Rendering.BeamEyeViewRenderer.ShowsImage(layerMode);
             var beams = analysis == null ? new List<ReviewBeamAnalysis>() : analysis.Beams ?? new List<ReviewBeamAnalysis>();
             if (beams.Count == 0)
             {
@@ -537,12 +545,14 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var cp = ReviewImageRenderer.StartControlPoint(beam);
                 var drr = cp == null ? null : cp.BevImage;
-                if (includeBeamEyeViews && synthetic && cp != null && drr == null)
+                if (includeBeamEyeViews && showDrr && synthetic && !capturedOnly && cp != null && drr == null && (cp.DisplayTargets == null || cp.DisplayTargets.Count == 0))
                     drr = ClearPlan.Core.Simulation.SyntheticDrrFactory.Create(beam, cp);
                 var state = ClearPlan.Rendering.BeamEyeViewRenderer.InspectState(beam, cp, drr, synthetic);
                 bool hasTraces = HasRateTrajectory(beam) || (beam.ControlPoints ?? new List<ReviewControlPointSample>())
                     .Any(sample => sample != null && IsFiniteNonnegative(sample.ApertureAreaCm2));
-                if (!hasTraces && (!includeBeamEyeViews || !state.ImageAvailable))
+                bool canShow = cp != null && (showDrr ? state.ImageAvailable : state.GeometryAvailable ||
+                    (layerMode == "ptv" && cp.DisplayTargets != null && cp.DisplayTargets.Count > 0));
+                if (!hasTraces && (!includeBeamEyeViews || !canShow))
                 {
                     if (includeBeamEyeViews) unavailable.Add(Safe(beam.BeamId, "Beam") + " · " + ReviewImageRenderer.StartAngles(cp) + " DRR and trajectories unavailable.");
                     continue;
@@ -554,7 +564,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     namingPrinted = true;
                 }
                 var introduction = section.AddParagraph(includeBeamEyeViews
-                    ? "Beam's-eye view: field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field."
+                    ? "Field start · CP 0    /    Control-point trajectories · whole field"
                     : "Control-point trajectories | Whole field");
                 introduction.Format.Font.Size = 8;
                 introduction.Format.KeepWithNext = true;
@@ -566,9 +576,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 row.VerticalAlignment = VerticalAlignment.Top;
                 var left = row.Cells[0]; var right = row.Cells[1];
                 left.Format.SpaceAfter = right.Format.SpaceAfter = Unit.FromPoint(2);
-                if (includeBeamEyeViews && state.ImageAvailable)
+                if (includeBeamEyeViews && canShow)
                 {
-                    byte[] png = ClearPlan.Rendering.BeamEyeViewRenderer.Render(beam, cp, drr, synthetic);
+                    byte[] png = ClearPlan.Rendering.BeamEyeViewRenderer.RenderReport(beam, cp, drr, synthetic, displayMode:layerMode, targetIds:targetIds);
                     var image = left.AddImage("base64:" + Convert.ToBase64String(png));
                     image.Width = Unit.FromCentimeter(panel.Columns[0].Width.Centimeter - 0.3);
                     image.LockAspectRatio = true;
@@ -579,11 +589,6 @@ namespace ClearPlan.Reporting.MigraDoc
                 traces.Width = Unit.FromCentimeter(panel.Columns[1].Width.Centimeter - 0.3);
                 traces.LockAspectRatio = true;
                 right.AddParagraph(RateEstimateNote(beam)).Format.Font.Size = 7.5;
-                var note = section.AddParagraph("Nominal MU/min is a field setting, not a trajectory. Estimated plan trajectory: dashed; supplied plan values: solid. Not measured delivery. " +
-                    "Estimate uses PlanCheck-style segment averages; excludes acceleration, leaf/jaw motion, ramping and holds. CP index is not time.");
-                note.Format.Font.Size = 7.5;
-                note.Format.SpaceBefore = Unit.FromMillimeter(1);
-                note.Format.SpaceAfter = Unit.FromPoint(0);
             }
             if (!namingPrinted && fieldRows != null && fieldRows.Count > 0) AddFieldRows(section, fieldRows);
             if (unavailable.Count > 0)
@@ -598,10 +603,9 @@ namespace ClearPlan.Reporting.MigraDoc
             var samples = beam.ControlPoints ?? new List<ReviewControlPointSample>();
             bool estimated = beam.DoseRateEstimateStatus == "Estimated" && samples.Any(cp => cp != null && IsFiniteNonnegative(cp.EstimatedDoseRateMuPerMin));
             return estimated
-                ? string.Format(CultureInfo.InvariantCulture, "Estimate profile: {0}; gantry assumption: {1:0.##} deg/s; estimated duration: {2:0.0} s. Configured assumptions require local verification.",
-                    Safe(beam.DoseRateEstimateProfile, "unspecified"), beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond, beam.EstimatedBeamDurationSeconds)
+                ? string.Format(CultureInfo.InvariantCulture, "Estimated duration: {0:0.0} s", beam.EstimatedBeamDurationSeconds)
                 : samples.Any(cp => cp != null && IsFiniteNonnegative(cp.PlannedDoseRateMuPerMin))
-                    ? "Supplied plan values; no measured delivery timing." : "Rate estimate unavailable; check machine profile and native input completeness.";
+                    ? "Supplied plan values" : "Dose rate unavailable";
         }
 
         private static bool IsFiniteNonnegative(double? value)

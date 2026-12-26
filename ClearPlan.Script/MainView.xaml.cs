@@ -650,6 +650,8 @@ namespace ClearPlan
                 settingsView.SettingsChanged -=
                     SettingsView_SettingsChanged;
             settingsWindow.ShowDialog();
+            var active = _clinicalReviewHost == null ? null : _clinicalReviewHost.CurrentViewModel;
+            if (active != null) active.Analysis.BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode;
         }
 
         internal void HandleSharedConstraintSelection()
@@ -790,7 +792,7 @@ namespace ClearPlan
             {
                 if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
                     throw new InvalidOperationException("Plan context changed while selecting the report destination.");
-                var reportAnalysis = workspace.IncludeBeamEyeViews
+                var reportAnalysis = workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer
                     ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
                 if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
                     throw new InvalidOperationException("Plan context changed while preparing report images.");
@@ -831,6 +833,9 @@ namespace ClearPlan
         private static void ApplyReportOptions(ReviewReportDocument document, ReviewWorkspaceViewModel workspace)
         {
             document.IncludeBeamEyeViews = workspace.IncludeBeamEyeViews;
+            document.SoftwareVersion = ClearPlan.Reporting.ReviewReportDocument.LocalBuildLabel;
+            document.BevDisplayMode = workspace.Analysis.BevDisplayMode;
+            document.BevTargetIds = workspace.Analysis.BevTargetIds;
             document.HideUnmatched = workspace.HideUnmatched;
             document.HiddenStructureIds = workspace.HiddenStructureIds.ToList();
             document.PlanImages = workspace.PlanImages.ApplyToReport(document.PlanImages);

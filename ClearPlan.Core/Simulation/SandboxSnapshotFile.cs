@@ -138,6 +138,8 @@ namespace ClearPlan.Core.Simulation
                 var cp = points[row.ControlPointPosition];
                 cp.Aperture = row.Aperture;
                 if (row.TargetOutlines != null) cp.TargetOutlines = row.TargetOutlines;
+                if (row.ControlPointPosition == 0 && cp.Index == 0 && row.DisplayTargets != null)
+                    cp.DisplayTargets = row.DisplayTargets;
                 if (row.TargetProjectionStrips != null) cp.TargetProjectionStrips = row.TargetProjectionStrips;
                 cp.IsocenterMm = row.IsocenterMm;
                 if (row.BevImage != null)
@@ -177,6 +179,8 @@ namespace ClearPlan.Core.Simulation
         public int BeamIndex { get; set; }
         public int ControlPointPosition { get; set; }
         public PlanAnalysis.ApertureGeometry Aperture { get; set; }
+        // Read-only, optional field-start overlay from a local synthetic research fixture.
+        public List<PlanAnalysis.ProjectedTarget> DisplayTargets { get; set; }
         public List<List<PlanAnalysis.BeamPoint>> TargetOutlines { get; set; }
         public List<PlanAnalysis.ApertureRectangle> TargetProjectionStrips { get; set; }
         public double[] IsocenterMm { get; set; }

@@ -52,16 +52,14 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var point = beam.MinimumRow;
                 var entry = table.AddRow();
-                SetCells(entry, beam.BeamId, point == null ? "—" : point.GantryDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°",
-                    point == null ? "—" : point.CouchDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "°", CollisionLabel(beam.Status),
+                SetCells(entry, beam.BeamId, beam.MinimumGantryText,
+                    beam.MinimumCouchText, CollisionLabel(beam.Status),
                     point == null ? "—" : point.BodyDistance ?? "—", point == null ? "—" : point.TableDistance ?? "—",
                     point == null ? "—" : point.MinimumDistanceMm.Value.ToString("0.0", CultureInfo.InvariantCulture));
                 entry.Cells[3].Shading.Color = CollisionColor(beam.Status);
                 if (ReferenceEquals(beam, minimum)) entry.Format.Font.Bold = true;
             }
-            var key = row.Cells[1].AddParagraph("¹ Clear: assessed geometry at sampled positions (10° + endpoints). " +
-                "Distances: conservative bound … sampled distance. Uncertain: assessment unavailable; Hit: model overlap. " +
-                "Machine illustration is schematic; no treatment clearance.");
+            var key = row.Cells[1].AddParagraph("¹ Clear / Hit / Uncertain · samples every 10° and endpoints. All = all sampled angles. Range: lower bound to sample.");
             key.Format.Font.Size = 8; key.Format.SpaceBefore = Unit.FromMillimeter(3);
         }
         private static string CollisionLabel(string status) { return status == "body-clear" || status == "model-clear" || status == "clear" || status == "pass" ? "Clear" : status == "partial-clear" ? "Partly assessed" : status == "model-hit" ? "Model hit" : status == "hit" ? "Hit" : "Uncertain"; }

@@ -8,6 +8,7 @@ namespace ClearPlan.Reporting
 {
     public sealed class ReviewReportDocument
     {
+        public const string LocalBuildLabel = "3.3.0 + local BEV";
         public const string ReportTitle = "Plan Quality Report";
         public ReviewReportDocument()
         {
@@ -67,6 +68,8 @@ namespace ClearPlan.Reporting
         public List<ClearPlan.Core.Review.CollisionReportBeam> CollisionBeams { get; set; } = new List<ClearPlan.Core.Review.CollisionReportBeam>();
         public ReviewPlanAnalysis PlanAnalysis { get; set; }
         public bool IncludeBeamEyeViews { get; set; }
+        public string BevDisplayMode { get; set; } = "drr";
+        public string[] BevTargetIds { get; set; }
         public bool HideUnmatched { get; set; }
         public List<string> HiddenStructureIds { get; set; }
         public int DisabledCheckCount { get; set; }

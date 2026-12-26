@@ -8,23 +8,28 @@ using Newtonsoft.Json;
 namespace ClearPlan.Core.Settings
 {
     /// <summary>
-    /// GUI display preferences (2026-11-20). They change only what the review window shows:
-    /// the CT zoom reference isodose, its margin and the BEV layer mode. No check, value, report or
-    /// log depends on them. Precedence: user file, else global file, else built-in defaults.
+    /// Display defaults. The selected BEV layers also apply to the exported image.
+    /// Precedence: user file, global file, built-in defaults.
     /// </summary>
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class DisplayPreferences
     {
+        public const string BevModeBoth = "drr+ptv";
         public const string BevModeDrr = "drr";
         public const string BevModePtv = "ptv";
         public const string BevModeMlc = "mlc";
+
+        public static string Layers(bool drr, bool targets)
+        {
+            return drr ? (targets ? BevModeBoth : BevModeDrr) : (targets ? BevModePtv : BevModeMlc);
+        }
 
         public DisplayPreferences()
         {
             SchemaVersion = 1;
             ZoomIsodosePercent = 20;
             ZoomMarginMillimeters = 10;
-            BevMode = BevModeDrr;
+            BevMode = BevModeBoth;
             CollisionFollowMlc = true;
         }
 
@@ -32,7 +37,7 @@ namespace ClearPlan.Core.Settings
         /// <summary>CT planes zoom to this isodose level (percent of the prescription) plus the margin.</summary>
         [JsonProperty] public double ZoomIsodosePercent { get; set; }
         [JsonProperty] public double ZoomMarginMillimeters { get; set; }
-        /// <summary>drr = DRR + MLC, ptv = PTV projection + MLC, mlc = MLC only.</summary>
+        /// <summary>drr+ptv = both overlays with MLC, drr = DRR + MLC, ptv = PTV projection + MLC, mlc = MLC only.</summary>
         [JsonProperty] public string BevMode { get; set; }
         /// <summary>Collision playback: the MLC inset follows the control point nearest to the arc angle.</summary>
         [JsonProperty] public bool CollisionFollowMlc { get; set; }
@@ -51,7 +56,7 @@ namespace ClearPlan.Core.Settings
             copy.ZoomIsodosePercent = Math.Max(1, Math.Min(100, copy.ZoomIsodosePercent));
             if (double.IsNaN(copy.ZoomMarginMillimeters) || double.IsInfinity(copy.ZoomMarginMillimeters)) copy.ZoomMarginMillimeters = 10;
             copy.ZoomMarginMillimeters = Math.Max(0, Math.Min(50, copy.ZoomMarginMillimeters));
-            if (!new[] { BevModeDrr, BevModePtv, BevModeMlc }.Contains(copy.BevMode)) copy.BevMode = BevModeDrr;
+            if (!new[] { BevModeBoth, BevModeDrr, BevModePtv, BevModeMlc }.Contains(copy.BevMode)) copy.BevMode = BevModeDrr;
             return copy;
         }
 

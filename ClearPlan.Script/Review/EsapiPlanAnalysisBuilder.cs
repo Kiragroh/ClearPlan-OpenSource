@@ -80,6 +80,14 @@ namespace ClearPlan.Review
                 }
             }
             catch (Exception) { result.Warnings.Add("Selectable target structure list could not be read."); }
+            var displayTargets = new List<Structure>();
+            try
+            {
+                if (plan.StructureSet != null)
+                    displayTargets = plan.StructureSet.Structures.Where(s => !s.IsEmpty && s.HasSegment &&
+                        DvhSelectionPolicy.ClassifyTarget(s.Id, s.DicomType) == "PTV").ToList();
+            }
+            catch (Exception) { result.Warnings.Add("PTV outlines could not be enumerated."); }
             Structure target = null;
             string targetReason, targetProvenance = null;
             try { target = SelectTarget(plan, targetStructureId, out targetProvenance, out targetReason); }
@@ -107,6 +115,18 @@ namespace ClearPlan.Review
                     row.GeometryReason = "Beam analysis extraction failed; incomplete values are not used for plan metrics.";
                     row.ControlPoints.Clear();
                     row.Pam = null;
+                }
+                // Native outlines are valid only at field start. Never borrow another angle.
+                var start = row.ControlPoints.FirstOrDefault();
+                if (start == null || start.Index != 0) continue;
+                foreach (var structure in displayTargets)
+                {
+                    try
+                    {
+                        var outlines = CopyOutline(beam.GetStructureOutlines(structure, false));
+                        if (outlines.Count > 0) start.DisplayTargets.Add(new ProjectedTarget { Id=structure.Id, Outlines=outlines });
+                    }
+                    catch (Exception) { result.Warnings.Add("A field-start PTV outline was unavailable."); }
                 }
             }
             PlanAnalysisCalculator.Calculate(result);

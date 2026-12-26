@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using ClearPlan.Core.PlanAnalysis;
 using ClearPlan.Core.Simulation;
 using ClearPlan.Rendering;
+using ClearPlan.Core.Settings;
 
 namespace ClearPlan.Presentation.ViewModels
 {
@@ -16,29 +17,43 @@ namespace ClearPlan.Presentation.ViewModels
         private int controlPointPosition;
         private bool bevActive;
         private bool bevSynthetic;
+        internal bool CapturedProjectionsOnly { get; set; }
         private bool generatingDrr;
         private bool initialNativeDrrRequested;
         private Task syntheticDrrTask;
         private readonly Func<ReviewBeamAnalysis, ReviewControlPointSample, BeamEyeViewImage> syntheticDrrProvider;
         public ImageSource BevImageSource { get; private set; }
 
+        public string[] BevTargetIds { get; set; }
+        public bool ShowDrrLayer
+        {
+            get { return BevDisplayMode == DisplayPreferences.BevModeDrr || BevDisplayMode == DisplayPreferences.BevModeBoth; }
+            set { BevDisplayMode = DisplayPreferences.Layers(value, ShowPtvLayer); }
+        }
+        public bool ShowPtvLayer
+        {
+            get { return BevDisplayMode == DisplayPreferences.BevModePtv || BevDisplayMode == DisplayPreferences.BevModeBoth; }
+            set { BevDisplayMode = DisplayPreferences.Layers(ShowDrrLayer, value); }
+        }
         private string bevDisplayMode;
-        /// <summary>GUI layer mode from the display preferences: drr, ptv or mlc. Display only.</summary>
+        /// <summary>Shared layers for the interactive BEV and both report formats.</summary>
         public string BevDisplayMode
         {
             get { return bevDisplayMode ?? ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode; }
             set
             {
                 if (value != ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr && value != ClearPlan.Core.Settings.DisplayPreferences.BevModePtv &&
-                    value != ClearPlan.Core.Settings.DisplayPreferences.BevModeMlc) return;
+                    value != DisplayPreferences.BevModeBoth && value != DisplayPreferences.BevModeMlc) return;
                 if (bevDisplayMode == value) return;
+                bool nowLoading = value == DisplayPreferences.BevModeBoth || value == DisplayPreferences.BevModeDrr;
                 bevDisplayMode = value;
                 ClearPlan.Core.Settings.DisplayPreferences.Update(p => p.BevMode = value);
+                Changed("ShowDrrLayer"); Changed("ShowPtvLayer");
                 Changed("BevDisplayMode"); Changed("BevModeDrr"); Changed("BevModePtv"); Changed("BevModeMlc");
                 if (!bevActive) return;
                 RenderBevPreview();
                 // The DRR is only requested once the DRR layer is actually shown.
-                if (value == ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr) { var ignored = ActivateBevAsync(); }
+                if (nowLoading) { var ignored = ActivateBevAsync(); }
             }
         }
         public bool BevModeDrr { get { return BevDisplayMode == ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr; } set { if (value) BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr; } }
@@ -72,7 +87,7 @@ namespace ClearPlan.Presentation.ViewModels
             bevSynthetic = synthetic;
             PreviousControlPointCommand = new RelayCommand(p => ControlPointPosition--, p => ControlPointPosition > 0);
             NextControlPointCommand = new RelayCommand(p => ControlPointPosition++, p => ControlPointPosition < MaximumControlPointPosition);
-            GenerateDrrCommand = new RelayCommand(async p => await GenerateSyntheticDrrAsync(), p => bevSynthetic && SelectedControlPoint != null && !generatingDrr);
+            GenerateDrrCommand = new RelayCommand(async p => await GenerateSyntheticDrrAsync(), p => bevSynthetic && !CapturedProjectionsOnly && SelectedControlPoint != null && !generatingDrr);
         }
 
         private void ResetBevSelection()
@@ -86,7 +101,7 @@ namespace ClearPlan.Presentation.ViewModels
         {
             bevActive = true;
             RenderBevPreview();
-            if (BevDisplayMode != ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr) return;
+            if (CapturedProjectionsOnly || !ShowDrrLayer) return;
             if (bevSynthetic && SelectedControlPoint != null && SelectedControlPoint.BevImage == null)
                 await GenerateSyntheticDrrAsync();
             else if (!bevSynthetic && !initialNativeDrrRequested && SelectedControlPoint != null &&
@@ -105,7 +120,7 @@ namespace ClearPlan.Presentation.ViewModels
         public void RenderBevPreview()
         {
             var cp = SelectedControlPoint;
-            byte[] bytes = BeamEyeViewRenderer.RenderGui(selectedBeam, cp, cp == null ? null : cp.BevImage, bevSynthetic, compactStatus: true, displayMode: BevDisplayMode);
+            byte[] bytes = BeamEyeViewRenderer.RenderGui(selectedBeam, cp, cp == null ? null : cp.BevImage, bevSynthetic, compactStatus: true, displayMode: BevDisplayMode, targetIds: BevTargetIds);
             using (var stream = new MemoryStream(bytes, false))
             {
                 var image = new BitmapImage();
@@ -119,7 +134,9 @@ namespace ClearPlan.Presentation.ViewModels
                 "Für diesen Kontrollpunkt ist noch keine CT-Projektion geladen. Es wird kein anderes Projektionsbild unterlegt." :
                 state.ImageMessage;
             if (!state.GeometryAvailable) BevStatusText += "\nMLC / Blenden: " + state.GeometryMessage;
-            if (!state.ImageAvailable && cp != null) BevStatusText += "\nMit „DRR laden“ die CT-Projektion für diesen Kontrollpunkt anfordern.";
+            if (CapturedProjectionsOnly && !state.ImageAvailable)
+                BevStatusText = ClearPlan.Core.Localization.ReviewLanguage.Label("Nur die gespeicherte Projektion am Feldstart ist verfügbar.", "Only the stored field-start projection is available.");
+            else if (!state.ImageAvailable && cp != null) BevStatusText += "\nMit „DRR laden“ die CT-Projektion für diesen Kontrollpunkt anfordern.";
             Changed("BevImageSource"); Changed("BevStatusText"); Changed("BevStatusSummary");
         }
 
@@ -132,7 +149,7 @@ namespace ClearPlan.Presentation.ViewModels
 
         private async Task GenerateSyntheticDrrCoreAsync()
         {
-            if (!bevSynthetic || generatingDrr || SelectedControlPoint == null) return;
+            if (!bevSynthetic || CapturedProjectionsOnly || generatingDrr || SelectedControlPoint == null) return;
             var beam = selectedBeam; var cp = SelectedControlPoint;
             generatingDrr = true;
             BevStatusSummary = "CT-Projektion wird berechnet · Details";
