@@ -5,7 +5,7 @@
 - Fixed: the CT approval check now runs for every plan. In v3.3.0 it had no effect with the public calculator, because it waited for a code that only a local calculator produced.
 - Added the field-start view with target outlines, both leaf layers and their shared opening, and the smallest modelled distance per field with gantry and couch angle.
 - Eclipse Clinical Goals now take precedence; RefDB goals are used when a plan has none. Report texts are available in German and English, with status symbols.
-- Not a commissioned clinical release. The phantom comparison was done with an earlier build and was not fully repeated.
+- Not a commissioned clinical release. 26 of 47 phantom comparisons were repeated with this version; the others used an earlier build.
 
 ## [3.3.0] Review log and revised review interface
 - Added the structured review log (five linked CSV tables, pseudonymised identifiers, rule-set fingerprint, report SHA-256), the SQLite importer with example views and retrospective evaluation with the same rules; see docs/REVIEW_LOG.md.

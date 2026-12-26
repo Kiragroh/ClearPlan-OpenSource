@@ -2,7 +2,7 @@
 
 Available since v3.4.0. The display does not change plan objects, prescriptions, goal thresholds, the modulation calculation, collision models or clearance decisions.
 
-In a phantom test of an earlier build, target outlines for a double-layer collimator differed from a separate calculation by 3.12% and 3.15%, above the 3% limit set in advance. Use them for orientation only.
+The outlines at field start come from Eclipse. In two phantom plans, the ClearPlan projection used for the modulation metric differed from them by 1.1% to 2.2% of the area ([details](../paper/v3.4.0-companion/README.md)).
 
 ## What appears in the viewer and report
 
