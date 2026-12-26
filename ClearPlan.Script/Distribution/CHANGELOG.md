@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0] Local plan rules, field-start view, clinical goals
+- Added four optional local rules without programming: appointment on another machine (CSV export), gating, cardiac implant and beam energy, and couch structure. All are off by default; missing data never passes. See docs/LOCAL_PLAN_RULES.md.
+- Fixed: the CT approval check now runs for every plan. In v3.3.0 it had no effect with the public calculator, because it waited for a code that only a local calculator produced.
+- Added the field-start view with target outlines, both leaf layers and their shared opening, and the smallest modelled distance per field with gantry and couch angle.
+- Eclipse Clinical Goals now take precedence; RefDB goals are used when a plan has none. Report texts are available in German and English, with status symbols.
+- Not a commissioned clinical release. The phantom comparison was done with an earlier build and was not fully repeated.
+
 ## [3.3.0] Review log and revised review interface
 - Added the structured review log (five linked CSV tables, pseudonymised identifiers, rule-set fingerprint, report SHA-256), the SQLite importer with example views and retrospective evaluation with the same rules; see docs/REVIEW_LOG.md.
 - Revised the review interface: task-grouped navigation, status chips, summary tiles, consistent spacing and English texts; dose views fitted to a chosen isodose plus 1 cm; BEV modes DRR, PTV contour and MLC only, collimator at its planned angle; collision playback with the MLC opening following the arc.

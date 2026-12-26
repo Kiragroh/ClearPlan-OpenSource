@@ -143,6 +143,7 @@
     <Compile Include="Review\DefaultReviewRuleConfiguration.cs" />
     <Compile Include="Review\PlanCheckSelectionConfiguration.cs" />
     <Compile Include="Review\CtCompatibilityConfiguration.cs" />
+    <Compile Include="Review\LocalPlanRules.cs" />
     <Compile Include="Review\ClinicalReviewValueMapper.cs" />
     <Compile Include="Review\PqmDefaultReviewPolicy.cs" />
     <Compile Include="Review\ReviewCheckRow.cs" />

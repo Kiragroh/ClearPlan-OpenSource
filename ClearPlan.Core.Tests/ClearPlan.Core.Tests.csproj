@@ -87,6 +87,7 @@
     <Compile Include="ReviewControlTests.cs" />
     <Compile Include="PlanCheckSelectionTests.cs" />
     <Compile Include="CtCompatibilityTests.cs" />
+    <Compile Include="LocalPlanRulesTests.cs" />
     <Compile Include="PamBestTargetTests.cs" />
     <Compile Include="PlanImagesWorkspaceTests.cs" />
     <Compile Include="TargetClassificationTests.cs" />

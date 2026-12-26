@@ -1,6 +1,8 @@
 # Field-start overlays and minimum distances
 
-This is a local, offline-testable extension to [ClearPlan v3.3.0](https://github.com/Kiragroh/ClearPlan-OpenSource/tree/v3.3.0). It is not in the archived release. It does not change plan objects, prescriptions, goal thresholds, the modulation calculation, collision models or clearance decisions.
+Available since v3.4.0. The display does not change plan objects, prescriptions, goal thresholds, the modulation calculation, collision models or clearance decisions.
+
+In a phantom test of an earlier build, target outlines for a double-layer collimator differed from a separate calculation by 3.12% and 3.15%, above the 3% limit set in advance. Use them for orientation only.
 
 ## What appears in the viewer and report
 

@@ -102,6 +102,13 @@ namespace ClearPlan.Review
                 source,
                 usedCheckIds,
                 ctCompatibility);
+            var localRules = LocalPlanRules.Load(string.IsNullOrWhiteSpace(settings.Paths.LocalPlanRulesJsonPath)
+                ? null : settings.ResolvePath(settings.Paths.LocalPlanRulesJsonPath));
+            snapshot.Sources.Add(new ReviewSourceStatus { StableId = "source-local-plan-rules", SourceCode = "local-plan-rules",
+                SourceType = "local-rule-file", Status = localRules.Status, Optional = true, UsedFallback = false,
+                PathDisplayLabel = "Local plan rules", Message = localRules.Message });
+            snapshot.PlanCheckRows.AddRange(EsapiLocalPlanRules.Build(source.ActivePlanningItem.PlanningItemObject, localRules, ctCompatibility,
+                (source.ErrorGrid ?? new List<ErrorViewModel>()).Any(item => item != null && item.Severity == "19"), settings.ResolvePath, usedCheckIds));
             var checkSelection = PlanCheckSelectionConfiguration.Load(string.IsNullOrWhiteSpace(settings.Paths.PlanCheckSelectionJsonPath)
                 ? null : settings.ResolvePath(settings.Paths.PlanCheckSelectionJsonPath));
             int disabledChecks;

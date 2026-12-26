@@ -46,6 +46,12 @@ Results:
 - Missing/invalid observations or absent, invalid, empty or wholly disabled approvals:
   not evaluated, never green.
 
+## Where the check runs
+
+Since v3.4.0 the approval check runs for every plan as code `PC205`, once a CT approval file
+is configured. Up to v3.3.0 it ran only when a local calculator reported code `19`; the public
+calculator never did, so the check had no effect there. Reconstruction settings are not compared.
+
 ## Deliberately narrow legacy boundary
 
 The private legacy `ErrorCalculator` uses code `19` for its catch-all CT/HU warning.

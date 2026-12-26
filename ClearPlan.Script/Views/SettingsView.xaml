@@ -63,6 +63,9 @@
                              Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der CT-Kompatibilitätsfreigaben'}"/>
                     <TextBlock Text="{lang:Translate Value='Hersteller, Modell, Seriennummer und HU-Kalibrierung müssen gemeinsam einer aktivierten Freigabe entsprechen. Bearbeiten und Wiederherstellen unter Konfigurationen &amp; Versionen. Ohne passende Freigabe kein grünes Ergebnis.'}"
                                TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Lokale Planregeln · Termin, Gating, Implantat, Tisch (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding LocalPlanRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der lokalen Planregeln'}" Margin="0,0,0,12"/>
                     <TextBlock Text="{lang:Translate Value='Feldnamen-Nomenklatur · JSON'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
                     <TextBox Text="{Binding FieldNamingRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Feldnamen-Nomenklatur'}"/>

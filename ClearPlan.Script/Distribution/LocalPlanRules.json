@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "appointment": {
+    "enabled": false,
+    "csvPath": "",
+    "separator": ";",
+    "patientIdColumn": "PatientId",
+    "dateTimeColumn": "Start",
+    "dateTimeFormat": "yyyy-MM-dd HH:mm",
+    "machineColumn": "Machine",
+    "maximumFileAgeHours": 1,
+    "machineNames": []
+  },
+  "gating": {
+    "enabled": false,
+    "nameContains": [ "4D", "average", "avg" ]
+  },
+  "implant": {
+    "enabled": false,
+    "structureNameContains": [ "pacemaker", "ICD_" ],
+    "maximumPhotonEnergyMv": 6,
+    "reportFlatteningFilterFree": true
+  },
+  "couch": {
+    "enabled": false,
+    "structureNameContains": [ "couch" ]
+  }
+}

@@ -1,4 +1,8 @@
 {
+  "Lokale Planregeln": "Local plan rules",
+  "Lokale Planregeln · Termin, Gating, Implantat, Tisch (JSON)": "Local plan rules · appointment, gating, implant, couch (JSON)",
+  "Pfad der lokalen Planregeln": "Path to local plan rules",
+  "Termin auf anderem Gerät, Gating, Herzimplantat und Tischstruktur. Jede Regel wird einzeln eingeschaltet; Namen, Grenzen und Terminexport sind lokal. Fehlende Daten ergeben nie ein bestandenes Ergebnis.": "Appointment on another machine, gating, cardiac implant, and couch structure. Each rule is switched on separately; names, limits, and the appointment export are local. Missing data never gives a pass.",
   "RefDB-Zielvorgaben zusätzlich zu den Eclipse Clinical Goals zeigen (GUI + Report)": "Also show RefDB goals next to the Eclipse Clinical Goals (GUI + report)",
   "Hat der Plan Eclipse Clinical Goals, gelten diese. Die RefDB springt sonst nur ein, wenn der Plan keine Eclipse Clinical Goals hat.": "If the plan has Eclipse Clinical Goals, they apply. Otherwise RefDB only steps in when the plan has no Eclipse Clinical Goals.",
   "ClearPlan-Standardregel": "ClearPlan default rule",

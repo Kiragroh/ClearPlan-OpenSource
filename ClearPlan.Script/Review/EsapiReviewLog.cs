@@ -92,6 +92,7 @@ namespace ClearPlan.Review
             inputs.Add(ReviewLogRulesetResolver.Describe("default-review-rules", "default_rules", resolve(settings.Paths.DefaultReviewRulesJsonPath), managed));
             inputs.Add(ReviewLogRulesetResolver.Describe("plancheck-selection", "check_selection", resolve(settings.Paths.PlanCheckSelectionJsonPath), managed));
             inputs.Add(ReviewLogRulesetResolver.Describe("ct-compatibility", "ct_approval", resolve(settings.Paths.CtCompatibilityJsonPath), managed));
+            inputs.Add(ReviewLogRulesetResolver.Describe("local-plan-rules", "local_rules", resolve(settings.Paths.LocalPlanRulesJsonPath), managed));
             inputs.Add(ReviewLogRulesetResolver.Describe("field-naming", "field_naming", resolve(settings.Paths.FieldNamingRulesJsonPath), managed));
             inputs.Add(ReviewLogRulesetResolver.Describe("mlc-geometry-profiles", "machine_geometry", resolve(settings.Paths.MlcGeometryProfilesJsonPath), managed));
             inputs.Add(ReviewLogRulesetResolver.Describe("plancheck-resources", "legacy_plancheck", resolve(settings.ClinicalPaths.PlanCheckResourcesPath), managed));
