@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner" xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/reportdefinition">
+<Description>Upcoming appointments on treatment machines for the ClearPlan appointment rule. Export as CSV.</Description>
+<AutoRefresh>0</AutoRefresh>
+<DataSources><DataSource Name="AriaDatabase"><DataSourceReference>/VarianTemplate/Data Sources/VARIAN</DataSourceReference><rd:SecurityType>None</rd:SecurityType></DataSource></DataSources>
+<DataSets><DataSet Name="Appointments"><Query><DataSourceName>AriaDatabase</DataSourceName>
+<QueryParameters><QueryParameter Name="@DaysAhead"><Value>=Parameters!DaysAhead.Value</Value></QueryParameter></QueryParameters>
+<CommandText>-- ClearPlan schedule export: upcoming patient appointments on treatment machines.
+-- Read-only. Returns patient ID, start and machine only. The report ClearPlanSchedule.rdl uses the same text.
+-- Checked against one ARIA database (VARIAN). Check tables and status codes locally before use.
+SELECT DISTINCT
+    pa.PatientId AS PatientId,
+    CONVERT(varchar(16), sa.ScheduledStartTime, 120) AS [Start],
+    ma.MachineId AS Machine
+FROM dbo.ScheduledActivity AS sa
+INNER JOIN dbo.Patient AS pa ON pa.PatientSer = sa.PatientSer
+INNER JOIN dbo.ActivityInstance AS ai ON ai.ActivityInstanceSer = sa.ActivityInstanceSer
+INNER JOIN dbo.Attendee AS att ON att.ActivityInstanceSer = ai.ActivityInstanceSer
+INNER JOIN dbo.Machine AS ma ON ma.ResourceSer = att.ResourceSer
+-- Treatment machines only. A planning CT is also a machine and would look like a mismatch.
+INNER JOIN dbo.RadiationDevice AS rd ON rd.ResourceSer = ma.ResourceSer
+WHERE sa.ObjectStatus = 'Active'
+    AND ai.ObjectStatus = 'Active'
+    AND att.ObjectStatus = 'Active'
+    AND sa.ScheduledActivityCode NOT LIKE 'Cancel%'
+    AND sa.ScheduledStartTime &gt;= CAST(GETDATE() AS date)
+    AND sa.ScheduledStartTime &lt; DATEADD(day, @DaysAhead + 1, CAST(GETDATE() AS date))
+    -- Local filter, for example activities on a treatment machine that are not a treatment:
+    -- AND ai.ActivitySer NOT IN (0)
+ORDER BY [Start], PatientId, Machine</CommandText><Timeout>60</Timeout></Query>
+<Fields>
+<Field Name="PatientId"><DataField>PatientId</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+<Field Name="Start"><DataField>Start</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+<Field Name="Machine"><DataField>Machine</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+</Fields></DataSet></DataSets>
+<ReportSections><ReportSection><Body><ReportItems><Tablix Name="Schedule"><TablixBody>
+<TablixColumns><TablixColumn><Width>5cm</Width></TablixColumn><TablixColumn><Width>5cm</Width></TablixColumn><TablixColumn><Width>5cm</Width></TablixColumn></TablixColumns>
+<TablixRows><TablixRow><Height>0.6cm</Height><TablixCells>
+<TablixCell><CellContents><Textbox Name="HeaderPatientId"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>PatientId</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementOutput>NoOutput</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+<TablixCell><CellContents><Textbox Name="HeaderStart"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>Start</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementOutput>NoOutput</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+<TablixCell><CellContents><Textbox Name="HeaderMachine"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>Machine</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementOutput>NoOutput</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+</TablixCells></TablixRow><TablixRow><Height>0.6cm</Height><TablixCells>
+<TablixCell><CellContents><Textbox Name="PatientId"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!PatientId.Value</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementName>PatientId</DataElementName>
+<DataElementOutput>Output</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+<TablixCell><CellContents><Textbox Name="Start"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Start.Value</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementName>Start</DataElementName>
+<DataElementOutput>Output</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+<TablixCell><CellContents><Textbox Name="Machine"><CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+<Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Machine.Value</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs>
+<DataElementName>Machine</DataElementName>
+<DataElementOutput>Output</DataElementOutput>
+<Style><Border><Style>Solid</Style><Color>LightGrey</Color></Border></Style></Textbox></CellContents></TablixCell>
+</TablixCells></TablixRow></TablixRows></TablixBody>
+<TablixColumnHierarchy><TablixMembers><TablixMember /><TablixMember /><TablixMember /></TablixMembers></TablixColumnHierarchy>
+<TablixRowHierarchy><TablixMembers><TablixMember><KeepWithGroup>After</KeepWithGroup><RepeatOnNewPage>true</RepeatOnNewPage></TablixMember><TablixMember><Group Name="Details" /></TablixMember></TablixMembers></TablixRowHierarchy>
+<DataSetName>Appointments</DataSetName><Height>1.2cm</Height><Width>15cm</Width><Style /></Tablix></ReportItems>
+<Height>1.2cm</Height><Style /></Body><Width>15cm</Width>
+<Page><PageHeight>29.7cm</PageHeight><PageWidth>21cm</PageWidth><LeftMargin>2cm</LeftMargin><RightMargin>2cm</RightMargin><TopMargin>2cm</TopMargin><BottomMargin>2cm</BottomMargin><Style /></Page></ReportSection></ReportSections>
+<ReportParameters><ReportParameter Name="DaysAhead"><DataType>Integer</DataType><DefaultValue><Values><Value>30</Value></Values></DefaultValue><Prompt>Days ahead</Prompt></ReportParameter></ReportParameters>
+<Language>en-US</Language><ConsumeContainerWhitespace>true</ConsumeContainerWhitespace><rd:ReportUnitType>Cm</rd:ReportUnitType>
+</Report>

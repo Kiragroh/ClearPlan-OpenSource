@@ -19,8 +19,8 @@ excluded from the report in the check selection; the report then counts it as di
 
 ## Appointment export
 
-ClearPlan does not query a schedule. It reads a CSV file that your department exports,
-for example from its reporting database. The file needs one header line and three columns:
+ClearPlan does not query a schedule. It reads a CSV file that your department exports.
+A read-only [SQL connector and a report](SCHEDULE_EXPORT.md) for ARIA are included. The file needs one header line and three columns:
 patient ID, date and time, and machine. Set the column names, separator, and date format.
 
 - `machineNames` maps the treatment unit in the plan to the machine name in the export.

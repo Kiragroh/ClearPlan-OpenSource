@@ -49,6 +49,12 @@ if ($LASTEXITCODE -ne 0) {
     throw "ClearPlan.Core.Tests failed with exit code $LASTEXITCODE."
 }
 
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "schedule-export\test-schedule-export.ps1") `
+    -CoreAssembly (Join-Path $root "artifacts\bin\$Configuration\ClearPlan.Core.dll")
+if ($LASTEXITCODE -ne 0) {
+    throw "Schedule export tests failed with exit code $LASTEXITCODE."
+}
+
 $workbookValidator = Join-Path $PSScriptRoot "validate-constraint-workbook.py"
 # The native report tools stay at the authors' site and are not part of the public tree.
 $nativeReportTools = Join-Path $PSScriptRoot "clinical-report"

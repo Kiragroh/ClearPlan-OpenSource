@@ -36,6 +36,7 @@ different implementations are not automatically numerically interchangeable.
 - [Structure aliases](STRUCTURE_ALIASES.md) and [field-name defaults](DEFAULT_FIELD_NAMING.md).
 - [Exact CT/HU approvals](CT_COMPATIBILITY.md).
 - [Local plan rules](LOCAL_PLAN_RULES.md): appointment, gating, cardiac implant, couch.
+- [Schedule export](SCHEDULE_EXPORT.md): SQL connector and report for the appointment rule.
 - [Field-start view and smallest distances](field-start-overlays.md).
 - [Configuration history](CONFIGURATION_HISTORY_STORE.md).
 - [Stock workbook maintenance](../tools/stock-catalog/README.md).

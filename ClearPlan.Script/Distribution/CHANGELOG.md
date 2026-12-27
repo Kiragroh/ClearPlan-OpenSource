@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased] Schedule export for the appointment rule
+- Added a read-only SQL connector and a report definition for ARIA that write the CSV file for the appointment rule (PC201). Both use the same query. ClearPlan itself still does not connect to the database. See docs/SCHEDULE_EXPORT.md.
+- The query was run once against one ARIA database. The report has not been run on a report server.
+
 ## [3.4.1.0] Minor and major deviations in the report
 - PDF and HTML reports now grade deviations: "Variation (minor)" when a goal is missed but the variation limit is kept, "Not met (major)" when that limit is also missed or none is set. A note below the goal table explains both. Plan checks use the grade of each rule.
 - Before, the PDF showed "Warning" and "Error" for the same two grades, and the HTML report showed none. Calculations, goal limits, stored status codes and the review interface are unchanged.
