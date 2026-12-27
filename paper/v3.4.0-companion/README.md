@@ -36,8 +36,11 @@ repeated both runs. The results are from the repeated runs.
 
 **Repeat with v3.4.1.** Version 3.4.1 changes only how reports name the grade of a deviation. On the
 same day, it read both phantom plans in Eclipse again. All plan values were identical to those of
-v3.4.0, and all 41 comparisons were again within the limits. `native_comparison.csv` therefore applies
-to both versions.
+v3.4.0, and all 41 comparisons were again within the limits.
+
+**Repeat with v3.5.0.** Version 3.5.0 adds a schedule export and changes no calculation. On the same day,
+it read both phantom plans in Eclipse, again with identical plan values and all 41 comparisons within the
+limits. `native_comparison.csv` therefore applies to all three versions.
 
 **CV threshold.** Since v3.4.0, CV20 includes tissue at exactly 20 Gy. The two CV20 comparisons in
 `native_comparison.csv` use this definition in ClearPlan and in the reference. In these phantoms no

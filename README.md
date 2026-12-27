@@ -7,9 +7,9 @@ CT overlays, and optional BEV/geometry views into one review workflow. Its purpo
 is to make a clinic's own checks and documentation easier to maintain, inspect,
 and reuse—not to approve a treatment plan automatically.
 
-The current release is **[v3.4.1](https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.4.1)**, a development release requiring
+The current release is **[v3.5.0](https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.5.0)**, a development release requiring
 local commissioning. It accompanies the Short Communication on configurable plan review
-and reporting ([release notes](docs/releases/v3.4.1.md)). [Earlier releases](https://github.com/Kiragroh/ClearPlan-OpenSource/releases) are retained.
+and reporting ([release notes](docs/releases/v3.5.0.md)). [Earlier releases](https://github.com/Kiragroh/ClearPlan-OpenSource/releases) are retained.
 Software tests are not evidence of clinical safety or effectiveness.
 
 ## Start here
@@ -19,6 +19,7 @@ Software tests are not evidence of clinical safety or effectiveness.
 | Try ClearPlan without a TPS or patient | [Patient-free quick start](docs/developer-handoff.md#patient-free-build-and-test) |
 | Set paths, constraints, aliases, and defaults | [Configuration guide](docs/configuration-guide.md) |
 | Introduce ClearPlan at another clinic | [Clinic onboarding](docs/CLINIC_ONBOARDING.md) |
+| Connect ClearPlan to ARIA | [Interfaces to ARIA](docs/index.md#interfaces-to-aria): report upload (ARIA Web Services or FHIR) and schedule export (SQL or report) |
 | Understand calculations and limitations | [Methods and review behavior](docs/index.md#methods-and-review-behavior) |
 | Extend checks or connect another scripting API | [Architecture](docs/architecture.md) and [developer handoff](docs/developer-handoff.md) |
 | Reproduce native ESAPI or Citrix tests | [Runner and native-test workflow](docs/native-testing.md) |

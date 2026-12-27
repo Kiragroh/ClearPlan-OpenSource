@@ -36,12 +36,22 @@ different implementations are not automatically numerically interchangeable.
 - [Structure aliases](STRUCTURE_ALIASES.md) and [field-name defaults](DEFAULT_FIELD_NAMING.md).
 - [Exact CT/HU approvals](CT_COMPATIBILITY.md).
 - [Local plan rules](LOCAL_PLAN_RULES.md): appointment, gating, cardiac implant, couch.
-- [Schedule export](SCHEDULE_EXPORT.md): SQL connector and report for the appointment rule.
 - [Field-start view and smallest distances](field-start-overlays.md).
 - [Configuration history](CONFIGURATION_HISTORY_STORE.md).
 - [Stock workbook maintenance](../tools/stock-catalog/README.md).
-- [Set up report upload through ARIA Web Services](ARIA_WEB_SERVICES_SETUP.md).
-- [ARIA report upload: routes, FHIR setup, and receipts](ARIA_REPORT_UPLOAD.md).
+
+## Interfaces to ARIA
+
+All are optional and off by default.
+
+| Purpose | Route | Guide |
+|---|---|---|
+| Upload the PDF report to the patient record | ARIA Web Services | [Setup](ARIA_WEB_SERVICES_SETUP.md) |
+| Upload the PDF report to the patient record | FHIR | [Setup, routes, and receipts](ARIA_REPORT_UPLOAD.md) |
+| Export the schedule for the appointment rule | SQL connector (PowerShell) | [Schedule export](SCHEDULE_EXPORT.md#sql-connector) |
+| Export the schedule for the appointment rule | Report (RDL) | [Schedule export](SCHEDULE_EXPORT.md#report) |
+
+Uploads write a document to the record after confirmation. The schedule export only reads, and runs outside ClearPlan.
 
 ## Connect and validate
 

@@ -52,7 +52,9 @@ After a change to `appointments.sql`, run `python build-rdl.py` to update the re
 
 ## Limits
 
-- The report has not been run on a report server yet. The connector query has been run on one ARIA database.
+- The query has been run read-only on one ARIA database, but not yet through the PowerShell script.
+  The script was tested without a database. The report has not been run on a report server yet.
+- The appointment rule has not been tested in Eclipse.
 - Only appointments on radiation devices are exported. Appointments of a planning CT are left out.
 - The machine name must match the treatment unit of the plan, or be mapped with `machineNames`.
 - The file contains patient IDs. Restrict access to the folder.
