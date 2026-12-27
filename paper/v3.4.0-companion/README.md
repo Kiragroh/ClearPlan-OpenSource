@@ -34,6 +34,11 @@ A first run that day left CV20 of the double-layer plan empty. Eclipse reported 
 of 1.0005, and a new check accepted no value above 1. We corrected the check, added a test and
 repeated both runs. The results are from the repeated runs.
 
+**Repeat with v3.4.1.** Version 3.4.1 changes only how reports name the grade of a deviation. On the
+same day, it read both phantom plans in Eclipse again. All plan values were identical to those of
+v3.4.0, and all 41 comparisons were again within the limits. `native_comparison.csv` therefore applies
+to both versions.
+
 **CV threshold.** Since v3.4.0, CV20 includes tissue at exactly 20 Gy. The two CV20 comparisons in
 `native_comparison.csv` use this definition in ClearPlan and in the reference. In these phantoms no
 measurable volume lies at exactly 20 Gy, so the values equal those of the earlier definition. The

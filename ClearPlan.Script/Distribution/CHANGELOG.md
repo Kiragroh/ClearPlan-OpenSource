@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.4.1.0] Minor and major deviations in the report
+- PDF and HTML reports now grade deviations: "Variation (minor)" when a goal is missed but the variation limit is kept, "Not met (major)" when that limit is also missed or none is set. A note below the goal table explains both. Plan checks use the grade of each rule.
+- Before, the PDF showed "Warning" and "Error" for the same two grades, and the HTML report showed none. Calculations, goal limits, stored status codes and the review interface are unchanged.
+- Not a commissioned clinical release. All 41 phantom comparisons were repeated with this version in Eclipse.
+
 ## [3.4.0.0] Local plan rules, field-start view, clinical goals
 - Added four optional local rules without programming: appointment on another machine (CSV export), gating, cardiac implant and beam energy, and couch structure. All are off by default; missing data never passes. See docs/LOCAL_PLAN_RULES.md.
 - Fixed: the CT approval check now runs for every plan. In v3.3.0 it had no effect with the public calculator, because it waited for a code that only a local calculator produced.

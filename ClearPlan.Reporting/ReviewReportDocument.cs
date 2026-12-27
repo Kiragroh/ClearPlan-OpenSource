@@ -8,7 +8,7 @@ namespace ClearPlan.Reporting
 {
     public sealed class ReviewReportDocument
     {
-        public const string LocalBuildLabel = "3.4.0";
+        public const string LocalBuildLabel = "3.4.1";
         public const string ReportTitle = "Plan Quality Report";
         public ReviewReportDocument()
         {
