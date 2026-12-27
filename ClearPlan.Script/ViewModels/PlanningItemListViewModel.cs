@@ -1,29 +1,31 @@
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Text;
+using ClearPlan.Core.Review;
 using VMS.TPS.Common.Model.API;
 
 namespace ClearPlan
 {
+    /// <summary>Plans and plan sums of the open patient. Remembers how many could not be read.</summary>
+    public sealed class PlanningItemCollection : ObservableCollection<PlanningItemViewModel>
+    {
+        public int UnreadableCount { get; internal set; }
+    }
+
     class PlanningItemListViewModel : ViewModelBase
     {
-        static public ObservableCollection<PlanningItemViewModel> GetPlanningItemList(IEnumerable<PlanSetup> planSetupsInScope, IEnumerable<PlanSum> planSumsInScope)
+        static public PlanningItemCollection GetPlanningItemList(IEnumerable<PlanSetup> planSetupsInScope, IEnumerable<PlanSum> planSumsInScope)
         {
-            var PlanningItemComboBoxList = new ObservableCollection<PlanningItemViewModel>();
-            foreach (PlanSetup planSetup in planSetupsInScope.Where(x => !x.Course.Id.ToUpper().Contains("VERI") && !x.Id.ToUpper().Contains("PD") && x.IsDoseValid))
-            {
-                var planningItemViewModel = new PlanningItemViewModel(planSetup);
-                PlanningItemComboBoxList.Add(planningItemViewModel);
-            }
-
-            foreach (PlanSum planSum in planSumsInScope.Where(x => x.Dose!=null))
-            {
-                var planningItemViewModel = new PlanningItemViewModel(planSum);
-                PlanningItemComboBoxList.Add(planningItemViewModel);
-            }
-            return PlanningItemComboBoxList;
+            int unreadablePlans, unreadableSums;
+            var result = new PlanningItemCollection();
+            foreach (var item in PlanChoiceList.ReadEach(planSetupsInScope, plan =>
+                plan.Course.Id.ToUpper().Contains("VERI") || plan.Id.ToUpper().Contains("PD") || !plan.IsDoseValid
+                    ? null : new PlanningItemViewModel(plan), out unreadablePlans))
+                result.Add(item);
+            foreach (var item in PlanChoiceList.ReadEach(planSumsInScope, sum =>
+                sum.Dose == null ? null : new PlanningItemViewModel(sum), out unreadableSums))
+                result.Add(item);
+            result.UnreadableCount = unreadablePlans + unreadableSums;
+            return result;
         }
     }
 }

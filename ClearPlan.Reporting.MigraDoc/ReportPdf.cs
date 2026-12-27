@@ -18,6 +18,9 @@ namespace ClearPlan.Reporting.MigraDoc
         private static readonly IDictionary<string, string> German = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "Active plan", "Aktiver Plan" }, { "Current plan", "Aktueller Plan" },
+            { "Plans in this sum", "Pläne dieser Summe" }, { "Chapter", "Kapitel" }, { "Prescription", "Verschreibung" }, { "Plan sum", "Plansumme" },
+            { "Dose-volume overview | Plan sum", "Dosis-Volumen-Übersicht | Plansumme" },
+            { "PlanCheck | Plan sum", "PlanCheck | Plansumme" },
             { "Clinical goals", "Klinische Ziele" }, { "Plan quality metrics (PQM)", "Planqualitätsmetriken (PQM)" },
             { "Delivery and modulation summary", "Applikations- und Modulationsübersicht" },
             { "PTV quality | Conformity, gradient and homogeneity", "PTV-Qualität | Konformität, Gradient und Homogenität" },
@@ -181,8 +184,10 @@ namespace ClearPlan.Reporting.MigraDoc
             var section = new Section();
             SetUpReviewPage(section);
             AddReviewHeaderAndFooter(section, data, watermark);
-            AddReviewContents(section, data, watermark);
+            if (data.PlanSum == null) AddReviewContents(section, data, watermark);
+            else AddPlanSumContents(section, data, watermark);
             document.Add(section);
+            if (data.PlanSum != null) AddPlanChapters(document, data, watermark);
             return document;
         }
 
@@ -261,6 +266,13 @@ namespace ClearPlan.Reporting.MigraDoc
             ReviewReportDocument data,
             string watermark)
         {
+            AddReviewTitle(section, data);
+            AddPlanRows(section, data.Plans);
+            AddPlanDetails(section, data, true);
+        }
+
+        private void AddReviewTitle(Section section, ReviewReportDocument data)
+        {
             Paragraph title = section.AddParagraph(
                 ReviewReportDocument.ReportTitle);
             title.Style = StyleNames.Heading1;
@@ -281,8 +293,11 @@ namespace ClearPlan.Reporting.MigraDoc
             provenance.AddFormattedText(ReviewLanguage.Label("Erstellt: ", "Generated: "), TextFormat.Bold);
             provenance.AddText(data.GeneratedUtc == default(DateTimeOffset)
                 ? ReviewLanguage.Label("nicht verfügbar", "unavailable") : FormatLocal(data.GeneratedUtc));
-            AddPlanRows(section, data.Plans);
-            AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
+        }
+
+        private void AddPlanDetails(Section section, ReviewReportDocument data, bool withDose)
+        {
+            if (withDose) AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
             // Keep the index table and its underlying volumes together when a long goal
             // list would otherwise leave only a few rows of the first table on the page.
             var targetRows = data.PlanAnalysis == null ? null : data.PlanAnalysis.TargetQuality;
@@ -296,17 +311,37 @@ namespace ClearPlan.Reporting.MigraDoc
             // Summaries flow together. PlanCheck follows directly instead of opening
             // a page of its own (fewer, fuller pages); every result keeps its status.
             if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
+            if (withDose) { AddImagePages(section, data); AddDvhPage(section, data, "Dose-volume overview | Active plan"); }
+            AddFieldsAndCollision(section, data);
+            // Goal rows already show template -> resolved structure. Only retain
+            // additional mappings here, avoiding a second copy of the same data.
+            var extraMappings = !withDose ? new List<ReviewReportStructureMappingRow>() : ExtraMappings(data);
+            if (extraMappings.Count > 0) AddMappingRows(section, extraMappings);
+        }
+
+        private static List<ReviewReportStructureMappingRow> ExtraMappings(ReviewReportDocument data)
+        {
+            return data.VisibleStructureMappings().Where(mapping =>
+                !data.VisiblePqmRows().Any(goal => goal.TemplateStructure == mapping.TemplateStructure &&
+                    goal.ResolvedStructureId == mapping.SelectedStructureId)).ToList();
+        }
+
+        private void AddImagePages(Section section, ReviewReportDocument data)
+        {
             var planImages = ReviewImageRenderer.VisiblePlanImages(data);
             if (planImages.Any(image => image != null && image.SourceStatus == ReviewStatusCodes.Available))
             {
                 section.AddPageBreak();
-                AddPlanImagePlate(section, planImages, data.Synthetic,
-                    data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(data.ScenarioId, StringComparer.Ordinal));
+                AddDosePlate(section, planImages, data.Synthetic,
+                    data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(data.ScenarioId, StringComparer.Ordinal), data.PlanSum != null);
             }
             else section.AddParagraph(ReviewLanguage.Label("CT-Ansichten nicht verfügbar; keine Bildseiten erzeugt.", "CT views unavailable; no image pages generated.")).Format.Font.Size = 8;
+        }
 
+        private void AddDvhPage(Section section, ReviewReportDocument data, string heading)
+        {
             section.AddPageBreak();
-            AddHeading(section, "Dose-volume overview | Active plan");
+            AddHeading(section, heading);
             var dvhCurves = data.VisibleDvhSeries().Where(row => (row.Selected || row.RequiredForTargetReview) &&
                 row.Points != null && row.Points.Count > 1).OrderByDescending(row => row.RequiredForTargetReview).ToList();
             {
@@ -319,6 +354,10 @@ namespace ClearPlan.Reporting.MigraDoc
                 dvhImage.LockAspectRatio = true;
             }
             AddDvhRows(section, data.VisibleDvhSeries());
+        }
+
+        private void AddFieldsAndCollision(Section section, ReviewReportDocument data)
+        {
             AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows, data.BevDisplayMode, data.BevTargetIds,
                 data.ScenarioId == Core.Simulation.SandboxSnapshotFile.ScenarioIdValue);
             if (data.CollisionBeams != null && data.CollisionBeams.Count > 0) AddCollisionSweeps(section, data.CollisionBeams);
@@ -336,12 +375,6 @@ namespace ClearPlan.Reporting.MigraDoc
                 caption.Format.Font.Size = 9;
                 caption.Format.SpaceBefore = Unit.FromMillimeter(3);
             }
-            // Goal rows already show template -> resolved structure. Only retain
-            // additional mappings here, avoiding a second copy of the same data.
-            var extraMappings = data.VisibleStructureMappings().Where(mapping =>
-                !data.VisiblePqmRows().Any(goal => goal.TemplateStructure == mapping.TemplateStructure &&
-                    goal.ResolvedStructureId == mapping.SelectedStructureId)).ToList();
-            if (extraMappings.Count > 0) AddMappingRows(section, extraMappings);
         }
 
         private void AddPlanAnalysis(Section section, ReviewPlanAnalysis analysis)
@@ -429,8 +462,16 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private void AddPlanImagePlate(Section section, IList<ReviewPlanImage> images, bool synthetic, bool sharedAnalyticalPhantom)
         {
+            AddDosePlate(section, images, synthetic, sharedAnalyticalPhantom, false);
+        }
+
+        private void AddDosePlate(Section section, IList<ReviewPlanImage> images, bool synthetic, bool sharedAnalyticalPhantom, bool summedDose)
+        {
             AddHeading(section, "CT overview");
-            section.AddParagraph(synthetic ? ReviewLanguage.Label("Synthetisches CT; kein klinisches Bild.", "Synthetic CT fixture; not a clinical image.") :
+            if (!synthetic && images.Any(item => item != null && item.CenteredOnSummedMaximum))
+                section.AddParagraph(ReviewLanguage.Label("Ebenen durch das Maximum der Summendosis, weil die Pläne verschiedene Isozentren haben. Strukturen: dünne Linien; Isodosen: dicke Linien.",
+                    "Planes through the highest summed dose, because the plans use different isocenters. Structures: thin lines; isodoses: thick lines.")).Format.Font.Size = 8;
+            else section.AddParagraph(synthetic ? ReviewLanguage.Label("Synthetisches CT; kein klinisches Bild.", "Synthetic CT fixture; not a clinical image.") :
                 ReviewLanguage.Label("Isozentrumsebenen aus dem Planungs-CT. Strukturen: dünne Linien; Isodosen: dicke Linien.",
                     "Isocenter planes from the planning CT. Structures: thin lines; isodoses: thick lines.")).Format.Font.Size = 8;
             var plate = CreateTable(section, 1, 1, 1);
@@ -467,7 +508,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 var line = section.AddParagraph();
                 line.Format.Font.Size = 8.5;
                 line.Format.SpaceBefore = Unit.FromPoint(6);
-                line.AddFormattedText(kind == "isodose" ? ReviewLanguage.Label("Isodosen / Plan-Rx:  ", "Isodoses / plan Rx:  ")
+                line.AddFormattedText(kind == "isodose" ? (summedDose ? ReviewLanguage.Label("Isodosen / Summe der Verschreibungen:  ", "Isodoses / sum of prescriptions:  ") : ReviewLanguage.Label("Isodosen / Plan-Rx:  ", "Isodoses / plan Rx:  "))
                     : ReviewLanguage.Label("Strukturen:  ", "Structures:  "), TextFormat.Bold);
                 foreach (var key in keys)
                 {
@@ -667,7 +708,12 @@ namespace ClearPlan.Reporting.MigraDoc
             Section section,
             IList<ReviewReportPlanRow> rows)
         {
-            AddHeading(section, "Active plan");
+            AddPlanTable(section, rows, "Active plan");
+        }
+
+        private void AddPlanTable(Section section, IList<ReviewReportPlanRow> rows, string heading)
+        {
+            AddHeading(section, heading);
             Table table = CreateTable(
                 section,
                 4.0,
@@ -814,7 +860,12 @@ namespace ClearPlan.Reporting.MigraDoc
             Section section,
             IList<ReviewReportCheckRow> rows)
         {
-            AddHeading(section, "PlanCheck");
+            AddCheckTable(section, rows, "PlanCheck");
+        }
+
+        private void AddCheckTable(Section section, IList<ReviewReportCheckRow> rows, string heading)
+        {
+            AddHeading(section, heading);
             Table table = CreateTable(section, 18.5, 3.0, 2.8, 3.0);
             table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.6);
             table.Format.Font.Size = 8;

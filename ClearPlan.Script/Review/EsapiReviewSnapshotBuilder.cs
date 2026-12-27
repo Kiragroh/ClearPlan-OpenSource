@@ -127,6 +127,16 @@ namespace ClearPlan.Review
                 snapshot.PlanCheckRows.Add(new ReviewCheckRow { CheckCode = "plancheck-selection-config", Category = "Configuration",
                     Status = ReviewStatusCodes.NotEvaluated, Severity = ReviewSeverityCodes.Warning, Unit = ReviewUnitCodes.Text,
                     Message = checkSelection.Message, ObservedValue = "unavailable", ExpectedValue = "Valid inclusion configuration" });
+            var activeSum = source.ActivePlanningItem.PlanningItemObject as PlanSum;
+            if (activeSum != null)
+            {
+                // Same rule as the report: total-dose goals are meaningful on a sum only for a sequential boost.
+                var sumScope = EsapiPlanSumReader.ReadScope(activeSum);
+                snapshot.PlanCheckRows.Add(new ReviewCheckRow { CheckCode = "plan-sum-dose-goals", Category = "PlanSum",
+                    Status = sumScope.SummedGoalsApplicable ? ReviewStatusCodes.Info : ReviewStatusCodes.Variation,
+                    Severity = sumScope.SummedGoalsApplicable ? ReviewSeverityCodes.Info : ReviewSeverityCodes.Warning, Unit = ReviewUnitCodes.Text,
+                    Message = sumScope.GoalsMessage() });
+            }
             snapshot.FieldRows = BuildFieldRows(source);
             ReviewSourceStatus nativeWarningSource;
             snapshot.PlanCheckRows.AddRange(EsapiWarningsBuilder.Build(source.ActivePlanningItem.PlanningItemObject, out nativeWarningSource));

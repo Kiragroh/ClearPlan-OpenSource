@@ -311,6 +311,16 @@ namespace ClearPlan.Review
             if (IsSyntheticDemo || disposed || analysisCancellation != null) return;
             var plan = source.ActivePlanningItem.PlanningItemObject as PlanSetup;
             var original = controller.CurrentSnapshot;
+            if (plan == null && ActiveItemIsPlanSum)
+            {
+                string reason = EsapiPlanSumReader.ReadScope((PlanSum)source.ActivePlanningItem.PlanningItemObject).ReasonText();
+                owner.ShowAnalysisStatus((reason == null ? ClearPlan.Core.Localization.ReviewLanguage.Label("Plansumme geladen.", "Plan sum loaded.") :
+                    ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisziele nicht auf diese Summe beziehen: ", "Do not read dose goals on this sum: ") + reason) + " " +
+                    ClearPlan.Core.Localization.ReviewLanguage.Label("Felder, Planparameter und Kollision stehen im Report je Plan.", "Fields, plan parameters, and collision are in the report for each plan."),
+                    reason == null ? MainView.AnalysisStatusSeverity.Info : MainView.AnalysisStatusSeverity.Warning);
+                PrefetchHeavyTabs(source.ActivePlanningItem);
+                return;
+            }
             if (plan == null || !CanExportCurrentSnapshot(original)) { owner.ShowAnalysisStatus("Ein aktueller ESAPI-Einzelplan wird benötigt.", MainView.AnalysisStatusSeverity.Warning); return; }
             string expectedUid = plan.UID;
             analysisCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -382,7 +392,7 @@ namespace ClearPlan.Review
                 while (!disposed && (analysisCancellation != null || imageCancellation != null)) await Task.Delay(100);
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 if (disposed || IsSyntheticDemo || CurrentViewModel == null || !ReferenceEquals(source.ActivePlanningItem, expectedPlanningItem)) return;
-                QueueCollision(false);
+                if (!ActiveItemIsPlanSum) QueueCollision(false);
             }
             catch (Exception) { }
         }
@@ -591,6 +601,7 @@ namespace ClearPlan.Review
                 // field-start DRRs are acquired, never goals/DVH/PAM recalculated.
                 if (!IsSyntheticDemo && workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer)
                     await PrepareReportBevsAsync(snapshot);
+                await PreparePlanSumAsync(snapshot, workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer);
                 if (disposed || !ReferenceEquals(workspace, CurrentViewModel)) return;
                 owner.HandleSharedHtmlReport(snapshot, workspace);
                 HtmlReportDiagnostic = owner.HtmlReportDiagnostic;

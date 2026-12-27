@@ -244,6 +244,9 @@
     <Compile Include="Review\ClinicalReviewWorkspaceHost.cs" />
     <Compile Include="Review\ClinicalReviewWorkspaceHost.Collision.cs" />
     <Compile Include="Review\EsapiCollisionBuilder.cs" />
+    <Compile Include="Review\EsapiPlanSumReader.cs" />
+    <Compile Include="Review\EsapiPlanSumReportBuilder.cs" />
+    <Compile Include="Review\ClinicalReviewWorkspaceHost.PlanSum.cs" />
     <Compile Include="Review\EsapiReviewSnapshotBuilder.cs" />
     <Compile Include="Review\EsapiLocalPlanRules.cs" />
     <Compile Include="Review\EsapiPlanAnalysisBuilder.cs" />

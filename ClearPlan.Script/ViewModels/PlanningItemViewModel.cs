@@ -31,6 +31,15 @@ namespace ClearPlan
         public double PlanningItemDose { get; set; }
         
         public PlanningItem PlanningItemObject { get; set; }
+        /// <summary>Text for plan choice lists; a sum names its plans.</summary>
+        public string SelectionLabel
+        {
+            get
+            {
+                return ClearPlan.Core.Review.PlanChoiceList.Label(PlanningItemCourse, PlanningItemId, PlanningItemObject is PlanSum,
+                    PlanningItemPlans == null ? null : PlanningItemPlans.OrderBy(plan => plan.CreationDateTime).Select(plan => plan.Id).ToList());
+            }
+        }
         public IEnumerable<PlanSetup> PlanningItemPlans { get; set; }
         public List<Beam> PlanningItemBeams { get; set; }
         public PlanSetup PlanningItemPlanSetup { get; set; }

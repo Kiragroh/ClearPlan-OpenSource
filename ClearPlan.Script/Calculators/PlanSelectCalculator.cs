@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using VMS.TPS.Common.Model.API;
 using System;
+using ClearPlan.Core.Review;
 
 namespace ClearPlan
 {
@@ -9,9 +10,8 @@ namespace ClearPlan
     {
         public ObservableCollection<PlanSelectDetailViewModel> Calculate(ObservableCollection<PlanningItemViewModel> planningItemList)
         {
-            var PlanningItemSummaries = new ObservableCollection<PlanSelectDetailViewModel>();
-            var PlanSummary = new ObservableCollection<PlanSelectDetailViewModel>();
-            foreach (PlanningItemViewModel planningItem in planningItemList)
+            int unreadable;
+            return new ObservableCollection<PlanSelectDetailViewModel>(PlanChoiceList.ReadEach(planningItemList, planningItem =>
             {
                 if (planningItem.PlanningItemObject is PlanSum)
                 {
@@ -21,7 +21,7 @@ namespace ClearPlan
                     
                     foreach (PlanSetup planSetup in planSum.PlanSetups.OrderBy(x => x.CreationDateTime))
                     {
-                        sumOfFractions += planSetup.NumberOfFractions.Value;
+                        sumOfFractions += planSetup.NumberOfFractions ?? 0;
                         sumOfPlanSetupDoses += planSetup.TotalDose.Dose;
                     }
                     var PlanningItemSummary = new PlanSelectDetailViewModel
@@ -30,7 +30,7 @@ namespace ClearPlan
                         PlanningItemIdWithCourse = planSum.Course + "/" + planSum.Id,
                         PlanningItemCourseId = planSum.Course.Id,
                         ApprovalStatus = "PlanSum",
-                        PlanName = planSum.Course + "/" + planSum.Id,
+                        PlanName = planningItem.SelectionLabel,
                         PlanStructureSet = planSum.StructureSet.Id,
                         IsPlanSum = true,
                         PlanCreated = DateTime.Parse(planSum.HistoryDateTime.ToString()).ToString("yyyy-MM-dd HH:mm:ss"),
@@ -41,7 +41,7 @@ namespace ClearPlan
 
                         IsDoseValid = planSum.IsDoseValid()
                     };
-                    PlanningItemSummaries.Add(PlanningItemSummary);
+                    return PlanningItemSummary;
                 }
                 else
                 {
@@ -73,10 +73,9 @@ namespace ClearPlan
                         PlanTarget = planTarget,
                         IsDoseValid = planSetup.IsDoseValid()
                     };
-                    PlanningItemSummaries.Add(PlanningItemSummary);
+                    return PlanningItemSummary;
                 }
-            }
-            return PlanningItemSummaries;
+            }, out unreadable));
         }
     }
 }

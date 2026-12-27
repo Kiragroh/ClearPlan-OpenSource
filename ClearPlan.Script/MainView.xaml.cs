@@ -701,9 +701,12 @@ namespace ClearPlan
                     if (selection != null) series.Selected = selection.IsSelected;
                 }
                 if (!snapshot.Synthetic)
+                {
                     document.PatientDisplayLabel = Anonymize_CheckBox.IsChecked == true
                         ? "Pseudonym: " + NewID_TextBox.Text
                         : (_vm.Patient == null ? "Name / ID unavailable" : _vm.Patient.LastName + ", " + _vm.Patient.FirstName + " | ID: " + _vm.Patient.Id);
+                    ApplyPlanSumChapters(document, _clinicalReviewHost.PreparedPlanSum(snapshot), workspace);
+                }
                 var html = new HtmlReviewReportRenderer().Render(document);
                 new ClearPlan.Presentation.Views.HtmlReportPreviewWindow(html, _settings.ResolvePath(_settings.Paths.ReportsDirectory))
                 { Owner = Window.GetWindow(this) }.Show();
@@ -800,6 +803,9 @@ namespace ClearPlan
                 await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
                 if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
                     throw new InvalidOperationException("Plan context changed while capturing CT images.");
+                var planSum = await _clinicalReviewHost.PreparePlanSumAsync(snapshot, workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer);
+                if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
+                    throw new InvalidOperationException("Plan context changed while reading the plans of the sum.");
                 foreach (var series in snapshot.DvhSeries)
                 {
                     var selection = workspace.DvhSeries.FirstOrDefault(row => row.StableId == series.StableId);
@@ -812,6 +818,7 @@ namespace ClearPlan
                 document.PatientDisplayLabel = Anonymize_CheckBox.IsChecked == true
                     ? "Pseudonym: " + NewID_TextBox.Text
                     : (_vm.Patient == null ? "Name / ID unavailable" : _vm.Patient.LastName + ", " + _vm.Patient.FirstName + " | ID: " + _vm.Patient.Id);
+                ApplyPlanSumChapters(document, planSum, workspace);
                 new ReportPdf().Export(dialog.FileName, document);
                 ShowSavedReportStatus(dialog.FileName, document);
                 WriteLiveReviewLog(snapshot, dialog.FileName);
@@ -828,6 +835,17 @@ namespace ClearPlan
                 // A refresh, plan replacement, or mode change creates a fresh snapshot.
                 sharedReportExportRunning = false;
             }
+        }
+
+        private static void ApplyPlanSumChapters(ReviewReportDocument document, PreparedPlanSumReport planSum, ReviewWorkspaceViewModel workspace)
+        {
+            if (planSum == null) return;
+            // Target layers are chosen per plan automatically; all other report options apply to every chapter.
+            planSum.ApplyTo(document, chapter => {
+                chapter.IncludeBeamEyeViews = document.IncludeBeamEyeViews; chapter.SoftwareVersion = document.SoftwareVersion;
+                chapter.BevDisplayMode = document.BevDisplayMode; chapter.HideUnmatched = document.HideUnmatched;
+                chapter.IncludeConfiguredGoals = document.IncludeConfiguredGoals; chapter.HiddenStructureIds = document.HiddenStructureIds.ToList();
+            });
         }
 
         private static void ApplyReportOptions(ReviewReportDocument document, ReviewWorkspaceViewModel workspace)
@@ -2426,18 +2444,22 @@ namespace ClearPlan
                 return;
             }
 
+            var planList = _vm.PlanningItemList as PlanningItemCollection;
+            int unreadablePlans = planList == null ? 0 : planList.UnreadableCount;
             var selector = new ListBox
             {
-                ItemsSource = _vm.PlanningItemList,
-                DisplayMemberPath = "PlanningItemIdWithCourseAndType",
-                SelectedItem = _vm.ActivePlanningItem,
+                // Sums first: they are few and would otherwise sit below a long plan list.
+                ItemsSource = _vm.PlanningItemList.OrderByDescending(item => item.PlanningItemObject is PlanSum).ToList(),
+                DisplayMemberPath = "SelectionLabel",
+                SelectedItem = _vm.PlanningItemList.FirstOrDefault(item => _vm.ActivePlanningItem != null &&
+                    item.PlanningItemIdWithCourseAndType == _vm.ActivePlanningItem.PlanningItemIdWithCourseAndType),
                 Margin = new Thickness(0, 12, 0, 12),
                 MinHeight = 160
             };
-            var accept = new Button { Content = "Plan prüfen", IsDefault = true,
+            var accept = new Button { Content = ClearPlan.Core.Localization.ReviewLanguage.Label("Plan prüfen", "Review plan"), IsDefault = true,
                 MinHeight = 36, Padding = new Thickness(14, 6, 14, 6),
                 Style = (Style)FindResource("ClinicalBlueprintPrimaryButton") };
-            var cancel = new Button { Content = "Abbrechen", IsCancel = true,
+            var cancel = new Button { Content = ClearPlan.Core.Localization.ReviewLanguage.Label("Abbrechen", "Cancel"), IsCancel = true,
                 MinHeight = 36, Margin = new Thickness(10, 0, 0, 0),
                 Style = (Style)FindResource("ClinicalBlueprintSecondaryButton") };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -2446,7 +2468,9 @@ namespace ClearPlan
             var content = new DockPanel { Margin = new Thickness(18) };
             var explanation = new TextBlock
             {
-                Text = "Plan oder Plansumme des geöffneten Patienten auswählen. Die Prüfung wird neu geladen; Eclipse bleibt unverändert.",
+                Text = ClearPlan.Core.Localization.ReviewLanguage.Label("Plan oder Plansumme des geöffneten Patienten auswählen. Die Prüfung wird neu geladen; Eclipse bleibt unverändert.",
+                    "Select a plan or plan sum of the open patient. The review is loaded again; Eclipse stays unchanged.") +
+                    (unreadablePlans == 0 ? "" : "\n" + ClearPlan.Core.Localization.ReviewLanguage.Label("Nicht lesbar und deshalb nicht aufgeführt: ", "Not readable and therefore not listed: ") + unreadablePlans + "."),
                 TextWrapping = TextWrapping.Wrap
             };
             DockPanel.SetDock(explanation, Dock.Top);
@@ -2454,10 +2478,15 @@ namespace ClearPlan
             content.Children.Add(explanation);
             content.Children.Add(actions);
             content.Children.Add(selector);
-            var dialog = new Window { Title = "ClearPlan · Plan wechseln", Owner = Window.GetWindow(this),
+            var dialog = new Window { Title = ClearPlan.Core.Localization.ReviewLanguage.Label("ClearPlan · Plan wechseln", "ClearPlan · Switch plan"), Owner = Window.GetWindow(this),
                 Width = 660, Height = 400, MinWidth = 480, MinHeight = 300,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content,
                 Background = (System.Windows.Media.Brush)FindResource("ClinicalBlueprintSurface") };
+            selector.MouseDoubleClick += (listSender, listArgs) =>
+            {
+                if (selector.SelectedItem is PlanningItemViewModel)
+                    dialog.DialogResult = true;
+            };
             accept.Click += (buttonSender, buttonArgs) =>
             {
                 if (selector.SelectedItem is PlanningItemViewModel)

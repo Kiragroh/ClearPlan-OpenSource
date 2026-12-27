@@ -162,6 +162,8 @@
     <Compile Include="Review\ReviewComparison.cs" />
     <Compile Include="Review\ReviewPlanImage.cs" />
     <Compile Include="Review\IsodoseDisplayConfiguration.cs" />
+    <Compile Include="Review\PlanSumScope.cs" />
+    <Compile Include="Review\PlanChoiceList.cs" />
     <EmbeddedResource Include="..\ClearPlan.Script\Distribution\IsodoseDisplay.json"><LogicalName>ClearPlan.Core.IsodoseDisplay.defaults.json</LogicalName></EmbeddedResource>
     <Compile Include="Review\OrthogonalImageGeometry.cs" />
     <Compile Include="Simulation\SyntheticPlanImageFactory.cs" />

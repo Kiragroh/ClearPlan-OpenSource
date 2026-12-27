@@ -28,6 +28,8 @@ namespace ClearPlan.Core.Review
         [JsonProperty] public double? IsocenterPixelY { get; set; }
         [JsonProperty] public List<ReviewImageOverlay> Overlays { get; set; }
         [JsonProperty] public string OverlaySummary { get; set; }
+        /// <summary>The planes and the crosshair mark the highest summed dose, because the plans of a sum use different isocenters.</summary>
+        [JsonProperty] public bool CenteredOnSummedMaximum { get; set; }
         [JsonProperty] public ReviewImageDoseRegion DoseFocusRegion { get; set; }
         [JsonProperty] public ReviewImageDosePlane DosePlane { get; set; }
     }

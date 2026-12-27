@@ -690,6 +690,7 @@
   "Deutsch / English · GUI, PDF, HTML": "German / English · GUI, PDF, HTML",
   "Relatives Volumen [%]": "Relative volume [%]",
   "Teilweise bewertet": "Partly assessed",
+  "Plan wechseln": "Switch plan",
   "Außerhalb des CT-Bildfelds sind Kollisionen weiterhin möglich.": "Outside the CT field of view, collisions remain possible.",
   "{0}\nDosis: {2:0.00} Gy\nVolumen: {4:0.00} %": "{0}\nDose: {2:0.00} Gy\nVolume: {4:0.00} %"
 }

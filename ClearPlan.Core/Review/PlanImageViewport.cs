@@ -47,7 +47,7 @@ namespace ClearPlan.Core.Review
                 Math.Max(Math.Abs(minX - result.CenterPixelX), Math.Abs(maxX - result.CenterPixelX)) * result.spacingX,
                 Math.Max(Math.Abs(minY - result.CenterPixelY), Math.Abs(maxY - result.CenterPixelY)) * result.spacingY)
                 + (result.UsesDoseRegion ? 10 : 0);
-            result.Description = (hasIso ? "Isocenter-centered" : "Isocenter unavailable; image-centered") +
+            result.Description = (hasIso ? (image.CenteredOnSummedMaximum ? "Centered on the highest summed dose" : "Isocenter-centered") : "Isocenter unavailable; image-centered") +
                 (result.UsesDoseRegion ? "; zoom: sampled >=2% Rx region + 10 mm. " : "; full CT (2% dose region unavailable). ") +
                 string.Format(CultureInfo.InvariantCulture, "Field of view {0:0} x {0:0} mm. ", result.HalfExtentMillimeters * 2) +
                 (result.UsesDoseRegion && region.CoverageLimited ? "Dose-region extent may be truncated at source coverage. " : "") +

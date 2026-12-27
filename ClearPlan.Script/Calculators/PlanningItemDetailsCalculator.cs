@@ -20,11 +20,11 @@ namespace ClearPlan
         public ObservableCollection<PlanningItemDetailsViewModel> Calculate(PlanningItemViewModel activePlanningItem, ObservableCollection<PlanningItemViewModel> planningItemComboBoxList, 
             ObservableCollection<PQMSummaryViewModel> PqmSummaries, List<ErrorViewModel> ErrorGrid)
         {
-            var PlanningItemSummaries = new ObservableCollection<PlanningItemDetailsViewModel>();
-            var PlanSummary = new ObservableCollection<PlanningItemDetailsViewModel>();
             bool planIsChecked = false;
             bool isCCEnabled = false;
-            foreach (PlanningItemViewModel planningItem in planningItemComboBoxList)
+            int unreadable;
+            // One incomplete plan must not prevent another plan from opening.
+            return new ObservableCollection<PlanningItemDetailsViewModel>(ClearPlan.Core.Review.PlanChoiceList.ReadEach(planningItemComboBoxList, planningItem =>
             {
                 string pqmResult = "";
                 string ccResult = "";
@@ -79,7 +79,7 @@ namespace ClearPlan
                     {
                         indexPlans++;
                         string planTarget;
-                        sumOfFractions += planSetup.NumberOfFractions.Value;
+                        sumOfFractions += planSetup.NumberOfFractions ?? 0;
                         sumOfTreatedFractions += planSetup.TreatmentSessions.Where(x => x.Status.ToString().ToLower() == "completed").Count();
                         TreatmentApprover0 += indexPlans + ". " + (planSetup.TreatmentApproverDisplayName==""?"not approved": planSetup.TreatmentApproverDisplayName+" ("+planSetup.Id.Substring(0, planSetup.Id.IndexOf(" ")!=-1? planSetup.Id.IndexOf(" "): planSetup.Id.Length) +")")  + "  ";
                         sumOfPlanSetupDoses += planSetup.TotalDose.Dose;
@@ -109,7 +109,7 @@ namespace ClearPlan
                         TreatmentApprover = TreatmentApprover0,
                         PlanCount = indexPlans
                     };
-                    PlanningItemSummaries.Add(PlanSumSummary);
+                    return PlanSumSummary;
 
                 }
                 else  //planningitem is plansetup
@@ -171,10 +171,9 @@ namespace ClearPlan
                         PCResult = pcResult,
                         RPIResult = rpiResult,
                     };
-                    PlanningItemSummaries.Add(PlanningItemSummary);
+                    return PlanningItemSummary;
                 }
-            }
-            return PlanningItemSummaries;
+            }, out unreadable));
         }
     }
 }

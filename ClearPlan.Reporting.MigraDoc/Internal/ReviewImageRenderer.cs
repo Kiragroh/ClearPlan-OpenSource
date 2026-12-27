@@ -177,7 +177,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
         public static string CtSummary(ReviewPlanImage image)
         {
             var viewport = PlanImageViewport.Calculate(image);
-            string summary = (viewport.HasIsocenter ? ReviewLanguage.Label("Auf das Isozentrum zentriert", "Isocenter-centered") : ReviewLanguage.Label("Isozentrum nicht verfügbar; auf das Bild zentriert", "Isocenter unavailable; image-centered")) +
+            string summary = (viewport.HasIsocenter && image.CenteredOnSummedMaximum ? ReviewLanguage.Label("Auf das Maximum der Summendosis zentriert", "Centered on the highest summed dose") : viewport.HasIsocenter ? ReviewLanguage.Label("Auf das Isozentrum zentriert", "Isocenter-centered") : ReviewLanguage.Label("Isozentrum nicht verfügbar; auf das Bild zentriert", "Isocenter unavailable; image-centered")) +
                 string.Format(CultureInfo.InvariantCulture, " · FOV {0:0} mm", viewport.HalfExtentMillimeters * 2);
             var window = System.Text.RegularExpressions.Regex.Match(image.Caption ?? "", @"\bW\s*\d+(?:\.\d+)?\s*/\s*L\s*-?\d+(?:\.\d+)?\s*HU\b");
             if (window.Success) summary += " · " + window.Value;
@@ -217,7 +217,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
                 LeftOrientation = source.LeftOrientation, RightOrientation = source.RightOrientation,
                 TopOrientation = source.TopOrientation, BottomOrientation = source.BottomOrientation,
                 IsocenterPixelX = source.IsocenterPixelX, IsocenterPixelY = source.IsocenterPixelY,
-                OverlaySummary = source.OverlaySummary, DoseFocusRegion = source.DoseFocusRegion,
+                OverlaySummary = source.OverlaySummary, CenteredOnSummedMaximum = source.CenteredOnSummedMaximum, DoseFocusRegion = source.DoseFocusRegion,
                 // Only the display list is copied. Renderers do not modify detached pixels or paths.
                 Overlays = (source.Overlays ?? new List<ReviewImageOverlay>()).Where(overlay => overlay != null &&
                     (!string.Equals(overlay.Kind, "structure", StringComparison.OrdinalIgnoreCase) || !report.IsStructureHidden(overlay.Label))).ToList()

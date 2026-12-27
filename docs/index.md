@@ -20,6 +20,7 @@ Start with your task, then consult the detailed method when you need its exact b
 | Topic | Detailed reference |
 |---|---|
 | Structure visibility, comparison, reports, and check inclusion | [Review controls](review-controls/README.md) |
+| Plan sums: report structure and when goals apply | [Plan sum report](PLAN_SUM_REPORT.md) |
 | PAM, physical apertures, target projection, MU, and BEV/DRR | [Plan-analysis method](plan-analysis-method.md) |
 | Estimated dose rate and machine assumptions | [Dose-rate estimate](DOSE_RATE_ESTIMATE.md) |
 | Sampled collision geometry and model limits | [Collision preview](collision-preview.md) |

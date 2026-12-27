@@ -27,5 +27,10 @@
   "This numerical minimum is not a claim of clinical superiority; no TPS target assignment was changed.": "Das numerische Minimum ist keine klinische Wertung; keine Zielzuordnung im TPS geändert.",
   "Explicit target selection; plan data unchanged.": "Zielvolumen ausdrücklich ausgewählt; Plandaten unverändert.",
   "Valid PlanSetup.TargetVolumeID; plan data unchanged.": "Gültiges Planzielvolumen (TargetVolumeID); Plandaten unverändert.",
-  "Target selection:": "Zielauswahl:"
+  "Target selection:": "Zielauswahl:",
+  "Dose goals are not assessed on this sum, because it is not a sequential boost by the documented rule.": "Dosisziele werden auf dieser Summe nicht bewertet, weil sie nach der dokumentierten Regel kein sequenzieller Boost ist.",
+  "Sequential boost: dose goals refer to the summed physical dose, no EQD2 conversion.": "Sequenzieller Boost: Dosisziele beziehen sich auf die physikalische Summendosis, keine EQD2-Umrechnung.",
+  "Sequential boost: dose goals refer to the summed physical dose, no EQD2 conversion. The plans use different doses per fraction.": "Sequenzieller Boost: Dosisziele beziehen sich auf die physikalische Summendosis, keine EQD2-Umrechnung. Die Pläne haben verschiedene Einzeldosen.",
+  "The goal table of this plan was selected automatically and has not been confirmed.": "Die Zieltabelle dieses Plans wurde automatisch gewählt und nicht bestätigt.",
+  "Collision geometry could not be evaluated for this plan. No clearance is stated.": "Die Kollisionsgeometrie dieses Plans konnte nicht bewertet werden. Es wird kein Abstand angegeben."
 }

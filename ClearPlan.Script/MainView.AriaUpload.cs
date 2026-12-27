@@ -52,6 +52,7 @@ namespace ClearPlan
             ShowAriaStatus("ARIA: aktueller Planreport wird vorbereitet …",AnalysisStatusSeverity.Info);
             var analysis=workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer ? await _clinicalReviewHost.PrepareReportBevsAsync(snapshot) : snapshot.PlanAnalysis;
             await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
+            var planSum=await _clinicalReviewHost.PreparePlanSumAsync(snapshot,workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer);
             cancellation.ThrowIfCancellationRequested();
             if(!AriaContextIsCurrent(snapshot,workspace,patientId,interactiveUserId,activePlanName)) throw new OperationCanceledException();
             foreach(var series in snapshot.DvhSeries)
@@ -63,6 +64,7 @@ namespace ClearPlan
             var document=new ReviewSnapshotReportMapper().Map(snapshot);
             document.PlanAnalysis=analysis; document.PatientDisplayLabel=patientLabel;
             ApplyReportOptions(document,workspace);
+            ApplyPlanSumChapters(document,planSum,workspace);
             string title="ClearPlan-plan-review-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".pdf";
             string pdfPath=Path.Combine(outputRoot,title);
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);

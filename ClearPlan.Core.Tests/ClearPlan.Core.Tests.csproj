@@ -152,6 +152,8 @@
     <Compile Include="ReportPresentationTests.cs" />
     <Compile Include="GoalPresentationTests.cs" />
     <Compile Include="HtmlReportTests.cs" />
+    <Compile Include="PlanSumReportTests.cs" />
+    <Compile Include="PlanChoiceListTests.cs" />
     <Compile Include="ReviewDvhStatisticsTests.cs" />
     <Compile Include="PlanImageOverlayTests.cs" />
     <Compile Include="NativeWarningsTests.cs" />

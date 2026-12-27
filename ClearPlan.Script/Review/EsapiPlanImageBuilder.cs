@@ -43,8 +43,11 @@ namespace ClearPlan.Review
         private static async Task<List<ReviewPlanImage>> BuildCoreAsync(PlanningItem planningItem, string planKey, CaptureContext context)
         {
             context.RequireCurrent();
-            var plan = planningItem as ExternalPlanSetup;
-            if (plan == null) return Unavailable(planKey, "CT overview requires a single external-beam plan, not a plan sum.");
+            var sum = planningItem as PlanSum;
+            var plans = sum == null ? new List<PlanSetup> { planningItem as PlanSetup } : EsapiPlanSumReader.OrderedPlans(sum);
+            if (plans.Count == 0 || plans.Any(item => !(item is ExternalPlanSetup)))
+                return Unavailable(planKey, "CT overview requires external-beam plans.");
+            var plan = planningItem;
             try
             {
                 var captureClock = Stopwatch.StartNew();
@@ -52,11 +55,16 @@ namespace ClearPlan.Review
                 if (image == null) return Unavailable(planKey, "The active plan has no planning image.");
                 if (!string.Equals(image.DisplayUnit, "HU", StringComparison.OrdinalIgnoreCase))
                     return Unavailable(planKey, "The planning image does not expose HU display values; no CT image was substituted.");
-                var beams = plan.Beams.Where(beam => !beam.IsSetupField).ToList();
+                var beams = plans.SelectMany(item => item.Beams).Where(beam => !beam.IsSetupField).ToList();
                 if (beams.Count == 0) return Unavailable(planKey, "The plan has no treatment-beam isocenter.");
                 VVector iso = beams[0].IsocenterPosition;
-                if (beams.Any(beam => Distance(beam.IsocenterPosition, iso) > 0.1))
-                    return Unavailable(planKey, "Multiple treatment isocenters: a single CT overview center is ambiguous.");
+                bool centerIsIsocenter = beams.All(beam => Distance(beam.IsocenterPosition, iso) <= 0.1);
+                if (!centerIsIsocenter)
+                {
+                    VVector? maximum = sum == null ? null : EsapiPlanSumReader.SummedMaximum(sum);
+                    if (!maximum.HasValue) return Unavailable(planKey, "Multiple treatment isocenters: a single CT overview center is ambiguous.");
+                    iso = maximum.Value;
+                }
 
                 int sx = OrthogonalImageGeometry.AxisSign(image.XDirection.x, image.XDirection.y, image.XDirection.z, 0);
                 int sy = OrthogonalImageGeometry.AxisSign(image.YDirection.x, image.YDirection.y, image.YDirection.z, 1);
@@ -73,7 +81,8 @@ namespace ClearPlan.Review
                 double py = (sy > 0 ? iy : ny - 1 - iy) * (wy - 1.0) / (ny - 1);
                 double pz = (sz < 0 ? iz : nz - 1 - iz) * (wz - 1.0) / (nz - 1);
                 string caption = string.Format(CultureInfo.InvariantCulture,
-                    "Planning CT; nearest planes to treatment isocenter. W400 / L40 HU; nearest-neighbor overview. Crosshair is the projected treatment isocenter. Plane offsets x/y/z: {0:0.##}/{1:0.##}/{2:0.##} mm.",
+                    (centerIsIsocenter ? "Planning CT; nearest planes to treatment isocenter. W400 / L40 HU; nearest-neighbor overview. Crosshair is the projected treatment isocenter."
+                        : "Planning CT; planes through the highest summed dose because the plans use different isocenters. W400 / L40 HU; nearest-neighbor overview. Crosshair marks the highest summed dose.") + " Plane offsets x/y/z: {0:0.##}/{1:0.##}/{2:0.##} mm.",
                     image.Origin.x + ix * image.XRes * sx - iso.x,
                     image.Origin.y + iy * image.YRes * sy - iso.y,
                     image.Origin.z + iz * image.ZRes * sz - iso.z);
@@ -83,6 +92,7 @@ namespace ClearPlan.Review
                     Make(planKey, 1, wx, wz, dx, dz, px, pz, caption),
                     Make(planKey, 2, wy, wz, dy, dz, py, pz, caption)
                 };
+                foreach (var plane in result) plane.CenteredOnSummedMaximum = !centerIsIsocenter;
                 // Vendor conversion is applied for each distinct raw voxel value; no assumed HU slope/intercept.
                 var lookup = new Dictionary<int, byte>();
                 Func<int, byte> gray = raw =>
@@ -241,7 +251,7 @@ namespace ClearPlan.Review
             }
         }
 
-        private static async Task CaptureDoseAsync(ExternalPlanSetup plan, List<ReviewPlanImage> images,
+        private static async Task CaptureDoseAsync(PlanningItem plan, List<ReviewPlanImage> images,
             PlanImagePlane[] planes, CaptureContext context)
         {
             var clock = Stopwatch.StartNew();
@@ -249,9 +259,17 @@ namespace ClearPlan.Review
             {
                 await context.YieldAsync();
                 context.RequireCurrent();
-                if (!plan.IsDoseValid) { AddDoseUnavailable(images, "Native IsDoseValid is false; cached or invalid dose is withheld."); return; }
+                var single = plan as PlanSetup;
+                if (!(single != null ? single.IsDoseValid : plan.IsDoseValid())) { AddDoseUnavailable(images, "Native IsDoseValid is false; cached or invalid dose is withheld."); return; }
                 PlanImageDoseGrid doseGrid = null;
                 double prescriptionGy = 0;
+                if (single == null)
+                {
+                    // 100 % on a sum is the sum of the prescriptions, and only for a sequential boost.
+                    var scope = EsapiPlanSumReader.ReadScope((PlanSum)plan);
+                    if (!scope.SummedGoalsApplicable) { AddDoseUnavailable(images, "Isodoses are not drawn on this sum: " + scope.ReasonEn); return; }
+                    prescriptionGy = scope.TotalPrescriptionGy.Value;
+                }
                 var dose = WithAbsoluteDosePresentation(plan, context, () =>
                 {
                     var nativeDose = plan.Dose;
@@ -260,7 +278,7 @@ namespace ClearPlan.Review
                     doseGrid = new PlanImageDoseGrid(new[] { doseOrigin.x, doseOrigin.y, doseOrigin.z },
                         new[] { new[] { doseX.x, doseX.y, doseX.z }, new[] { doseY.x, doseY.y, doseY.z }, new[] { doseZ.x, doseZ.y, doseZ.z } },
                         new[] { nativeDose.XRes, nativeDose.YRes, nativeDose.ZRes }, new[] { nativeDose.XSize, nativeDose.YSize, nativeDose.ZSize });
-                    prescriptionGy = PlanImageOverlayGeometry.ToGy(plan.TotalDose.Dose, plan.TotalDose.Unit.ToString());
+                    if (single != null) prescriptionGy = PlanImageOverlayGeometry.ToGy(single.TotalDose.Dose, single.TotalDose.Unit.ToString());
                     return nativeDose;
                 });
                 if (dose == null) { AddDoseUnavailable(images, "No native total plan dose is available."); return; }
@@ -317,7 +335,7 @@ namespace ClearPlan.Review
                         captureStep = "isodose tracing";
                         image.DosePlane = new ReviewImageDosePlane { Columns = columns, Rows = rows, PrescriptionGy = prescriptionGy,
                             SamplesGy = samples, Source = "ESAPI total-plan Dose.GetDoseProfile; native unit explicitly converted to Gy; " + columns + " x " + rows +
-                            " native interpolated samples; marching squares; display levels relative to prescribed total dose, not clinical constraints." };
+                            " native interpolated samples; marching squares; display levels relative to " + (single != null ? "prescribed total dose" : "the sum of the prescriptions") + ", not clinical constraints." };
                         await context.YieldAsync(); context.RequireCurrent();
                         image.Overlays = IsodoseDisplayConfiguration.CreateDefault().Apply(image).Overlays;
                     }
@@ -335,7 +353,7 @@ namespace ClearPlan.Review
             }
         }
 
-        private static T WithAbsoluteDosePresentation<T>(ExternalPlanSetup plan, CaptureContext context, Func<T> read)
+        private static T WithAbsoluteDosePresentation<T>(PlanningItem plan, CaptureContext context, Func<T> read)
         {
             context.RequireCurrent();
             DoseValuePresentation? previousPresentation = null;

@@ -101,6 +101,7 @@
     <Compile Include="ReportSex.cs" />
     <Compile Include="ReviewReportDocument.cs" />
     <Compile Include="ReviewSnapshotReportMapper.cs" />
+    <Compile Include="PlanSumReportComposer.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ClearPlan.Core\ClearPlan.Core.csproj">

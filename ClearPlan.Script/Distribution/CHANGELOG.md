@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased] Appointment preview
+## [Unreleased] Plan sum report and appointment preview
+- Added a report for plan sums: the sum with dose goals, CT planes with isodoses, and dose-volume histogram first, then one chapter per plan with prescription, checks, field views, and collision. Dose goals are read on the sum only for a sequential boost; otherwise the report gives the reason and lists the goals per plan. Physical dose, no EQD2 conversion. See docs/PLAN_SUM_REPORT.md.
+- Switching plans: sums are listed first and name their plans, the open plan is preselected, and a plan that cannot be read no longer blocks the list.
 - The appointment rule (PC201) also shows the next and last appointment in the export, the number of appointments and days, the weekdays in between without an appointment, and later appointments on another machine. The status still depends on the next appointment alone.
 - Tested with synthetic appointments only.
 

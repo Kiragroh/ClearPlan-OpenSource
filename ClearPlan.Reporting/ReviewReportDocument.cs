@@ -74,6 +74,14 @@ namespace ClearPlan.Reporting
         public List<string> HiddenStructureIds { get; set; }
         public int DisabledCheckCount { get; set; }
 
+        /// <summary>Set only for a plan sum: decides whether dose goals may be read on the summed dose.</summary>
+        public PlanSumScope PlanSum { get; set; }
+        public List<ReviewReportPlanRow> ComponentPlans { get; set; } = new List<ReviewReportPlanRow>();
+        /// <summary>One complete report document per plan of the sum, in treatment order.</summary>
+        public List<ReviewReportDocument> PlanChapters { get; set; } = new List<ReviewReportDocument>();
+        /// <summary>A chapter that could not be read stays in the report as unavailable.</summary>
+        public bool ChapterUnavailable { get; set; }
+
         /// <summary>RefDB/configured goals next to Eclipse Clinical Goals only when switched on in the GUI.</summary>
         public bool IncludeConfiguredGoals { get; set; }
 

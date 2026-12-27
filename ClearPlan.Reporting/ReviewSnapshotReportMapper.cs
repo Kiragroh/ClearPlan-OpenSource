@@ -117,6 +117,7 @@ namespace ClearPlan.Reporting
                 TopOrientation = source.TopOrientation, BottomOrientation = source.BottomOrientation,
                 IsocenterPixelX = source.IsocenterPixelX, IsocenterPixelY = source.IsocenterPixelY,
                 OverlaySummary = source.OverlaySummary,
+                CenteredOnSummedMaximum = source.CenteredOnSummedMaximum,
                 DosePlane = source.DosePlane == null ? null : new ReviewImageDosePlane {
                     Columns = source.DosePlane.Columns, Rows = source.DosePlane.Rows, PrescriptionGy = source.DosePlane.PrescriptionGy,
                     Source = source.DosePlane.Source, SamplesGy = source.DosePlane.SamplesGy == null ? null : (double[])source.DosePlane.SamplesGy.Clone() },

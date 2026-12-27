@@ -18,6 +18,12 @@ namespace ClearPlan.Review
             if (disposed || CurrentViewModel == null || collisionCancellation != null || collisionWaiting) return;
             if (!force && CurrentViewModel.Collision.HasScene) return;
             if (IsSyntheticDemo) { CurrentViewModel.Collision.ReloadCommand.Execute(null); return; }
+            if (ActiveItemIsPlanSum)
+            {
+                CurrentViewModel.Collision.SetFailure(ClearPlan.Core.Localization.ReviewLanguage.Label("Kollision wird je Plan geprüft: im Report der Summe oder nach „Plan wechseln“ im Einzelplan.",
+                    "Collision is checked for each plan: in the report of the sum, or in the single plan after switching to it."));
+                return;
+            }
             if (analysisCancellation != null || imageCancellation != null)
             {
                 // 2026-11-20: wait for the running native read instead of failing; the user

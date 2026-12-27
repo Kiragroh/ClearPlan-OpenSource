@@ -41,17 +41,77 @@ namespace ClearPlan.Reporting.MigraDoc
             if (document.Synthetic) html.Append("<p class=\"simulation\">").Append(E(ReviewLanguage.Label("SYNTHETISCHE DEMONSTRATION – NICHT FÜR DEN KLINISCHEN EINSATZ", "SYNTHETIC DEMONSTRATION — NOT FOR CLINICAL USE"))).Append("</p>");
             else if (!string.IsNullOrWhiteSpace(document.ModeLabel)) Paragraph(html, ReportPdf.ModeText(document.ModeLabel), "note");
             html.Append("<p class=\"note\">").Append(E(ReviewLanguage.Label("Erfasste Prüfdaten · Nur lesend · Keine Behandlungsfreigabe.", "Captured review data · Read-only · Not treatment approval."))).Append("</p></header>");
+            if (document.PlanSum != null) PlanSumNavigation(html, document);
+            else
+            {
             html.Append("<nav aria-label=\"").Append(E(ReviewLanguage.Label("Reportabschnitte", "Report sections"))).Append("\"><a href=\"#goals\">").Append(E(ReviewReportLabels.Text("Clinical goals"))).Append("</a><a href=\"#checks\">PlanCheck</a><a href=\"#dvh\">DVH</a><a href=\"#parameters\">").Append(E(ReviewReportLabels.Text("Plan parameters"))).Append("</a><a href=\"#ct\">CT</a>");
             if (document.IncludeBeamEyeViews) html.Append("<a href=\"#bev\">BEV / DRR</a>");
             html.Append("</nav>");
+            }
             if (!string.IsNullOrWhiteSpace(document.VisibilityDisclosure())) Paragraph(html, document.VisibilityDisclosure(), "note");
-            Plans(html, document);
-            Goals(html, document);
+            if (document.PlanSum == null) PlanDetails(html, document, true, "Current plan");
+            else PlanSum(html, document);
+            html.Append("<footer>ClearPlan · ").Append(E(document.SoftwareVersion)).Append(" · ").Append(E(ReviewLanguage.Label("Nicht verfügbar bedeutet nicht bestanden.", "Unavailable is not passed."))).Append("</footer></div></body></html>");
+            return html.ToString();
+        }
+
+        private static void PlanSumNavigation(StringBuilder html, ReviewReportDocument document)
+        {
+            html.Append("<nav aria-label=\"").Append(E(ReviewLanguage.Label("Reportabschnitte", "Report sections"))).Append("\"><a href=\"#plans\">").Append(E(ReviewReportLabels.Text("Plans in this sum"))).Append("</a>");
+            if (document.PlanSum.SummedGoalsApplicable)
+                html.Append("<a href=\"#goals\">").Append(E(ReviewReportLabels.Text("Clinical goals"))).Append("</a><a href=\"#dvh\">DVH</a><a href=\"#ct\">CT</a>");
+            for (int index = 0; index < document.PlanChapters.Count; index++)
+                html.Append("<a href=\"#plan").Append(index + 1).Append("\">").Append(E(ReportPdf.ChapterTitle(index, document.PlanChapters.Count))).Append("</a>");
+            html.Append("</nav>");
+        }
+
+        private static void PlanSum(StringBuilder html, ReviewReportDocument document)
+        {
+            bool summed = document.PlanSum.SummedGoalsApplicable;
+            Section(html, "plans", "Plans in this sum");
+            var plans = Rows(document.ComponentPlans).ToList();
+            Table(html, "Chapter", "Plan", "Target", "Fractions", "Dose / fraction [Gy]", "Total dose [Gy]");
+            for (int index = 0; index < plans.Count; index++)
+                Row(html, (index + 1).ToString(CultureInfo.InvariantCulture), plans[index].DisplayLabel, plans[index].TargetDisplayLabel,
+                    plans[index].FractionCount.HasValue && plans[index].FractionCount > 0 ? plans[index].FractionCount.Value.ToString(CultureInfo.InvariantCulture) : Missing,
+                    N(plans[index].DosePerFractionGy), N(plans[index].TotalDoseGy));
+            // Chapter, target and dose per fraction have no meaning for the sum; empty is not "unavailable".
+            if (summed) html.Append("<tr><td></td><td>").Append(E(ReviewReportLabels.Text("Plan sum"))).Append("</td><td></td><td>")
+                .Append(plans.Count > 0 && plans.All(plan => plan.FractionCount.HasValue) ? plans.Sum(plan => plan.FractionCount.Value).ToString(CultureInfo.InvariantCulture) : "")
+                .Append("</td><td></td><td>").Append(E(N(document.PlanSum.TotalPrescriptionGy))).Append("</td></tr>");
+            EndTable(html, plans.Count, 6);
+            Paragraph(html, PlanSumReportComposer.DoseNote(document.PlanSum), "note");
+            html.Append("</section>");
+            if (summed) Goals(html, document);
+            if (Rows(document.PlanCheckRows).Any()) Checks(html, document);
+            if (summed) { Mappings(html, document); Dvh(html, document); Images(html, document); }
+            for (int index = 0; index < document.PlanChapters.Count; index++)
+            {
+                var chapter = document.PlanChapters[index];
+                string anchor = "plan" + (index + 1).ToString(CultureInfo.InvariantCulture);
+                html.Append("<div class=\"plan-chapter\" id=\"").Append(anchor).Append("\"><h2>").Append(E(ReportPdf.ChapterTitle(index, document.PlanChapters.Count)))
+                    .Append("</h2><p class=\"identity\">").Append(E(chapter.PlanDisplayLabel)).Append("</p>");
+                if (chapter.ChapterUnavailable) Paragraph(html, ReportPdf.ChapterUnavailableText(), "empty");
+                else
+                {
+                    var body = new StringBuilder(32768);
+                    if (!string.IsNullOrWhiteSpace(chapter.VisibilityDisclosure())) Paragraph(body, chapter.VisibilityDisclosure(), "note");
+                    PlanDetails(body, chapter, !summed, "Prescription");
+                    // All values are HTML-encoded, so an attribute quote can only come from this renderer.
+                    html.Append(body.Replace("<section id=\"", "<section id=\"" + anchor + "-"));
+                }
+                html.Append("</div>");
+            }
+        }
+
+        private static void PlanDetails(StringBuilder html, ReviewReportDocument document, bool withDose, string heading)
+        {
+            Plans(html, document, heading);
+            if (withDose) Goals(html, document);
             Checks(html, document);
-            Mappings(html, document);
-            Dvh(html, document);
+            if (withDose) { Mappings(html, document); Dvh(html, document); }
             Parameters(html, document.PlanAnalysis);
-            Images(html, document);
+            if (withDose) Images(html, document);
             FieldReviews(html, document);
             if (document.CollisionBeams != null && document.CollisionBeams.Count > 0) CollisionSweeps(html, document.CollisionBeams);
             else if (document.CollisionPreviewPng != null && document.CollisionPreviewPng.Length > 0)
@@ -62,8 +122,6 @@ namespace ClearPlan.Reporting.MigraDoc
                 Paragraph(html, ReviewLanguage.Text(document.CollisionPreviewCaption), "note");
                 html.Append("</section>");
             }
-            html.Append("<footer>ClearPlan · ").Append(E(document.SoftwareVersion)).Append(" · ").Append(E(ReviewLanguage.Label("Nicht verfügbar bedeutet nicht bestanden.", "Unavailable is not passed."))).Append("</footer></div></body></html>");
-            return html.ToString();
         }
 
         public void Export(string path, ReviewReportDocument document)
@@ -138,9 +196,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 .Append(";color:#202b38\">").Append(E(value)).Append("</td>");
         }
 
-        private static void Plans(StringBuilder html, ReviewReportDocument document)
+        private static void Plans(StringBuilder html, ReviewReportDocument document, string heading)
         {
-            Section(html, "plan", "Current plan");
+            Section(html, "plan", heading);
             var plans = Rows(document.Plans).Where(p => string.Equals(p.PlanKey, document.ActivePlanKey, StringComparison.Ordinal)).ToList();
             Table(html, "Plan", "Target", "Fractions", "Dose / fraction [Gy]", "Total dose [Gy]");
             foreach (var plan in plans) Row(html, plan.DisplayLabel, plan.TargetDisplayLabel, plan.FractionCount.HasValue && plan.FractionCount > 0 ? plan.FractionCount.Value.ToString(CultureInfo.InvariantCulture) : Missing, N(plan.DosePerFractionGy), N(plan.TotalDoseGy));
@@ -427,6 +485,7 @@ namespace ClearPlan.Reporting.MigraDoc
 
         // Reading-oriented report density; preserve the incumbent Clinical Blueprint palette.
         private const string CompactStyles = @"
+.plan-chapter{margin-top:40px;padding-top:20px;border-top:2px solid #0F766E}.plan-chapter>h2{font-size:26px}section[id$=-dvh] .plot{max-height:540px;object-fit:contain}@media print{.plan-chapter{page-break-before:always;border-top:0;margin-top:0}section[id$=-dvh] .plot{max-height:100mm}}
 .report{max-width:1280px;padding:28px 36px}header{padding-bottom:16px}h1{font-size:32px;margin-bottom:8px}.identity{font-size:18px}.snapshot{font-size:13px}section{margin-top:24px}h2{font-size:20px;margin-bottom:8px}h3{margin-top:16px}.table-scroll{margin:8px 0 12px}table{font-size:13px}th,td{padding:7px 10px}.note{font-size:12px;line-height:1.45;margin:6px 0}nav a{text-underline-offset:4px}table{font-variant-numeric:tabular-nums}nav{padding:10px 0}.status{font-weight:600}#dvh .plot{max-height:540px;object-fit:contain}@media(max-width:800px){.report{padding:20px 16px}.identity{font-size:16px}#dvh .plot{min-width:0}#dvh{overflow-x:visible}}@media print{.report{padding:0}section{margin-top:16px}h2{font-size:14pt}.note{font-size:8pt}th,td{padding:4px 6px}#dvh .plot{max-height:100mm}}
 ";
         private const string Styles = @"
