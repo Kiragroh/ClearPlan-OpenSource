@@ -164,9 +164,29 @@ namespace ClearPlan.Core.Review
             var mapped = (rules.Appointment.MachineNames ?? new List<MachineName>()).FirstOrDefault(item => Same(item.TreatmentUnit, units[0]));
             string planned = mapped == null ? units[0] : mapped.AppointmentName.Trim();
             string text = "Plan: " + Clean(planned) + "; appointment: " + Clean(next[0]);
+            string preview = Preview(upcoming, planned);
             return Same(planned, next[0])
-                ? Row(AppointmentCode, ReviewStatusCodes.Pass, Label(plan) + "the next appointment is on the planned machine.", text, expected)
-                : Row(AppointmentCode, ReviewStatusCodes.Fail, Label(plan) + "the next appointment is on a different machine than planned.", text, expected);
+                ? Row(AppointmentCode, ReviewStatusCodes.Pass, Label(plan) + "the next appointment is on the planned machine." + preview, text, expected)
+                : Row(AppointmentCode, ReviewStatusCodes.Fail, Label(plan) + "the next appointment is on a different machine than planned." + preview, text, expected);
+        }
+
+        /// <summary>Information only: the status depends on the next appointment alone. The export holds the appointments
+        /// of the patient, not of one plan, and ends at its own horizon. Public holidays count as weekdays.</summary>
+        private static string Preview(List<Appointment> upcoming, string planned)
+        {
+            const string format = "yyyy-MM-dd HH:mm";
+            Func<DateTime, string> show = value => value.ToString(format, CultureInfo.InvariantCulture);
+            var days = new HashSet<DateTime>(upcoming.Select(item => item.Start.Date));
+            DateTime first = upcoming[0].Start, last = upcoming[upcoming.Count - 1].Start;
+            var free = new List<string>();
+            for (DateTime day = first.Date.AddDays(1); day < last.Date; day = day.AddDays(1))
+                if (day.DayOfWeek != DayOfWeek.Saturday && day.DayOfWeek != DayOfWeek.Sunday && !days.Contains(day))
+                    free.Add(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var other = upcoming.Where(item => !Same(item.Machine, planned)).ToList();
+            return " Next: " + show(first) + ". Last in export: " + show(last) + ". " + upcoming.Count + (upcoming.Count == 1 ? " appointment on " : " appointments on ") +
+                days.Count + (days.Count == 1 ? " day." : " days.") + " Weekdays without appointment in between: " + free.Count +
+                (free.Count == 0 ? "." : " (" + string.Join(", ", free.Take(5)) + (free.Count > 5 ? ", ..." : "") + ").") +
+                (other.Count == 0 ? "" : " Appointments on another machine: " + other.Count + ", first " + show(other[0].Start) + ".");
         }
 
         private List<Appointment> ReadAppointments(byte[] bytes, string patientId)

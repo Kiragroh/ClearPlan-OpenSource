@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased] Appointment preview
+- The appointment rule (PC201) also shows the next and last appointment in the export, the number of appointments and days, the weekdays in between without an appointment, and later appointments on another machine. The status still depends on the next appointment alone.
+- Tested with synthetic appointments only.
+
 ## [3.5.0.0] Schedule export for the appointment rule
 - Added a read-only SQL connector and a report definition for ARIA that write the CSV file for the appointment rule (PC201). Both use the same query. ClearPlan itself still does not connect to the database. See docs/SCHEDULE_EXPORT.md.
 - The query was run read-only against one ARIA database, but not yet through the PowerShell script. The report has not been run on a report server, and the appointment rule has not been tested in Eclipse.

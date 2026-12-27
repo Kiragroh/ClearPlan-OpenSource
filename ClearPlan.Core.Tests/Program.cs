@@ -93,6 +93,7 @@ namespace ClearPlan.Core.Tests
                 new TestCase("LocalPlanRules.Couch", LocalPlanRulesTests.Couch),
                 new TestCase("LocalPlanRules.AppointmentMatchAndMismatch", LocalPlanRulesTests.AppointmentMatchAndMismatch),
                 new TestCase("LocalPlanRules.AppointmentGapsNeverPass", LocalPlanRulesTests.AppointmentGapsNeverPass),
+                new TestCase("LocalPlanRules.AppointmentPreview", LocalPlanRulesTests.AppointmentPreview),
                 new TestCase("LocalPlanRules.NoPatientIdInRows", LocalPlanRulesTests.NoPatientIdInRows),
                 new TestCase("LocalPlanRules.Wiring", LocalPlanRulesTests.Wiring),
                 new TestCase("IsodoseDisplay.RealDetachedLevels", IsodoseDisplayTests.PlaneLevelsAreRealAndDetached),

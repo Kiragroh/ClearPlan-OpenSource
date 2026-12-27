@@ -114,6 +114,28 @@ namespace ClearPlan.Core.Tests
                 TestAssert.Equal(ReviewStatusCodes.NotEvaluated, row.Status);
         }
 
+        public static void AppointmentPreview()
+        {
+            Func<string, string[], string> rows = (machine, days) => string.Concat(days.Select(day => "SYN-0815;2026-01-" + day + ";" + machine + "\n"));
+            Action<string, string> has = (text, part) => TestAssert.True(text.Contains(part), "'" + part + "' is missing in: " + text);
+            const string head = "Id;Start;Machine\n";
+            // Friday to Wednesday: the weekend is not a gap, Wednesday 21 is; two appointments on one day are one day.
+            string plan = head + rows("Linac 1", new[] { "16 08:00", "19 08:00", "20 08:00", "20 14:30", "22 08:00", "14 08:00" });
+            var row = Appointment(plan);
+            TestAssert.Equal(ReviewStatusCodes.Pass, row.Status);
+            has(row.Message, "Next: 2026-01-16 08:00"); has(row.Message, "Last in export: 2026-01-22 08:00");
+            has(row.Message, "5 appointments on 4 days"); has(row.Message, "Weekdays without appointment in between: 1 (2026-01-21)");
+            TestAssert.False(row.Message.Contains("another machine"), "All appointments are on the planned machine.");
+            // A later change of machine keeps the status of the next appointment, but is named.
+            row = Appointment(plan + rows("Linac 2", new[] { "23 08:00" }));
+            TestAssert.Equal(ReviewStatusCodes.Pass, row.Status);
+            has(row.Message, "Appointments on another machine: 1, first 2026-01-23 08:00");
+            has(Appointment(head + rows("Linac 1", new[] { "16 08:00" })).Message, "Weekdays without appointment in between: 0.");
+            has(Appointment(head + rows("Linac 2", new[] { "16 08:00", "19 08:00" })).Message, "Next: 2026-01-16 08:00");
+            // Only the first five free days are listed.
+            has(Appointment(head + rows("Linac 1", new[] { "16 08:00", "30 08:00" })).Message, "in between: 9 (2026-01-19, 2026-01-20, 2026-01-21, 2026-01-22, 2026-01-23, ...)");
+        }
+
         public static void NoPatientIdInRows()
         {
             foreach (string csv in new[] { "Id;Start;Machine\nSYN-0815;2026-01-16 08:00;Linac 2\n", "Id;Start;Machine\n" })

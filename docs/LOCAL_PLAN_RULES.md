@@ -26,6 +26,12 @@ patient ID, date and time, and machine. Set the column names, separator, and dat
 - `machineNames` maps the treatment unit in the plan to the machine name in the export.
 - The earliest appointment from today on is compared. Two machines at the same time,
   an unreadable date, or no appointment give *not evaluated*.
+- The finding also shows the next and the last appointment in the export, the number of appointments
+  and days, and the weekdays in between without an appointment. Appointments on another machine
+  are counted. This is information only: the status depends on the next appointment alone.
+- The preview covers all appointments of the patient, not of one plan. Public holidays count as
+  weekdays. The last appointment is the last one in the export, so export enough days
+  (`-DaysAhead`, 30 by default).
 - `maximumFileAgeHours` limits the age of the export. An older file is not used, because
   an old schedule cannot show a later change.
 - The patient ID is only compared. It does not appear in the finding. Keep the export in a
