@@ -27,9 +27,9 @@ authors:
     given-names: "Sebastian"
     affiliation: "Division of Medical Physics, Department of Radiotherapy, University Hospital Leipzig, Stephanstraße 9a, 04103 Leipzig, Germany"
 repository-code: "https://github.com/Kiragroh/ClearPlan-OpenSource"
-url: "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.5.0"
+url: "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.6.0"
 license: "MIT"
-version: "3.5.0"
+version: "3.6.0"
 date-released: "2026-12-27"
 abstract: "Simulator-backed open-source framework built around a vendor-neutral contract for reproducible verification of radiotherapy pretreatment-review software, with normalized RefDB/Excel constraints, plan quality metrics, PlanCheck findings, read-only field conformance, dose-volume histogram visualization, deterministic synthetic scenarios, and structured reporting."
 keywords:

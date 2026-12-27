@@ -1,10 +1,11 @@
 # Changelog
 
-## [Unreleased] Plan sum report and appointment preview
+## [3.6.0.0] Plan sum report and appointment preview
 - Added a report for plan sums: the sum with dose goals, CT planes with isodoses, and dose-volume histogram first, then one chapter per plan with prescription, checks, field views, and collision. Dose goals are read on the sum only for a sequential boost; otherwise the report gives the reason and lists the goals per plan. Physical dose, no EQD2 conversion. See docs/PLAN_SUM_REPORT.md.
 - Switching plans: sums are listed first and name their plans, the open plan is preselected, and a plan that cannot be read no longer blocks the list.
 - The appointment rule (PC201) also shows the next and last appointment in the export, the number of appointments and days, the weekdays in between without an appointment, and later appointments on another machine. The status still depends on the next appointment alone.
-- Tested with synthetic appointments only.
+- The plan sum report was run read-only in Eclipse for one sequential boost; sums that are not a boost were tested with synthetic data only. The appointment preview was tested with synthetic appointments only.
+- Calculations and checks of single plans are unchanged from 3.5.0. Not a commissioned clinical release. All 41 phantom comparisons were repeated with this version in Eclipse.
 
 ## [3.5.0.0] Schedule export for the appointment rule
 - Added a read-only SQL connector and a report definition for ARIA that write the CSV file for the appointment rule (PC201). Both use the same query. ClearPlan itself still does not connect to the database. See docs/SCHEDULE_EXPORT.md.
