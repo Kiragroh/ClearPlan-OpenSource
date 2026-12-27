@@ -80,6 +80,23 @@ namespace ClearPlan.Reporting.MigraDoc
                 default: return ReviewLanguage.Text(code);
             }
         }
+
+        /// <summary>Two grades of deviation: minor stays within the variation limit, major does not.</summary>
+        public static string Graded(string status, string severity)
+        {
+            string state = (status ?? string.Empty).ToLowerInvariant(), grade = (severity ?? string.Empty).ToLowerInvariant();
+            if (state == "variation" && grade == "warning") return ReviewLanguage.Label("Abweichung (gering)", "Variation (minor)");
+            if ((state == "fail" || state == "failed") && grade == "error") return ReviewLanguage.Label("Nicht erfüllt (erheblich)", "Not met (major)");
+            return grade.Length == 0 || grade == "none" || grade == state ? Status(status) :
+                string.Format(CultureInfo.InvariantCulture, "{0} ({1})", Status(status), Status(severity));
+        }
+
+        public static string GoalGradeNote()
+        {
+            return ReviewLanguage.Label(
+                "Gering: Ziel verfehlt, aber innerhalb der Variationsgrenze. Erheblich: auch die Variationsgrenze verfehlt oder keine festgelegt.",
+                "Minor: goal missed but within the variation limit. Major: variation limit also missed, or none set.");
+        }
     }
 
     public partial class ReportPdf : IReport
@@ -757,6 +774,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 SetCells(target, values.ToArray());
                 MarkStatus(target.Cells[values.Count - 1], row.Status);
             }
+            if (ordered.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail))
+                Note(section, ReviewReportLabels.GoalGradeNote());
             if (ordered.Any(row => row.Status == ReviewStatusCodes.NotEvaluated))
                 Note(section, ReviewLanguage.Label(
                     "„Nicht bewertet“ gilt nicht als erfüllt. Messwerte beziehen sich auf die aktuelle Plandosis ohne Skalierung.",
@@ -1030,17 +1049,7 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private string StatusWithSeverity(string status, string severity)
         {
-            if (string.Equals(status, severity, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(severity) ||
-                severity.Equals("none", StringComparison.OrdinalIgnoreCase))
-            {
-                return Safe(ReviewReportLabels.Status(status), string.Empty);
-            }
-
-            return string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} ({1})",
-                Safe(ReviewReportLabels.Status(status), string.Empty),
-                ReviewReportLabels.Status(severity));
+            return Safe(ReviewReportLabels.Graded(status, severity), string.Empty);
         }
 
         private string FormatValue(double? value, string unit)

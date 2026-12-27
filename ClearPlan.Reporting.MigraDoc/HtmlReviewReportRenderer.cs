@@ -187,9 +187,11 @@ namespace ClearPlan.Reporting.MigraDoc
                 Cell(html, row.Goal.HasValue ? T(row.Comparator) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
                 if (hasVariation) Cell(html, WithUnit(row.Variation, row.Unit));
                 Cell(html, WithUnit(row.AchievedValue, row.Unit));
-                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row)); html.Append("</tr>");
+                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row), row.Severity); html.Append("</tr>");
             }
-            EndTable(html, rows.Count, headings.Count); html.Append("</section>");
+            EndTable(html, rows.Count, headings.Count);
+            if (rows.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail)) Paragraph(html, ReviewReportLabels.GoalGradeNote(), "note");
+            html.Append("</section>");
         }
 
         private static void Checks(StringBuilder html, ReviewReportDocument document)
@@ -199,7 +201,7 @@ namespace ClearPlan.Reporting.MigraDoc
             Table(html, "Message", "Status", "Check", "Category");
             foreach (var row in rows)
             {
-                html.Append("<tr>"); Cell(html, ReviewLanguage.Text(row.Message)); StatusCell(html, row.Status);
+                html.Append("<tr>"); Cell(html, ReviewLanguage.Text(row.Message)); StatusCell(html, row.Status, null, row.Severity);
                 Cell(html, row.CheckCode); Cell(html, ReviewLanguage.Text(row.Category)); html.Append("</tr>");
             }
             EndTable(html, rows.Count, 4); html.Append("</section>");
@@ -401,7 +403,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void Paragraph(StringBuilder html, string value, string css) { html.Append("<p class=\"").Append(css).Append("\">").Append(E(value)).Append("</p>"); }
         private static void Cell(StringBuilder html, string value) { html.Append("<td>").Append(E(value)).Append("</td>"); }
         private static void Row(StringBuilder html, params string[] values) { html.Append("<tr>"); foreach (string value in values) Cell(html, value); html.Append("</tr>"); }
-        private static void StatusCell(StringBuilder html, string value, string reason = null)
+        private static void StatusCell(StringBuilder html, string value, string reason = null, string severity = null)
         {
             string status = (value ?? "").ToLowerInvariant();
             string css = status == "pass" || status == "passed" ? "pass" : status == "fail" || status == "failed" ? "fail" : status == "variation" || status == "warning" ? "variation" : "info";
@@ -410,7 +412,7 @@ namespace ClearPlan.Reporting.MigraDoc
             string glyph = kind == StatusGlyphs.Check ? "\u2714" : kind == StatusGlyphs.Cross ? "\u2716" : kind == StatusGlyphs.Warning ? "\u26A0" : null;
             html.Append("<td><span class=\"status ").Append(css).Append("\">");
             if (glyph != null) html.Append("<span class=\"glyph\" aria-hidden=\"true\">").Append(glyph).Append("</span> ");
-            html.Append(E(ReviewReportLabels.Status(value))).Append("</span>");
+            html.Append(E(severity == "warning" || severity == "error" ? ReviewReportLabels.Graded(value, severity) : ReviewReportLabels.Status(value))).Append("</span>");
             if (!string.IsNullOrWhiteSpace(reason)) html.Append("<br>").Append(E(ReviewLanguage.Text(reason)));
             html.Append("</td>");
         }
