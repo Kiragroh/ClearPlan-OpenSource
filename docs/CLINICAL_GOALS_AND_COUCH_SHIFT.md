@@ -163,7 +163,34 @@ A curve is shown at the start if the structure
 Every curve can be ticked or unticked in the interface, and the report shows what is ticked. Switching a goal on also ticks
 its structure. Groups that are always shown can be set under **Settings > Display**: all organs, all PTVs, all CTVs and ITVs,
 all GTVs, and the structures selected in the Eclipse DVH. All are off at first. The chart uses the full page width. A long
-table runs on to the next page.
+table runs on to the next page. Color and line style of each curve are shown next to the structure in the table, so the
+chart needs no legend.
+
+The table also states two properties of each structure:
+
+- **Resolution:** *high* for a high-resolution structure in Eclipse, otherwise *normal*.
+- **Density [HU]:** *CT* if the values of the CT are used, or the HU value assigned to the structure (density override).
+
+PlanCheck lists all structures in high resolution (`structure-high-resolution`) and all density overrides
+(`structure-density`) as notes, including structures without a DVH curve. The couch model is named separately. These
+notes are not deviations and have no priority.
+
+### Plan header
+
+The first page gives the pixel spacing and slice thickness of the planning CT and of the dose, the dose algorithm, and
+who created and approved the plan.
+
+- **Calculation** shows the algorithm stored in Eclipse. A plan with a dose but without an algorithm is marked
+  *Imported dose*, for example from another planning system. ESAPI does not name that system.
+- **Plan created** uses the creator field of the plan. If it is empty, the person of the first unapproved entry in the
+  approval history is named. For an imported plan, this can be the person who imported it.
+- Names appear in the local report only. They are not stored in snapshots or the review log, and a pseudonymized report
+  leaves them out.
+
+### Priority of a goal
+
+Goals have one priority column. It shows the priority from the source, for example P1, and is left out if no goal has
+one. The status and its color show whether a goal is met, within the tolerated limit, or missed.
 
 ### Eclipse warnings
 

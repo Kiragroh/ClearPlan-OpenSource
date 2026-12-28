@@ -69,6 +69,14 @@ namespace ClearPlan.Core.Review
         [JsonProperty("selectedInEclipse", Order = 17, DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool SelectedInEclipse { get; set; }
 
+        /// <summary>High-resolution structure in Eclipse; null when the snapshot does not say.</summary>
+        [JsonProperty("highResolution", Order = 18, NullValueHandling = NullValueHandling.Ignore)]
+        public bool? HighResolution { get; set; }
+
+        /// <summary>HU value assigned to the structure (density override); null: the CT values are used.</summary>
+        [JsonProperty("assignedHu", Order = 19, NullValueHandling = NullValueHandling.Ignore)]
+        public double? AssignedHu { get; set; }
+
         [OnDeserialized]
         internal void RestoreOptionalCollections(StreamingContext context)
         {

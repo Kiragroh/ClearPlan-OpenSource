@@ -553,8 +553,7 @@
                                           IsReadOnly="True"
                                           MaxHeight="300">
                                     <DataGrid.Columns>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="58"/>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Ziel-Prio.'}" Binding="{Binding Priority}" Width="66"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding PriorityText}" Width="58"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -821,8 +820,7 @@
                                     <DataGridTemplateColumn Header="{lang:Translate Value='An'}" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                                         <CheckBox IsChecked="{Binding IsTaken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{lang:Translate Path=StateText}" AutomationProperties.Name="{lang:Translate Value='Ziel übernehmen'}"/>
                                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="58"/>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Ziel-Prio.'}" Binding="{Binding Priority}" Width="66"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding PriorityText}" Width="58"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource WorkspaceBodyText}"><Style.Triggers><DataTrigger Binding="{Binding State}" Value="ignored"><Setter Property="TextDecorations" Value="Strikethrough"/></DataTrigger></Style.Triggers></Style></TextBlock.Style><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -1178,6 +1176,8 @@
                                     <DataGridTextColumn Header="Dmean" Binding="{Binding MeanText}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="D2%" Binding="{Binding D2Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="Dmax" Binding="{Binding MaximumText}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Auflösung'}" Binding="{Binding ResolutionText}" Width="84"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Dichte [HU]'}" Binding="{Binding DensityText}" Width="92" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </StackPanel>

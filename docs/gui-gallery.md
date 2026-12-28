@@ -42,7 +42,7 @@ Each finding has a priority (minor or major, only if it is not met), a message, 
 ID stays the same over time, so the [review log](REVIEW_LOG.md) can count it. The two setup findings cover the user
 origin and the treatment orientation.
 
-![PlanCheck page with four findings](images/gui/gui-plancheck.png)
+![PlanCheck page with five findings](images/gui/gui-plancheck.png)
 
 ## Eclipse warnings
 
@@ -54,7 +54,7 @@ shown on the left. [What is read](CLINICAL_GOALS_AND_COUCH_SHIFT.md#eclipse-warn
 ## Dose-volume histogram
 
 Structures with a goal, a reference point, or a prescribed dose are ticked at the start. The table follows the structures
-selected on the right.
+selected on the right. It also shows which structures are in high resolution and which have an assigned HU value.
 
 ![Dose-volume histogram with structure list and statistics](images/gui/gui-dvh.png)
 

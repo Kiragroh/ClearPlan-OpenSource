@@ -53,7 +53,7 @@ namespace ClearPlan.Reporting.MigraDoc
             { "Template structure → matched structure", "Vorlagenstruktur → zugeordnete Struktur" },
             { "Objective", "Kriterium" }, { "Rule", "Regel" }, { "Goal", "Ziel" }, { "Achieved", "Erreicht" },
             { "Eclipse warnings", "Warnungen aus Eclipse" }, { "Origin", "Herkunft" },
-            { "Result", "Ergebnis" }, { "Message", "Meldung" }, { "Check ID", "Kennung" }, { "Goal prio.", "Ziel-Prio." },
+            { "Result", "Ergebnis" }, { "Message", "Meldung" }, { "Check ID", "Kennung" }, { "Resolution", "Auflösung" }, { "Density [HU]", "Dichte [HU]" }, { "Line", "Linie" },
             { "Order", "Reihenfolge" }, { "Beam #", "Feld #" }, { "Current ID", "Aktuelle ID" }, { "Expected ID", "Erwartete ID" },
             { "Current name", "Aktueller Name" }, { "Suggested name", "Namensvorschlag" },
             { "ID status", "ID-Status" }, { "Name status", "Namensstatus" }, { "Structure", "Struktur" },
@@ -87,13 +87,6 @@ namespace ClearPlan.Reporting.MigraDoc
                 case "model-hit": return ReviewLanguage.Label("Modelltreffer", "Model intersection");
                 default: return ReviewLanguage.Text(code);
             }
-        }
-
-        public static string GoalGradeNote()
-        {
-            return ReviewLanguage.Label(
-                "Prio. Minor: Ziel verfehlt, aber innerhalb der Variationsgrenze. Major: auch die Variationsgrenze verfehlt oder keine festgelegt.",
-                "Prio. Minor: goal missed but within the variation limit. Major: variation limit also missed, or none set.");
         }
     }
 
@@ -401,7 +394,6 @@ namespace ClearPlan.Reporting.MigraDoc
                     DvhSeries = dvhCurves });
                 var dvhImage = section.AddImage(dvhPng);
                 // Always the full page width; a long table runs on to the next page and repeats its header.
-                // Only a legend of many very long names makes the picture taller than the page allows.
                 using (var stream = new System.IO.MemoryStream(Convert.FromBase64String(dvhPng.Substring(7))))
                 using (var image = System.Drawing.Image.FromStream(stream))
                     dvhImage.Width = Unit.FromCentimeter(Math.Min(ContentWidthCentimeter(section), 14.5 * image.Width / image.Height));
@@ -902,13 +894,12 @@ namespace ClearPlan.Reporting.MigraDoc
             bool hasVariation = ordered.Any(row => row.Variation.HasValue);
             var widths = new List<double>();
             var headings = new List<string>();
-            widths.Add(1.9); headings.Add("Prio.");
+            if (hasPriority) { widths.Add(1.6); headings.Add("Prio."); }
             widths.AddRange(new[] { 7.0, 3.4, 4.0 });
             headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
             if (hasVariation) { widths.Add(3.2); headings.Add("Variation"); }
             widths.Add(3.2); headings.Add("Achieved");
             widths.Add(4.4); headings.Add("Status");
-            if (hasPriority) { widths.Add(2.0); headings.Add("Goal prio."); }
             Table table = CreateTable(section, widths.ToArray());
             AddHeader(table, headings.ToArray());
             string group = null; var reasons = new List<string>();
@@ -928,7 +919,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 }
                 Row target = table.AddRow();
                 var values = new List<string>();
-                values.Add(ReviewGrade.Text(row.Status, row.Severity));
+                if (hasPriority) values.Add(Safe(row.Priority, "–"));
                 values.Add(row.TemplateStructure == row.ResolvedStructureId ? row.TemplateStructure :
                     Safe(row.TemplateStructure, "-") + " → " + Safe(row.ResolvedStructureId, ReviewReportLabels.Status("unmatched")));
                 values.Add(row.Objective);
@@ -941,16 +932,12 @@ namespace ClearPlan.Reporting.MigraDoc
                 values.Add(ReviewReportLabels.Status(row.Status) +
                     (string.IsNullOrWhiteSpace(reason) ? "" : " " + Footnote(reasons.IndexOf(reason))));
                 int statusCell = values.Count - 1;
-                if (hasPriority) values.Add(Safe(row.Priority, "–"));
                 SetFittedCells(target, values.ToArray());
                 MarkStatus(target.Cells[statusCell], row.Status);
-                EmphasizeGrade(target.Cells[0], row.Status, row.Severity);
             }
             for (int index = 0; index < reasons.Count; index++) Note(section, Footnote(index) + " " + reasons[index]);
             if (wording != null) Note(section, wording);
             string supplement = SupplementText(ordered); if (supplement != null) Note(section, supplement);
-            if (ordered.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail))
-                Note(section, ReviewReportLabels.GoalGradeNote());
             if (ordered.Any(row => row.Status == ReviewStatusCodes.NotEvaluated))
                 Note(section, ReviewLanguage.Label(
                     "„Nicht bewertet“ gilt nicht als erfüllt. Messwerte beziehen sich auf die aktuelle Plandosis ohne Skalierung.",
@@ -1133,27 +1120,37 @@ namespace ClearPlan.Reporting.MigraDoc
         private void AddDvhRows(Section section, IList<ReviewReportDvhSeries> rows)
         {
             AddHeading(section, "DVH statistics | Dose in Gy");
-            // One column per value, same order as the GUI table (2026-11-20).
-            Table table = CreateTable(section, 7.0, 2.8, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9);
+            // One column per value, same order as the GUI table (2026-11-20). The line mark replaces a legend in the picture.
+            var displayed = DvhTableRows(rows);
+            bool details = displayed.Any(row => row.HighResolution.HasValue || row.AssignedHu.HasValue);
+            Table table = details ? CreateTable(section, 1.4, 5.6, 2.6, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.1, 2.3) : CreateTable(section, 1.4, 6.2, 2.6, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8);
             table.Format.Font.Size = 7.5;
             table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.2);
-            AddHeader(table, "Structure", "Volume [cm3]", "Dmin", "D98%", "D50%", "Dmean", "D2%", "Dmax");
-            var displayed = DvhTableRows(rows);
+            var headings = new List<string> { "Line", "Structure", "Volume [cm3]", "Dmin", "D98%", "D50%", "Dmean", "D2%", "Dmax" };
+            if (details) headings.AddRange(new[] { "Resolution", "Density [HU]" });
+            AddHeader(table, headings.ToArray());
             foreach (var row in displayed)
             {
-                var stats = row.Statistics;
-                SetFittedCells(table.AddRow(), row.DisplayName, FormatNumber(row.VolumeCc),
+                var stats = row.Statistics; var target = table.AddRow();
+                var values = new List<string> { "", row.DisplayName, FormatNumber(row.VolumeCc),
                     stats == null ? "-" : DvhValue(stats.MinimumDoseGy, stats.MinimumDoseEstimated),
                     stats == null ? "-" : DvhValue(stats.D98Gy, false),
                     stats == null ? "-" : DvhValue(stats.MedianDoseGy, false),
                     stats == null ? "-" : DvhValue(stats.MeanDoseGy, stats.MeanDoseEstimated),
                     stats == null ? "-" : DvhValue(stats.D2Gy, false),
-                    stats == null ? "-" : DvhValue(stats.MaximumDoseGy, stats.MaximumDoseEstimated));
+                    stats == null ? "-" : DvhValue(stats.MaximumDoseGy, stats.MaximumDoseEstimated) };
+                if (details) { values.Add(StructureDetail.ResolutionText(row.HighResolution) ?? "-"); values.Add(StructureDetail.DensityText(row.HighResolution, row.AssignedHu) ?? "-"); }
+                SetFittedCells(target, values.ToArray());
+                if (row.AssignedHu.HasValue) target.Cells[10].Format.Font.Bold = true;
+                if (row.HighResolution == true) target.Cells[9].Format.Font.Bold = true;
+                if (!ReviewImageRenderer.IsPlotted(row)) continue;
+                var mark = ((Paragraph)target.Cells[0].Elements[0]).AddImage(ReviewImageRenderer.DvhLineMarkPng(row));
+                mark.Width = Unit.FromCentimeter(0.95); mark.LockAspectRatio = true;
             }
             bool estimates = displayed.Any(row => row.Statistics != null && (row.Statistics.MinimumDoseEstimated || row.Statistics.MeanDoseEstimated || row.Statistics.MaximumDoseEstimated));
             var note = section.AddParagraph(ReviewLanguage.Label(
-                "Dosis in Gy. D98% / D50% / D2%: Dosis bei 98 % / 50 % / 2 % Volumen. " + (estimates ? "~: geschätzter Wert; " : "") + "-: nicht verfügbar. Dargestellt sind die ausgewählten Kurven.",
-                "Dose in Gy. D98% / D50% / D2%: dose at 98% / 50% / 2% volume. " + (estimates ? "~: estimated statistic; " : "") + "-: unavailable. Selected curves are plotted."));
+                "Dosis in Gy. D98% / D50% / D2%: Dosis bei 98 % / 50 % / 2 % Volumen. " + (estimates ? "~: geschätzter Wert; " : "") + "-: nicht verfügbar." + (details ? " Dichte: CT = Werte aus dem CT, Zahl = zugewiesene HU (Dichteüberschreibung)." : ""),
+                "Dose in Gy. D98% / D50% / D2%: dose at 98% / 50% / 2% volume. " + (estimates ? "~: estimated statistic; " : "") + "-: unavailable." + (details ? " Density: CT = values from the CT, number = assigned HU (density override)." : "")));
             note.Format.Font.Size = 8;
         }
 

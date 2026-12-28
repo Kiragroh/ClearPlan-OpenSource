@@ -38,13 +38,14 @@ namespace ClearPlan.Reporting.MigraDoc
                     (same ? ReviewLanguage.Label(" / gleich", " / same") : " / " + CouchShiftText.Orientation(setup.TreatmentOrientation)));
                 Pair(pairs, ReviewLanguage.Label("Behandlungsreihe:", "Course:"), setup.CourseId);
                 Pair(pairs, ReviewLanguage.Label("Planungs-CT:", "Planning CT:"), setup.ImageId);
+                Pair(pairs, ReviewLanguage.Label("CT-Auflösung:", "CT resolution:"), Resolution(setup.ImageResolutionMm));
                 Pair(pairs, ReviewLanguage.Label("Planstatus:", "Plan status:"), CouchShiftText.Approval(setup.ApprovalStatus));
             }
-            Pair(pairs, ReviewLanguage.Label("Plan erstellt:", "Plan created:"), FormatLocal(plan.CreatedUtc));
+            bool names = !(data.PatientDisplayLabel ?? "").StartsWith("Pseudonym", StringComparison.OrdinalIgnoreCase);
+            Pair(pairs, ReviewLanguage.Label("Plan erstellt:", "Plan created:"), Approval(FormatLocal(plan.CreatedUtc), names && setup != null ? setup.Creator : null));
             if (setup != null)
             {
-                bool names = !(data.PatientDisplayLabel ?? "").StartsWith("Pseudonym", StringComparison.OrdinalIgnoreCase);
-                Pair(pairs, ReviewLanguage.Label("Struktursatz:", "Structure set:"), setup.StructureSetId);
+                Pair(pairs, ReviewLanguage.Label("Structure Set:", "Structure set:"), setup.StructureSetId);
                 Pair(pairs, ReviewLanguage.Label("Freigabe Planung:", "Planning approval:"), Approval(setup.PlanningApprovalDate, names ? setup.PlanningApprover : null));
                 Pair(pairs, ReviewLanguage.Label("Freigabe Behandlung:", "Treatment approval:"), Approval(setup.TreatmentApprovalDate, names ? setup.TreatmentApprover : null));
             }
@@ -66,11 +67,20 @@ namespace ClearPlan.Reporting.MigraDoc
             if (setup == null) return pairs;
             if (setup.PrescribedPercent.HasValue) Pair(pairs, ReviewLanguage.Label("Verordnete Isodose:", "Prescribed isodose:"), Percent(setup.PrescribedPercent.Value));
             Pair(pairs, ReviewLanguage.Label("Referenzpunkt:", "Reference point:"), setup.PrimaryReferencePointId);
-            Pair(pairs, ReviewLanguage.Label("Berechnung:", "Calculation:"), string.Join(" · ", new[] { setup.CalculationModel,
-                setup.DoseGridMm.HasValue ? ReviewLanguage.Label("Raster ", "grid ") + setup.DoseGridMm.Value.ToString("0.0#", CultureInfo.InvariantCulture) + " mm" : null }.Where(text => !string.IsNullOrWhiteSpace(text))));
+            // A dose without an algorithm was not calculated in Eclipse.
+            Pair(pairs, ReviewLanguage.Label("Berechnung:", "Calculation:"), !string.IsNullOrWhiteSpace(setup.CalculationModel) ? setup.CalculationModel : setup.DoseResolutionMm != null ? "Imported dose" : null);
+            Pair(pairs, ReviewLanguage.Label("Dosisauflösung:", "Dose resolution:"), Resolution(setup.DoseResolutionMm));
             if (setup.BolusIds != null && setup.BolusIds.Count > 0) Pair(pairs, "Bolus:", string.Join(", ", setup.BolusIds));
             if (setup.UseGating) Pair(pairs, "Gating:", ReviewLanguage.Label("ja", "yes"));
             return pairs;
+        }
+
+        /// <summary>In-plane spacing and slice thickness; always printed, so a missing value is named.</summary>
+        internal static string Resolution(double[] mm)
+        {
+            if (mm == null || mm.Length != 3 || mm.Any(value => double.IsNaN(value) || double.IsInfinity(value) || value <= 0)) return ReviewLanguage.Label("nicht verfügbar", "unavailable");
+            Func<double, string> text = value => value.ToString("0.0#", CultureInfo.InvariantCulture);
+            return text(mm[0]) + " × " + text(mm[1]) + ReviewLanguage.Label(" mm, Schichtdicke ", " mm, slice thickness ") + text(mm[2]) + " mm";
         }
 
         private static string Percent(double value) { return value.ToString("0.0#", CultureInfo.InvariantCulture) + " %"; }

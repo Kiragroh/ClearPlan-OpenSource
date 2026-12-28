@@ -138,6 +138,7 @@ namespace ClearPlan.Review
             // Setup findings are advisory and independent of the legacy check selection.
             snapshot.TreatmentSetup = EsapiTreatmentSetupBuilder.Build(source.ActivePlanningItem.PlanningItemObject, settings.Paths.CouchShiftReference, settings.Paths.CouchShiftMarker);
             snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
+            snapshot.PlanCheckRows.AddRange(StructureDetail.Checks(EsapiTreatmentSetupBuilder.Structures(source.ActivePlanningItem.PlanningItemObject)));
             var activeSum = source.ActivePlanningItem.PlanningItemObject as PlanSum;
             if (activeSum != null)
             {
@@ -609,6 +610,7 @@ namespace ClearPlan.Review
                     SelectedInEclipse = DvhSelectionPolicy.ShouldSelect(item.Id, facts.EclipseSelection) };
                 if (item.IsSelected && !DvhSelectionPolicy.IsDefault(rule, preferences)) rule.SelectionReason = DvhSelectionPolicy.User;
                 bool selected = DvhSelectionPolicy.IsDefault(rule, preferences);
+                StructureDetail detail = null; try { detail = EsapiTreatmentSetupBuilder.Detail(item.Structure); } catch (Exception) { }
                 double? nativeD98 = EsapiTargetReviewBuilder.ReadDoseAtVolume(
                     source.ActivePlanningItem.PlanningItemObject, item.Structure, 98.0);
                 try
@@ -640,7 +642,7 @@ namespace ClearPlan.Review
                         Role = GetDvhRole(item.Structure, structureId),
                         ColorHex = GetColorHex(item.Structure, index),
                         LineStyle = ReviewLineStyleCodes.Solid,
-                        Selected = selected, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse,
+                        Selected = selected, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse, HighResolution = detail == null ? (bool?)null : detail.HighResolution, AssignedHu = detail == null ? null : detail.AssignedHu,
                         TargetKind = targetKind,
                         RequiredForTargetReview = required,
                         TargetSelectionReason = target == null ? null : target.ContainmentReason,
@@ -664,7 +666,7 @@ namespace ClearPlan.Review
                             StructureId = structureId, DisplayName = structureId,
                             Role = GetDvhRole(item.Structure, structureId), TargetKind = targetKind,
                             ColorHex = GetColorHex(item.Structure, index), LineStyle = ReviewLineStyleCodes.Solid,
-                            Selected = true, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse, RequiredForTargetReview = required,
+                            Selected = true, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse, HighResolution = detail == null ? (bool?)null : detail.HighResolution, AssignedHu = detail == null ? null : detail.AssignedHu, RequiredForTargetReview = required,
                             TargetSelectionReason = target == null ? null : "Native DVH unavailable. " + target.ContainmentReason,
                             VolumeCc = GetFiniteVolume(item.Structure),
                             D98DoseGy = nativeD98

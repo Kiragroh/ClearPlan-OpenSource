@@ -43,6 +43,14 @@ namespace ClearPlan.Core.Review
             return snapshot;
         }
 
+        /// <summary>Detached copy for the running session; it keeps the staff names, which the stored text leaves out.</summary>
+        public static ReviewSnapshot Copy(ReviewSnapshot snapshot)
+        {
+            var copy = Deserialize(Serialize(snapshot));
+            if (copy.TreatmentSetup != null) copy.TreatmentSetup.CopyStaffFrom(snapshot.TreatmentSetup);
+            return copy;
+        }
+
         public static ReviewSnapshot DeserializeUtf8(byte[] json)
         {
             if (json == null)

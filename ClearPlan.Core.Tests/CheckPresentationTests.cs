@@ -41,7 +41,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(checks.IndexOf("Third", StringComparison.Ordinal) < checks.IndexOf("Second", StringComparison.Ordinal) && checks.IndexOf("Second", StringComparison.Ordinal) < checks.IndexOf("First", StringComparison.Ordinal), "Major first, then minor.");
             TestAssert.True(checks.Contains("<td>Major</td>") && checks.Contains("<td>Minor</td>") && checks.Contains("<td>PLAN-020</td>") && !checks.Contains("plan-020-2") && !checks.Contains("Default"));
             string goals = html.Substring(html.IndexOf("<section id=\"goals\"", StringComparison.Ordinal)); goals = goals.Substring(0, goals.IndexOf("</section>", StringComparison.Ordinal));
-            TestAssert.True(goals.Contains("<td>Major</td>") && goals.Contains("<td>P1</td>") && !goals.Contains("(major)"));
+            TestAssert.True(!goals.Contains("Major") && !goals.Contains("Goal prio") && goals.Contains("<td>P1</td>") && Regex.Matches(goals, ">Prio\\.<").Count == 1);
             string pdf = DdlWriter.WriteToString((Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new ReportPdf(), new object[] { data }));
             TestAssert.True(pdf.Contains("Major") && pdf.Contains("Minor") && pdf.Contains("PLAN-020") && !pdf.Contains("plan-020-2") && !pdf.Contains("Category") && !pdf.Contains("(major)"));
         }

@@ -28,7 +28,7 @@ namespace ClearPlan.Presentation.ViewModels
             snapshotFactory = snapshotFactoryValue;
             bindings = bindingsValue ?? new ReviewWorkspaceActionBindings();
             comparisonReference = comparisonReferenceValue == null ? null :
-                ReviewSnapshotJson.Deserialize(ReviewSnapshotJson.Serialize(comparisonReferenceValue));
+                ReviewSnapshotJson.Copy(comparisonReferenceValue);
         }
 
         public ReviewWorkspaceViewModel CurrentViewModel { get; private set; }

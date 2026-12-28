@@ -299,10 +299,10 @@ namespace ClearPlan.Reporting.MigraDoc
             bool hasPriority = rows.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
             bool hasVariation = rows.Any(row => row.Variation.HasValue);
             var headings = new List<string>();
-            headings.Add("Prio.");
+            if (hasPriority) headings.Add("Prio.");
             headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
             if (hasVariation) headings.Add("Variation");
-            headings.Add("Achieved"); headings.Add("Status"); if (hasPriority) headings.Add("Goal prio.");
+            headings.Add("Achieved"); headings.Add("Status");
             Table(html, headings.ToArray());
             string group = null;
             foreach (var row in rows)
@@ -315,18 +315,17 @@ namespace ClearPlan.Reporting.MigraDoc
                         .Append(E(ReviewGoalPresentation.SourceCaption(kind))).Append("</th></tr>");
                 }
                 html.Append("<tr>");
-                Cell(html, ReviewGrade.Text(row.Status, row.Severity));
+                if (hasPriority) Cell(html, T(row.Priority, "–"));
                 Cell(html, row.TemplateStructure == row.ResolvedStructureId ? T(row.TemplateStructure) : T(row.TemplateStructure) + " → " + T(row.ResolvedStructureId));
                 Cell(html, row.Objective);
                 Cell(html, row.Goal.HasValue ? ReportPdf.Sign(T(row.Comparator)) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
                 if (hasVariation) Cell(html, row.Variation.HasValue ? WithUnit(row.Variation, row.Unit) : "–");
                 Cell(html, WithUnit(row.AchievedValue, row.Unit));
-                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row)); if (hasPriority) Cell(html, T(row.Priority, "–")); html.Append("</tr>");
+                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row)); html.Append("</tr>");
             }
             EndTable(html, rows.Count, headings.Count);
             if (wording != null) Paragraph(html, wording, "note");
             if (ReportPdf.SupplementText(rows) != null) Paragraph(html, ReportPdf.SupplementText(rows), "note");
-            if (rows.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail)) Paragraph(html, ReviewReportLabels.GoalGradeNote(), "note");
         }
 
         private static void Warnings(StringBuilder html, ReviewReportDocument document)
@@ -387,13 +386,24 @@ namespace ClearPlan.Reporting.MigraDoc
             if (curves.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine gültige ausgewählte DVH-Kurve in diesem Datenstand.", "Unavailable — no valid selected DVH curve in this snapshot."), "empty");
             Paragraph(html, ReviewLanguage.Label("D98% / D50% / D2%: Dosis bei 98 % / 50 % / 2 % Volumen. ~: gespeicherter Schätzwert.", "D98% / D50% / D2%: dose at 98% / 50% / 2% volume. ~: stored estimate."), "note");
             if (rows.Count > curves.Count) Paragraph(html, ReviewLanguage.Label("Einige Kurven sind nicht verfügbar; die verfügbaren Werte stehen unten.", "Some curves are unavailable; available statistics remain below."), "note");
-            Table(html, "Structure", "Volume [cm³]", "Dmin [Gy]", "D98%[Gy]", "Dmean [Gy]", "D50%[Gy]", "Dmax [Gy]", "D2%[Gy]");
+            bool details = rows.Any(row => row.HighResolution.HasValue || row.AssignedHu.HasValue);
+            var headings = new List<string> { "Line", "Structure", "Volume [cm³]", "Dmin [Gy]", "D98%[Gy]", "Dmean [Gy]", "D50%[Gy]", "Dmax [Gy]", "D2%[Gy]" };
+            if (details) headings.AddRange(new[] { "Resolution", "Density [HU]" });
+            Table(html, headings.ToArray());
             foreach (var row in rows)
             {
                 var stats = row.Statistics ?? new ReviewDvhStatistics();
-                Row(html, T(row.DisplayName ?? row.StructureId), N(row.VolumeCc), Estimate(stats.MinimumDoseGy, stats.MinimumDoseEstimated), N(stats.D98Gy), Estimate(stats.MeanDoseGy, stats.MeanDoseEstimated), N(stats.MedianDoseGy), Estimate(stats.MaximumDoseGy, stats.MaximumDoseEstimated), N(stats.D2Gy));
+                html.Append("<tr><td>");
+                if (ValidCurve(row)) html.Append("<svg class=\"line-mark\" width=\"38\" height=\"6\" aria-hidden=\"true\"><line x1=\"0\" y1=\"3\" x2=\"38\" y2=\"3\" stroke=\"").Append(SafeColor(row.ColorHex)).Append("\" stroke-width=\"3\"")
+                    .Append(row.LineStyle == "dash" ? " stroke-dasharray=\"9 4\"" : row.LineStyle == "dot" ? " stroke-dasharray=\"3 3\"" : "").Append("/></svg>");
+                html.Append("</td>");
+                foreach (string value in new[] { T(row.DisplayName ?? row.StructureId), N(row.VolumeCc), Estimate(stats.MinimumDoseGy, stats.MinimumDoseEstimated), N(stats.D98Gy), Estimate(stats.MeanDoseGy, stats.MeanDoseEstimated), N(stats.MedianDoseGy), Estimate(stats.MaximumDoseGy, stats.MaximumDoseEstimated), N(stats.D2Gy) }) Cell(html, value);
+                if (details) { Cell(html, StructureDetail.ResolutionText(row.HighResolution) ?? "–"); Cell(html, StructureDetail.DensityText(row.HighResolution, row.AssignedHu) ?? "–"); }
+                html.Append("</tr>");
             }
-            EndTable(html, rows.Count, 8); html.Append("</section>");
+            EndTable(html, rows.Count, headings.Count);
+            if (details) Paragraph(html, ReviewLanguage.Label("Dichte: CT = Werte aus dem CT, Zahl = zugewiesene HU (Dichteüberschreibung).", "Density: CT = values from the CT, number = assigned HU (density override)."), "note");
+            html.Append("</section>");
         }
 
         private static void Parameters(StringBuilder html, ReviewPlanAnalysis analysis)

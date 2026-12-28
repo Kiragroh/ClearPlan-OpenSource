@@ -63,7 +63,7 @@ namespace ClearPlan.Core.Review
                 if (!plan.Added || !plan.Weight.HasValue || System.Math.Abs(plan.Weight.Value - 1) > 0.0001)
                     return Withheld(plan, "ist nicht mit Gewicht 1 addiert", "is not added with weight 1");
                 if (!plan.SameStructureSet)
-                    return Withheld(plan, "verwendet einen anderen Struktursatz als die Summe", "uses a different structure set than the sum");
+                    return Withheld(plan, "verwendet ein anderes Structure Set als die Summe", "uses a different structure set than the sum");
                 if (!Positive(plan.PrescriptionGy))
                     return Withheld(plan, "hat keine lesbare Verschreibung", "has no readable prescription");
                 if (!Positive(plan.DoseAtSumMaximumGy))

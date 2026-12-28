@@ -49,7 +49,7 @@ namespace ClearPlan.Presentation.ViewModels
             if (snapshot != null && snapshot.Synthetic != current.Synthetic)
                 throw new ArgumentException("Clinical and synthetic data must remain separate.");
             // Detached, session-only snapshot. No clinical comparison is written to disk or put in the final-plan report.
-            ReferenceSnapshot = snapshot == null ? null : ReviewSnapshotJson.Deserialize(ReviewSnapshotJson.Serialize(snapshot));
+            ReferenceSnapshot = snapshot == null ? null : ReviewSnapshotJson.Copy(snapshot);
             Constraints = ReviewComparison.CompareConstraints(ReferenceSnapshot, current)
                 .Select(row => new ConstraintComparisonRowViewModel(row)).ToList();
             Parameters = new List<MetricComparisonRowViewModel>();

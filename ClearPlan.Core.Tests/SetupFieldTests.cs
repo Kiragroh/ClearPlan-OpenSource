@@ -192,13 +192,74 @@ namespace ClearPlan.Core.Tests
         public static void PlanHeaderShowsCalculationNormalizationAndApproval()
         {
             var data = Create("de");
-            foreach (string text in new[] { "AAA 18.0", "Raster 2.5 mm", "Bolus 5 mm", "Ref PTV", "Freigabe Planung", "STR_1" })
+            foreach (string text in new[] { "AAA 18.0", "CT-Auflösung:", "0.98 × 0.98 mm, Schichtdicke 2.0 mm", "Dosisauflösung:", "2.5 × 2.5 mm, Schichtdicke 3.0 mm", "Bolus 5 mm", "Ref PTV", "Freigabe Planung", "Structure Set:", "STR_1" })
                 TestAssert.True(Ddl(data).Contains(text), "Missing: " + text);
             TestAssert.True(Ddl(data).Contains("Beispiel, Anna")); data.PatientDisplayLabel = "Pseudonym: X1"; data.Synthetic = false;
             TestAssert.False(Ddl(data).Contains("Beispiel, Anna"), "A pseudonymised report names no staff either.");
             TestAssert.False(JsonConvert.SerializeObject(data.TreatmentSetup).Contains("Beispiel"), "Staff names never enter stored snapshots.");
-            data.TreatmentSetup.CalculationModel = null; data.TreatmentSetup.DoseGridMm = null; data.TreatmentSetup.BolusIds.Clear();
-            string ddl = Ddl(data); TestAssert.False(ddl.Contains("Berechnung:")); TestAssert.False(ddl.Contains("Bolus:"));
+            data.TreatmentSetup.CalculationModel = null; data.TreatmentSetup.DoseResolutionMm = null; data.TreatmentSetup.BolusIds.Clear();
+            string ddl = Ddl(data); TestAssert.False(ddl.Contains("Berechnung:"), "No dose, no line."); TestAssert.False(ddl.Contains("Bolus:"));
+        }
+
+        public static void ReportNamesCreatorAndBothApprovers()
+        {
+            foreach (string language in new[] { "de", "en" })
+            {
+                var data = Create(language); string ddl = Ddl(data).Replace("\r", "").Replace("\n", " ");
+                foreach (string name in new[] { "Beispiel, Berta", "Beispiel, Anna", "Beispiel, Carl" }) TestAssert.True(ddl.Contains(name), language + ": " + name);
+                string html = System.Net.WebUtility.HtmlDecode(new HtmlReviewReportRenderer().Render(data));
+                TestAssert.True(html.Contains("Beispiel, Berta") && html.Contains("Beispiel, Carl"));
+                data.PatientDisplayLabel = "Pseudonym: X1"; data.Synthetic = false; TestAssert.False(Ddl(data).Contains("Beispiel,"), "A pseudonymised report names no staff.");
+            }
+        }
+
+        public static void StaffNamesSurviveTheSessionCopyButNotTheStoredText()
+        {
+            var snapshot = SyntheticScenarioFactory.Create("mixed-review");
+            snapshot.TreatmentSetup = new ReviewTreatmentSetup { Creator = "Beispiel, Berta", PlanningApprover = "Beispiel, Anna", TreatmentApprover = "Beispiel, Carl" };
+            var copy = ReviewSnapshotJson.Copy(snapshot);
+            TestAssert.False(ReferenceEquals(copy.TreatmentSetup, snapshot.TreatmentSetup));
+            TestAssert.Equal("Beispiel, Berta|Beispiel, Anna|Beispiel, Carl", string.Join("|", copy.TreatmentSetup.Creator, copy.TreatmentSetup.PlanningApprover, copy.TreatmentSetup.TreatmentApprover));
+            TestAssert.False(ReviewSnapshotJson.Serialize(snapshot).Contains("Beispiel"), "Names stay out of every stored snapshot.");
+            snapshot.TreatmentSetup = null; TestAssert.Equal(null, ReviewSnapshotJson.Copy(snapshot).TreatmentSetup);
+            string host = Source("ClearPlan.Script", "Review", "ClinicalReviewWorkspaceHost.cs");
+            TestAssert.False(host.Contains("ReviewSnapshotJson.Deserialize("), "The analysis step must copy with names, or the report loses them.");
+        }
+
+        public static void CreatorComesFromThePlanOrItsFirstEntry()
+        {
+            var history = new[] { new PlanHistoryEntry { Status = "PlanningApproved", UserId = "D\\phys", UserName = "Beispiel, Anna", Time = new DateTime(2026, 12, 3) },
+                new PlanHistoryEntry { Status = "ExternallyApproved", UserId = "x", UserName = "Extern", Time = new DateTime(2026, 12, 1) },
+                new PlanHistoryEntry { Status = "UnApproved", UserId = "D\\plan", UserName = "Beispiel, Berta", Time = new DateTime(2026, 12, 2) } };
+            TestAssert.Equal("Beispiel, Berta", PlanHistoryEntry.CreatorName(null, history), "Without a creator field: whoever entered the plan first, not the external approval.");
+            TestAssert.Equal("Beispiel, Anna", PlanHistoryEntry.CreatorName("d\\PHYS", history), "A user ID is shown with the name Eclipse knows for it.");
+            TestAssert.Equal("other", PlanHistoryEntry.CreatorName("D\\other", history), "Unknown ID without the domain.");
+            TestAssert.Equal(null, PlanHistoryEntry.CreatorName(" ", new PlanHistoryEntry[0]));
+            TestAssert.Equal(null, PlanHistoryEntry.CreatorName(null, null));
+            TestAssert.Equal(null, PlanHistoryEntry.CreatorName(null, history.Take(2)), "Only an external approval: nobody is named.");
+        }
+
+        public static void DoseWithoutAlgorithmIsImportedDose()
+        {
+            var data = Create("de"); data.TreatmentSetup.CalculationModel = null;
+            TestAssert.True(Ddl(data).Contains("Imported dose")); data.LanguageCode = "en"; TestAssert.True(Ddl(data).Contains("Imported dose"));
+            data.TreatmentSetup.CalculationModel = "AAA_18.0.1"; TestAssert.False(Ddl(data).Contains("Imported dose"));
+        }
+
+        public static void ResolutionOfImageAndDoseIsAlwaysGiven()
+        {
+            var data = Create("en"); string html = System.Net.WebUtility.HtmlDecode(new HtmlReviewReportRenderer().Render(data));
+            foreach (string text in new[] { "CT resolution:", "0.98 × 0.98 mm, slice thickness 2.0 mm", "Dose resolution:", "2.5 × 2.5 mm, slice thickness 3.0 mm" }) TestAssert.True(Ddl(data).Contains(text) && html.Contains(text), text);
+            data.TreatmentSetup.ImageResolutionMm = null; data.TreatmentSetup.DoseResolutionMm = new[] { 2.5, double.NaN, 3 };
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
+            {
+                var pairs = ReportPdfPairs(data); TestAssert.Equal("unavailable", pairs["CT resolution:"]); TestAssert.Equal("unavailable", pairs["Dose resolution:"], "A missing value is named, never guessed.");
+            }
+        }
+        private static Dictionary<string, string> ReportPdfPairs(ReviewReportDocument data)
+        {
+            var pairs = (List<KeyValuePair<string, string>>)typeof(ReportPdf).GetMethod("PatientPairs", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { data, data.Plans[0], data.TreatmentSetup });
+            return pairs.Concat((List<KeyValuePair<string, string>>)typeof(ReportPdf).GetMethod("PrescriptionPairs", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { data.Plans[0], data.TreatmentSetup, null })).ToDictionary(pair => pair.Key, pair => pair.Value);
         }
 
         public static void ModesAndSandboxCoverSetupFields()
@@ -256,8 +317,8 @@ namespace ClearPlan.Core.Tests
             snapshot.TreatmentSetup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, new double[] { 10, -20, 30 },
                 snapshot.PlanAnalysis.SetupFields.Concat(snapshot.PlanAnalysis.Beams).Select(beam => new CouchShiftField { Id = beam.BeamId, IsSetupField = beam.IsSetupField, IsocenterMm = new double[] { 30, -70, 60 } }));
             var setup = snapshot.TreatmentSetup;
-            setup.CalculationModel = "AAA 18.0"; setup.DoseGridMm = 2.5; setup.PrimaryReferencePointId = "Ref PTV"; setup.StructureSetId = "STR_1"; setup.BolusIds.Add("Bolus 5 mm");
-            setup.PlanningApprovalDate = "28.12.2026"; setup.PlanningApprover = "Beispiel, Anna";
+            setup.CalculationModel = "AAA 18.0"; setup.DoseResolutionMm = new[] { 2.5, 2.5, 3 }; setup.ImageResolutionMm = new[] { 0.9766, 0.9766, 2 }; setup.PrimaryReferencePointId = "Ref PTV"; setup.StructureSetId = "STR_1"; setup.BolusIds.Add("Bolus 5 mm");
+            setup.PlanningApprovalDate = "28.12.2026"; setup.PlanningApprover = "Beispiel, Anna"; setup.Creator = "Beispiel, Berta"; setup.TreatmentApprovalDate = "28.12.2026"; setup.TreatmentApprover = "Beispiel, Carl";
             var data = new ReviewSnapshotReportMapper().Map(snapshot); data.LanguageCode = language;
             return data;
         }

@@ -8,12 +8,15 @@
 - New report layout: plain tables, setup and fields on the first page, text pages portrait and image pages landscape. A landscape option remains.
 - New section for warnings that Eclipse stored while calculating a plan, in the report (before PlanCheck, number on the first page) and as a page of the interface. Missing logs are named.
 - DVH curves at the start: structures with an active goal or a reference point and prescribed targets. Everything can be unticked; the report shows what is ticked. Settings can always add all organs, PTVs, CTVs/ITVs, GTVs or the Eclipse DVH selection. Before, all PTVs and the Eclipse selection were always shown.
-- The DVH uses the full page width with round dose steps; its table is smaller and may continue on the next page. CT planes are drawn smoothly instead of in blocks.
+- The DVH uses the full page width with round dose steps; its table is smaller and may continue on the next page. The table shows color and line style of each curve instead of a legend in the chart. CT planes are drawn smoothly instead of in blocks.
 - Removed requests such as "check before use" from report and interface. The reference of the couch shift is still named.
 - Settings: each area has its own window with import, export and history. Saving creates a new version; a former one can be restored. Files are kept in the background.
 - Goal tables: one Excel sheet per table, with templates in German and English. The clinic chooses whether prescription name, number of fractions or CT protocol selects the table. A table applies without asking only when it is released.
 - Target goals use the dose of each target from the linked prescription and are written with the dose. Missing or unreadable limits can be completed by hand until ClearPlan is closed.
 - Plan checks show a priority (minor, major) and a fixed check ID instead of a category. Folder and key of the review log can be set in the settings.
+- Goal tables have one priority column, the priority of the goal itself. Whether a goal is within the tolerated limit or missed is shown by the status alone; "minor" and "major" are now used for plan checks and Eclipse warnings only.
+- The first page gives pixel spacing and slice thickness of CT and dose, the dose algorithm (also for electrons), and who created and approved the plan. A dose without an algorithm in Eclipse is marked "Imported dose". Before, the names were lost after the field analysis.
+- The DVH table names high-resolution structures and assigned HU values (density overrides). PlanCheck lists both as notes.
 - New page per field: smallest modeled distance, BAM, mean opening, and mean and range of the dose rate. CT planes zoom to the 30% isodose plus 1 cm, field pictures to the largest MLC opening plus 3 cm; both can be changed.
 - Colors of all markings in the pictures and the DRR brightness can be changed. Jaws are now orange with a dark edge instead of yellow, and DRRs are drawn at 75% brightness. A dose level has the same color in all CT planes.
 - The report is now called Plan Report. Long structure names wrap, fields are listed by name, and static fields share a page in pairs.

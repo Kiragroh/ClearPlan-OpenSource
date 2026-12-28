@@ -76,6 +76,8 @@ namespace ClearPlan.Presentation.ViewModels
         public string VolumeCellText { get; private set; }
         public string MinimumText { get; private set; }
         public string D98Text { get; private set; }
+        public string ResolutionText { get { return StructureDetail.ResolutionText(series.HighResolution) ?? "—"; } }
+        public string DensityText { get { return StructureDetail.DensityText(series.HighResolution, series.AssignedHu) ?? "—"; } }
         public string D50Text { get; private set; }
         public string MeanText { get; private set; }
         public string D2Text { get; private set; }

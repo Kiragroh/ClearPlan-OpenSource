@@ -168,6 +168,8 @@
     <Compile Include="Review\ReviewGoalPresentation.cs" />
     <Compile Include="Review\PrescriptionSyntax.cs" />
     <Compile Include="Review\CouchShift.cs" />
+    <Compile Include="Review\StructureDetail.cs" />
+    <Compile Include="Review\PlanHistoryEntry.cs" />
     <Compile Include="Review\GoalMetric.cs" />
     <Compile Include="Review\PrescriptionGoals.cs" />
     <Compile Include="Review\ReviewGoalSelection.cs" />

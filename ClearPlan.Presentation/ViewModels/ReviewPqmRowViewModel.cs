@@ -35,7 +35,7 @@ namespace ClearPlan.Presentation.ViewModels
             Explanation = row.Explanation;
             SourceLabel = row.SourceLabel;
             MappingDescription = row.MappingDescription;
-            Priority = row.Priority; GradeText = ReviewGrade.Text(row.Status, row.Severity);
+            Priority = row.Priority; 
             SourceKind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
             SourceText = ReviewGoalPresentation.SourceShortName(SourceKind);
             Reference = ReviewGoalRef.From(row);
@@ -72,7 +72,7 @@ namespace ClearPlan.Presentation.ViewModels
 
         /// <summary>P1 to P4 or R, as set in Eclipse or the RefDB; empty when the source has none.</summary>
         public string Priority { get; private set; }
-        public string GradeText { get; private set; }
+        public string PriorityText { get { return string.IsNullOrWhiteSpace(Priority) ? "–" : Priority; } }
         public string SourceKind { get; private set; }
         /// <summary>Kind of source (Eclipse, configuration, default rule); the configured free text stays in the tooltip.</summary>
         public string SourceText { get; private set; }

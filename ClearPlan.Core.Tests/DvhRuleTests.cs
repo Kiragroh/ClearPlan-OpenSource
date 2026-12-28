@@ -107,6 +107,60 @@ namespace ClearPlan.Core.Tests
             });
         }
 
+        private static object Drawing(string name, params object[] values)
+        { return typeof(ReportPdf).Assembly.GetType("ClearPlan.Reporting.MigraDoc.Internal.ReviewImageRenderer", true).GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Invoke(null, values); }
+
+        public static void TableShowsTheLineInsteadOfALegend()
+        {
+            var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "de";
+            data.DvhSeries.ForEach(row => row.Selected = false); var first = data.DvhSeries.First(row => row.Points.Count > 1); first.Selected = true; first.ColorHex = "#C81E5A";
+            Func<int[]> size = () => { using (var stream = new System.IO.MemoryStream(Convert.FromBase64String(((string)Drawing("Dvh", data)).Substring(7)))) using (var image = System.Drawing.Image.FromStream(stream)) return new[] { image.Width, image.Height }; };
+            int[] one = size();
+            for (int i = 0; i < 30; i++) data.DvhSeries.Add(new ReviewReportDvhSeries { StableId = "y" + i, StructureId = "Organ " + i, DisplayName = "Organ with a long name " + i, ColorHex = "#3366AA", LineStyle = i == 0 ? "dash" : "solid", Selected = true, Points = first.Points, Statistics = first.Statistics });
+            TestAssert.Equal(string.Join("x", one), string.Join("x", size()), "The picture holds the curves only; more structures do not change it.");
+            using (var mark = (Bitmap)Drawing("DvhLineMark", "#C81E5A", "solid")) { var pixel = mark.GetPixel(mark.Width / 2, mark.Height / 2); TestAssert.True(pixel.R == 200 && pixel.G == 30 && pixel.B == 90, pixel.ToString()); }
+            using (var mark = (Bitmap)Drawing("DvhLineMark", "#3366AA", "dash")) TestAssert.True(Enumerable.Range(0, mark.Width).Any(x => mark.GetPixel(x, mark.Height / 2).A == 0), "A dashed curve has a dashed mark.");
+            using (var mark = (Bitmap)Drawing("DvhLineMark", "not a colour", null)) TestAssert.True(mark.Width > 0);
+            var document = Render(data); var table = document.Sections.Cast<Section>().SelectMany(section => section.Elements.Cast<DocumentObject>().OfType<Table>()).First(item => DdlWriter.WriteToString(item.Rows[0]).Contains("Dmean"));
+            var rows = table.Rows.Cast<Row>().Skip(1).ToList(); TestAssert.Equal(31, rows.Count);
+            TestAssert.True(rows.All(row => row.Cells[0].Elements.Cast<DocumentObject>().OfType<Paragraph>().Any(item => item.Elements.Cast<DocumentObject>().OfType<global::MigraDoc.DocumentObjectModel.Shapes.Image>().Any())), "Every plotted structure has its mark.");
+            string html = new HtmlReviewReportRenderer().Render(data); string part = html.Substring(html.IndexOf("<section id=\"dvh\"", StringComparison.Ordinal)); part = part.Substring(0, part.IndexOf("</section>", StringComparison.Ordinal));
+            TestAssert.Equal(31, System.Text.RegularExpressions.Regex.Matches(part, "class=\"line-mark\"").Count);
+        }
+
+        public static void TableNamesHighResolutionAndDensityOverride()
+        {
+            var snapshot = SyntheticPublicationScenarioFactory.Create(true); var curves = snapshot.DvhSeries.Where(row => row.Points.Count > 1).Take(3).ToList(); snapshot.DvhSeries = curves; curves.ForEach(row => row.Selected = true);
+            var plain = new ReviewSnapshotReportMapper().Map(snapshot); plain.LanguageCode = "de"; TestAssert.False(DdlWriter.WriteToString(Render(plain)).Contains("Dichte"), "Older snapshots do not say, so the table does not either.");
+            curves[0].HighResolution = true; curves[1].HighResolution = false; curves[1].AssignedHu = -300; curves[2].HighResolution = false;
+            snapshot = ReviewSnapshotJson.Copy(snapshot);
+            foreach (string language in new[] { "de", "en" })
+            {
+                var data = new ReviewSnapshotReportMapper().Map(snapshot); data.LanguageCode = language;
+                var table = Render(data).Sections.Cast<Section>().SelectMany(section => section.Elements.Cast<DocumentObject>().OfType<Table>()).First(item => DdlWriter.WriteToString(item.Rows[0]).Contains("Dmean"));
+                Func<int, int, string> cell = (row, column) => DdlWriter.WriteToString(table.Rows[row].Cells[column]);
+                TestAssert.True(cell(0, 9).Contains(language == "de" ? "Auflösung" : "Resolution") && cell(0, 10).Contains(language == "de" ? "Dichte [HU]" : "Density [HU]"));
+                var rows = Enumerable.Range(1, 3).ToDictionary(row => curves.Single(curve => cell(row, 1).Contains(curve.DisplayName)).StableId);
+                TestAssert.True(cell(rows[curves[0].StableId], 9).Contains(language == "de" ? "hoch" : "high") && cell(rows[curves[0].StableId], 10).Contains("CT"));
+                TestAssert.True(cell(rows[curves[1].StableId], 9).Contains("normal") && cell(rows[curves[1].StableId], 10).Contains("−300"));
+                string html = System.Net.WebUtility.HtmlDecode(new HtmlReviewReportRenderer().Render(data)); TestAssert.True(html.Contains("<td>" + (language == "de" ? "hoch" : "high") + "</td>") && html.Contains("<td>−300</td>"));
+            }
+            var row1 = new ReviewDvhSeriesViewModel(curves[1], true); using (ReviewLanguage.Scope("de")) { TestAssert.Equal("normal", row1.ResolutionText); TestAssert.Equal("−300", row1.DensityText); }
+            string view = File.ReadAllText(Path.Combine("ClearPlan.Presentation", "Views", "ReviewWorkspaceView.xaml")); TestAssert.True(view.Contains("{Binding ResolutionText}") && view.Contains("{Binding DensityText}"));
+        }
+
+        public static void PlanCheckListsHighResolutionAndDensityOverride()
+        {
+            var list = new List<StructureDetail> { new StructureDetail { Id = "PTV", HighResolution = true }, new StructureDetail { Id = "Metal", HighResolution = false, AssignedHu = 3000 }, new StructureDetail { Id = "CouchSurface", AssignedHu = -300.4, HighResolution = false, Couch = true } };
+            var rows = StructureDetail.Checks(list); TestAssert.Equal("structure-high-resolution,structure-density", string.Join(",", rows.Select(row => row.CheckCode)));
+            TestAssert.True(rows.All(row => row.Status == ReviewStatusCodes.Info && row.Severity == ReviewSeverityCodes.Info), "A note, not a deviation.");
+            using (ReviewLanguage.Scope("de")) { TestAssert.Equal("Strukturen in hoher Auflösung: PTV.", ReviewLanguage.Text(rows[0].Message)); TestAssert.Equal("Dichteüberschreibung: Metal (3000 HU). Tischmodell: CouchSurface (−300 HU).", ReviewLanguage.Text(rows[1].Message)); }
+            using (ReviewLanguage.Scope("en")) TestAssert.Equal("Density override: Metal (3000 HU). Couch model: CouchSurface (−300 HU).", ReviewLanguage.Text(rows[1].Message));
+            list.RemoveAt(1); using (ReviewLanguage.Scope("de")) TestAssert.Equal("Dichteüberschreibung nur im Tischmodell: CouchSurface (−300 HU).", ReviewLanguage.Text(StructureDetail.Checks(list)[1].Message));
+            TestAssert.Equal(0, StructureDetail.Checks(new[] { new StructureDetail { Id = "Heart", HighResolution = false } }).Count);
+            var unread = StructureDetail.Checks(null); TestAssert.Equal(1, unread.Count); TestAssert.Equal(ReviewStatusCodes.NotEvaluated, unread[0].Status, "Not readable is not the same as none.");
+        }
+
         public static void ChartUsesTheFullWidthAndTheTableStaysSmall()
         {
             var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "de";

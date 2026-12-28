@@ -26,7 +26,9 @@ namespace ClearPlan.Core.Review
         [JsonProperty("prescriptionName", NullValueHandling = NullValueHandling.Ignore)] public string PrescriptionName { get; set; }
         [JsonProperty("structureSetId", NullValueHandling = NullValueHandling.Ignore)] public string StructureSetId { get; set; }
         [JsonProperty("calculationModel", NullValueHandling = NullValueHandling.Ignore)] public string CalculationModel { get; set; }
-        [JsonProperty("doseGridMm", NullValueHandling = NullValueHandling.Ignore)] public double? DoseGridMm { get; set; }
+        /// <summary>Column, row and slice spacing of the planning CT and of the dose, mm.</summary>
+        [JsonProperty("imageResolutionMm", NullValueHandling = NullValueHandling.Ignore)] public double[] ImageResolutionMm { get; set; }
+        [JsonProperty("doseResolutionMm", NullValueHandling = NullValueHandling.Ignore)] public double[] DoseResolutionMm { get; set; }
         /// <summary>Prescribed isodose in percent.</summary>
         [JsonProperty("prescribedPercent", NullValueHandling = NullValueHandling.Ignore)] public double? PrescribedPercent { get; set; }
         [JsonProperty("primaryReferencePointId", NullValueHandling = NullValueHandling.Ignore)] public string PrimaryReferencePointId { get; set; }
@@ -36,8 +38,10 @@ namespace ClearPlan.Core.Review
         [JsonProperty("planningApprovalDate", NullValueHandling = NullValueHandling.Ignore)] public string PlanningApprovalDate { get; set; }
         [JsonProperty("treatmentApprovalDate", NullValueHandling = NullValueHandling.Ignore)] public string TreatmentApprovalDate { get; set; }
         // Staff names are printed in the local report only and never stored with a snapshot.
+        [JsonIgnore] public string Creator { get; set; }
         [JsonIgnore] public string PlanningApprover { get; set; }
         [JsonIgnore] public string TreatmentApprover { get; set; }
+        internal void CopyStaffFrom(ReviewTreatmentSetup other) { Creator = other.Creator; PlanningApprover = other.PlanningApprover; TreatmentApprover = other.TreatmentApprover; }
         /// <summary>No user origin is set and the clinic chose the DICOM origin of the CT as reference.</summary>
         [JsonProperty("fromDicomOrigin", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool FromDicomOrigin { get; set; }
         /// <summary>No user origin is set and the clinic chose this structure as reference.</summary>
@@ -106,7 +110,7 @@ namespace ClearPlan.Core.Review
             }
             return new CouchShiftMarker { Reason = NotFound };
         }
-        internal const string NotFound = "Eingestellter Marker fehlt im Struktursatz; die Verschiebung wird nicht berechnet.";
+        internal const string NotFound = "Eingestellter Marker fehlt im Structure Set; die Verschiebung wird nicht berechnet.";
     }
 
     public static class CouchShiftCalculator

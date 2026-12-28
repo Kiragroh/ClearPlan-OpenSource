@@ -25,8 +25,13 @@ namespace ClearPlan.Review
             setup.ApprovalStatus = Read(() => plan.ApprovalStatus.ToString());
             setup.PrescriptionName = Label(() => plan.RTPrescription.Name);
             setup.StructureSetId = Label(() => plan.StructureSet.Id);
-            setup.CalculationModel = Label(() => plan.PhotonCalculationModel);
-            setup.DoseGridMm = Number(() => plan.Dose.XRes);
+            // Eclipse fills only the model of the radiation used; all are empty for a dose from another planning system.
+            var models = new[] { Label(() => plan.PhotonCalculationModel), Label(() => plan.ElectronCalculationModel), Label(() => plan.ProtonCalculationModel) }.Where(name => name != null).Distinct().ToList();
+            setup.CalculationModel = models.Count == 0 ? null : string.Join(" / ", models);
+            setup.ImageResolutionMm = Spacing(() => new[] { image.XRes, image.YRes, image.ZRes });
+            setup.DoseResolutionMm = Spacing(() => new[] { plan.Dose.XRes, plan.Dose.YRes, plan.Dose.ZRes });
+            setup.Creator = PlanHistoryEntry.CreatorName(Read(() => plan.CreationUserName), Read(() => plan.ApprovalHistory.Select(entry => new PlanHistoryEntry {
+                Status = entry.ApprovalStatus.ToString(), UserId = entry.UserId, UserName = entry.UserDisplayName, Time = entry.ApprovalDateTime }).ToList()));
             setup.PrescribedPercent = Number(() => plan.TreatmentPercentage * 100);
             setup.PrimaryReferencePointId = Label(() => plan.PrimaryReferencePoint.Id);
             setup.UseGating = ReadFlag(() => plan.UseGating);
@@ -64,6 +69,25 @@ namespace ClearPlan.Review
         {
             string text = Read(value);
             return string.IsNullOrWhiteSpace(text) ? null : ClinicalReviewValueMapper.SanitizeClinicalLabel(text, "–");
+        }
+        private static double[] Spacing(Func<double[]> value) { try { return value(); } catch (Exception) { return null; } }
+
+        /// <summary>Resolution and assigned HU of every contoured structure; null when Eclipse does not deliver them.</summary>
+        internal static List<StructureDetail> Structures(PlanningItem item)
+        {
+            try
+            {
+                var set = item is PlanSum ? ((PlanSum)item).StructureSet : ((PlanSetup)item).StructureSet;
+                return set.Structures.Where(structure => !structure.IsEmpty).Select(Detail).ToList();
+            }
+            catch (Exception) { return null; }
+        }
+
+        internal static StructureDetail Detail(Structure structure)
+        {
+            double hu; bool assigned = structure.GetAssignedHU(out hu);
+            return new StructureDetail { Id = ClinicalReviewValueMapper.SanitizeClinicalLabel(structure.Id, "–"), HighResolution = structure.IsHighResolution,
+                AssignedHu = assigned ? hu : (double?)null, Couch = string.Equals(structure.DicomType, "SUPPORT", StringComparison.OrdinalIgnoreCase) };
         }
         private static double[] Point(Func<VVector> value) { try { VVector point = value(); return new[] { point.x, point.y, point.z }; } catch (Exception) { return null; } }
         private static T Read<T>(Func<T> value) where T : class { try { return value(); } catch (Exception) { return null; } }

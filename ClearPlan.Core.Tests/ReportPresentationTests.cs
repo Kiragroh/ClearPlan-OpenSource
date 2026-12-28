@@ -15,34 +15,29 @@ namespace ClearPlan.Core.Tests
 {
     internal static class ReportPresentationTests
     {
-        public static void DvhLegendWrapsBelowAndRetainsEverySeries()
+        public static void DvhDrawsEverySelectedCurve()
         {
-            var data = DvhLegendFixture(24);
+            var data = DvhFixture(24);
             string encoded = (string)RendererMethod("Dvh").Invoke(null, new object[] { data });
             using (var stream = new MemoryStream(Convert.FromBase64String(encoded.Substring("base64:".Length))))
             using (var bitmap = new System.Drawing.Bitmap(stream))
             {
-                TestAssert.True(bitmap.Height > 500, "The DVH needs a separate wrapped legend below the full-width plot.");
                 foreach (var row in data.DvhSeries)
                 {
-                    var color = System.Drawing.ColorTranslator.FromHtml(row.ColorHex);
-                    bool swatch = false;
-                    for (int y = 490; y < bitmap.Height - 10 && !swatch; y++)
-                        for (int x = 20; x < bitmap.Width - 20; x++)
-                            if (bitmap.GetPixel(x, y).ToArgb() == color.ToArgb()) { swatch = true; break; }
-                    TestAssert.True(swatch, "Every selected curve needs its legend swatch below the plot, including " + row.StructureId);
+                    var color = System.Drawing.ColorTranslator.FromHtml(row.ColorHex); bool drawn = false;
+                    for (int y = 120; y < 800 && !drawn; y += 2)
+                        for (int x = 200; x < 2680; x++)
+                            if (bitmap.GetPixel(x, y).ToArgb() == color.ToArgb()) { drawn = true; break; }
+                    TestAssert.True(drawn, "Every selected curve is drawn, including " + row.StructureId);
                 }
-                for (int y = 490; y < bitmap.Height; y++)
-                    TestAssert.Equal(System.Drawing.Color.White.ToArgb(), bitmap.GetPixel(bitmap.Width - 1, y).ToArgb(),
-                        "Long structure labels must wrap inside the image, never clip at its right edge.");
             }
             TestAssert.Equal(24, data.DvhSeries.Count, "Rendering must not trim the source inventory.");
             TestAssert.True(data.DvhSeries[0].DisplayName.EndsWith("TAIL_0"), "Long labels must not be shortened in the source.");
         }
 
-        public static void PdfPaginatesEveryDvhCurveWithReadableLegends()
+        public static void PdfShowsEveryDvhCurveOnOnePage()
         {
-            var data = DvhLegendFixture(27);
+            var data = DvhFixture(27);
             var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(new ReportPdf(), new object[] { data });
             string ddl = DdlWriter.WriteToString(document);
@@ -62,10 +57,10 @@ namespace ClearPlan.Core.Tests
             var renderer = new MigraDoc.Rendering.PdfDocumentRenderer(true) { Document = document };
             renderer.RenderDocument();
             TestAssert.Equal(1, section.Elements.Cast<DocumentObject>().OfType<MigraDoc.DocumentObjectModel.Shapes.Image>().Count());
-            TestAssert.Equal(1, renderer.PdfDocument.PageCount, "One DVH with a complete wrapped legend must fit one page.");
+            TestAssert.Equal(1, renderer.PdfDocument.PageCount, "One DVH with all curves must fit one page.");
         }
 
-        private static ReviewReportDocument DvhLegendFixture(int count)
+        private static ReviewReportDocument DvhFixture(int count)
         {
             var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             data.LanguageCode = "en";
@@ -440,7 +435,7 @@ namespace ClearPlan.Core.Tests
             string ddl = DdlWriter.WriteToString(document);
             var table = section.Elements.Cast<DocumentObject>().OfType<Table>().Single();
             // 2026-11-20: structure, volume and six dose columns (Dmin, D98, D50, Dmean, D2, Dmax).
-            TestAssert.Equal(8, table.Columns.Count, "DVH statistics must omit the Curve and Availability columns.");
+            TestAssert.Equal(9, table.Columns.Count, "Line mark, structure, volume and six dose columns.");
             TestAssert.False(ddl.Contains("Availability") || ddl.Contains("Shown in plot") || ddl.Contains("Not selected"));
             TestAssert.False(ddl.Contains("GTV_small"), "Default report table must not add every smaller inner target.");
             TestAssert.False(ddl.Contains("Kidney_unselected"), "Unselected OARs must not appear in the PDF table even without GUI hidden IDs.");
@@ -598,7 +593,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.False(ddl.Contains("Reference test paper") || ddl.Contains("Another reference paper") || ddl.Contains("S1:"),
                 "Clinical report goals must not print literature references or bibliography footnotes.");
             TestAssert.False(ddl.Contains("Source / structure match") || ddl.Contains("Exact name") || ddl.Contains("Exact native structure"));
-            TestAssert.True(section.Elements.Cast<DocumentObject>().OfType<Table>().All(table => table.Columns.Count == 6),
+            TestAssert.True(section.Elements.Cast<DocumentObject>().OfType<Table>().All(table => table.Columns.Count == 5),
                 "Combine mapping and omit the variation column only when no variation is supplied.");
             TestAssert.True(ddl.Contains("Heart") && ddl.Contains("Lung"));
             TestAssert.True(rows[0].SourceLabel.Contains("Reference test paper"), "Report formatting must retain original configuration provenance in the detached data.");

@@ -257,8 +257,7 @@ namespace ClearPlan.Review
                 analysis = await new EsapiPlanAnalysisBuilder().EnrichTargetProjectionsAsync(plan, analysis, analysisCancellation.Token);
                 analysisCancellation.Token.ThrowIfCancellationRequested();
                 if (!AnalysisContextIsCurrent(original, expectedUid)) return;
-                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Deserialize(
-                    ClearPlan.Core.Review.ReviewSnapshotJson.Serialize(original));
+                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Copy(original);
                 updated.PlanAnalysis = analysis;
                 Exception failure;
                 if (!controller.TryShowSnapshot(updated, out failure)) throw failure;
@@ -352,7 +351,7 @@ namespace ClearPlan.Review
                 // Display only: real collimator angle in BEV and collision views without a DRR.
                 EsapiBevBuilder.CaptureCollimatorCalibration(plan, analysis);
                 if (!AnalysisContextIsCurrent(original, expectedUid)) return;
-                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Deserialize(ClearPlan.Core.Review.ReviewSnapshotJson.Serialize(original));
+                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Copy(original);
                 updated.PlanAnalysis = analysis;
                 // Users may select curves while the detached PAM calculation runs.
                 // Preserve that current choice instead of restoring the startup defaults.
@@ -437,8 +436,7 @@ namespace ClearPlan.Review
                 analysis = await builder.EnrichTargetProjectionsAsync(plan, analysis, analysisCancellation.Token);
                 analysisCancellation.Token.ThrowIfCancellationRequested();
                 if (!AnalysisContextIsCurrent(original, expectedUid)) return;
-                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Deserialize(
-                    ClearPlan.Core.Review.ReviewSnapshotJson.Serialize(original));
+                var updated = ClearPlan.Core.Review.ReviewSnapshotJson.Copy(original);
                 updated.PlanAnalysis = analysis;
                 Exception failure;
                 if (!controller.TryShowSnapshot(updated, out failure)) throw failure;

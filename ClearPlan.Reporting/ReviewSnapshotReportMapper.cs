@@ -266,7 +266,7 @@ namespace ClearPlan.Reporting
                 Selected = series.Selected,
                 TargetKind = series.TargetKind,
                 RequiredForTargetReview = series.RequiredForTargetReview,
-                TargetSelectionReason = series.TargetSelectionReason,
+                TargetSelectionReason = series.TargetSelectionReason, HighResolution = series.HighResolution, AssignedHu = series.AssignedHu,
                 VolumeCc = series.VolumeCc,
                 DoseUnit = ReviewUnitCodes.Gray,
                 VolumeUnit = ReviewUnitCodes.Percent,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "capturedUtc": "2026-12-28T13:16:25Z",
-  "codeBase": "b86f4d272bd8db2c263f01de697de3de1cd0cdf1",
+  "capturedUtc": "2026-12-28T13:46:40Z",
+  "codeBase": "bdb5a0402a9ebe1102241c674e3a2476f1d1dca3",
   "codeState": "Rendered from the working tree of the commit that adds these files",
   "language": "en",
   "method": "Actual WPF views rendered with RenderTargetBitmap at 192 DPI; no image retouching",
@@ -10,35 +10,35 @@
   "files": [
     {
       "path": "docs/images/gui/gui-beam.png",
-      "sha256": "817eb5155b637b4c9a708617c8f875f5d570af74dba7879cfbf4fea658f20397"
+      "sha256": "f3ecea6220a84ac210ecf9f49ef69b839b123d90420d68f18af4c58119ca963a"
     },
     {
       "path": "docs/images/gui/gui-ct-views.png",
-      "sha256": "5ac126612cab49ef69da2d47572fa8fda2129e94d131c9b0341c3050c39eb53a"
+      "sha256": "faf78d4227a92a5999ade10adb1d6064ce0c1deb6c8f17a68569bb8ab030ba3f"
     },
     {
       "path": "docs/images/gui/gui-dvh.png",
-      "sha256": "351ff0abf8f4407178b60bedd226807f4798e2201b1e5d6097510dd99f904494"
+      "sha256": "59021c8b27a600cc84671f9afeaf63a6d1656583ddf845794bc1e8de1822b462"
     },
     {
       "path": "docs/images/gui/gui-goal-selection.png",
-      "sha256": "baadc7cda2b00a8afef1e8e0d07241aec408779de785cd2058252d9d08858dfe"
+      "sha256": "39904d990773684c25a81822e079655a4be2f564ac72a6e88e0a53e656ac7255"
     },
     {
       "path": "docs/images/gui/gui-overview.png",
-      "sha256": "a0b52954c40d80239dda48a4cc646e2f1ff58daa9f53005ffbe9cda1e1556f42"
+      "sha256": "8cf218a824d51c02c0e1b7c7e4e90632f52047b325e0d62cfe77fdc19f19764e"
     },
     {
       "path": "docs/images/gui/gui-plancheck.png",
-      "sha256": "aa50e1c555b9bcbedea31975ea4e2cfe7da2676837268aa1894e0e92d7f9b7de"
+      "sha256": "0081095278a5a8efd7d7afe1ed6435ff7bdb0fabcc493f083561c06572faebd9"
     },
     {
       "path": "docs/images/gui/gui-setup-field.png",
-      "sha256": "27bf93869c04c0e3baf06c6cee7e2cb0bc2d450eb1cbd2df9b95d6ec1e98b555"
+      "sha256": "a5f5647a9a516906b67a1240749d78d787c743259ecdf903ce55c390a809f3db"
     },
     {
       "path": "docs/images/gui/gui-warnings.png",
-      "sha256": "9785479701fce82e88e1b9aff53ac4e2163638d41bb5c4560d14fc772b4c53aa"
+      "sha256": "ef61a25d9c79b64c42e6d3a9dffebef42df3d8305d325957e2a9205fa9146f41"
     }
   ]
 }

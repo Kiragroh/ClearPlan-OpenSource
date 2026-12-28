@@ -1,4 +1,5 @@
 {
+  "Auflösung": "Resolution",
   "Warnungen aus Eclipse": "Eclipse warnings",
   "Herkunft": "Origin",
   "Felder": "Fields",
@@ -121,7 +122,7 @@
   "Ordner noch nicht vorhanden; er entsteht beim ersten Eintrag: ": "Folder does not exist yet; it is created with the first entry: ",
   "Ordner nicht zugänglich: ": "Folder not accessible: ",
   "Prio.": "Prio.",
-  "Ziel-Prio.": "Goal prio.",
+  "Dichte [HU]": "Density [HU]",
   "Kennung": "Check ID",
   "Excel aktiv": "Excel active",
   "RefDB aktiv": "RefDB active",
@@ -147,7 +148,7 @@
   "Mehrere Namen mit Semikolon trennen, * steht für beliebigen Text.": "Separate several names with semicolons; * stands for any text.",
   "Kein Markername eingestellt; die Verschiebung wird nicht berechnet.": "No marker name is configured; the shift is not calculated.",
   "Eingestellter Marker ist nicht eindeutig; die Verschiebung wird nicht berechnet.": "The configured marker is ambiguous; the shift is not calculated.",
-  "Eingestellter Marker fehlt im Struktursatz; die Verschiebung wird nicht berechnet.": "The configured marker is missing in the structure set; the shift is not calculated.",
+  "Eingestellter Marker fehlt im Structure Set; die Verschiebung wird nicht berechnet.": "The configured marker is missing in the structure set; the shift is not calculated.",
   "Eingestellter Marker hat keine lesbare Position; die Verschiebung wird nicht berechnet.": "The configured marker has no readable position; the shift is not calculated.",
   "Kein Benutzerursprung gesetzt. Die Tischverschiebung gilt laut Einstellung ab dem Marker im CT.": "No user origin is set. By site setting the couch shift starts from the marker in the CT.",
   "Setup-Felder": "Setup fields",

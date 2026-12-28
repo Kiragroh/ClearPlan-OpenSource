@@ -342,6 +342,8 @@ namespace ClearPlan.Reporting
         public string TargetKind { get; set; }
         public bool RequiredForTargetReview { get; set; }
         public string TargetSelectionReason { get; set; }
+        public bool? HighResolution { get; set; }
+        public double? AssignedHu { get; set; }
     }
 
     public sealed class ReviewReportDvhPoint

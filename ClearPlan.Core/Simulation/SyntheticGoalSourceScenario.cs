@@ -56,7 +56,12 @@ namespace ClearPlan.Core.Simulation
                 .Select(beam => new CouchShiftField { Id = beam.BeamId, IsSetupField = beam.IsSetupField, IsocenterMm = isocenter }));
             snapshot.TreatmentSetup.CourseId = "C1"; snapshot.TreatmentSetup.ImageId = "CT_1";
             snapshot.TreatmentSetup.PrescriptionName = "Lung SIB 60/54 Gy in 30 fx"; snapshot.TreatmentSetup.ApprovalStatus = "PlanningApproved";
-            snapshot.TreatmentSetup.CalculationModel = "Generated example"; snapshot.TreatmentSetup.DoseGridMm = 2.5; snapshot.TreatmentSetup.StructureSetId = "STR_1";
+            snapshot.TreatmentSetup.CalculationModel = "Generated example"; snapshot.TreatmentSetup.DoseResolutionMm = new[] { 2.5, 2.5, 2.5 }; snapshot.TreatmentSetup.StructureSetId = "STR_1";
+            snapshot.TreatmentSetup.ImageResolutionMm = new[] { 0.98, 0.98, 2.0 }; snapshot.TreatmentSetup.Creator = "Example, Planner";
+            snapshot.TreatmentSetup.PlanningApprovalDate = "2026-09-12"; snapshot.TreatmentSetup.PlanningApprover = "Example, Physicist";
+            var details = new[] { "PTV_60", "PTV_54", "CTV_60" };
+            foreach (var row in snapshot.DvhSeries) row.HighResolution = details.Contains(row.StructureId);
+            snapshot.PlanCheckRows.AddRange(StructureDetail.Checks(snapshot.DvhSeries.Select(row => new StructureDetail { Id = row.StructureId, HighResolution = row.HighResolution == true, AssignedHu = row.AssignedHu })));
             snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
             string[] fields = snapshot.PlanAnalysis.Beams.Select(beam => beam.BeamId).ToArray();
             snapshot.PlanCheckRows.AddRange(PlanWarnings.Rows(fields.Select(id => new PlanWarningLog { FieldId = id, Category = "Dose", Lines = new[] { "Warning: Generated example: the field leaves the body where the CT ends." } })

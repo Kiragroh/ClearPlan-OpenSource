@@ -1,4 +1,9 @@
 {
+  "Structures in high resolution: {t0}.": "Strukturen in hoher Auflösung: {t0}.",
+  "Density override: {t0}. Couch model: {t1}.": "Dichteüberschreibung: {t0}. Tischmodell: {t1}.",
+  "Density override only in the couch model: {t0}.": "Dichteüberschreibung nur im Tischmodell: {t0}.",
+  "Density override: {t0}.": "Dichteüberschreibung: {t0}.",
+  "Structure resolution and density overrides could not be read.": "Auflösung und Dichteüberschreibung der Strukturen konnten nicht gelesen werden.",
   "Plan '{t0}': CT compatibility not evaluated: no enabled approved combinations are configured.": "Plan '{t0}': CT-Kombination nicht geprüft: In den Einstellungen ist keine freigegebene Kombination eingetragen.",
   "Plan '{t0}': CT compatibility not evaluated: required manufacturer, model, serial or HU calibration is missing or invalid.": "Plan '{t0}': CT-Kombination nicht geprüft: Hersteller, Modell, Seriennummer oder HU-Kalibrierung fehlt oder ist ungültig.",
   "Plan '{t0}': CT compatibility mismatch: the complete observed tuple is not approved in the local configuration.": "Plan '{t0}': CT-Kombination nicht freigegeben: Diese Verbindung aus Gerät und HU-Kalibrierung steht nicht in der Liste.",

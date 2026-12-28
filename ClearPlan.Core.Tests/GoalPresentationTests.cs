@@ -93,6 +93,22 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(ddl.Contains("Erfüllt") && ddl.Contains("Nicht erfüllt") && ddl.Contains("Abweichung"));
         }
 
+        public static void GoalsHaveOnePriorityColumn()
+        {
+            var rows = new List<ReviewReportPqmRow> { Report("eclipse-goal-1", ReviewGoalPresentation.EclipseSourceLabel, "P1", "fail", "PTV"), Report("eclipse-goal-2", ReviewGoalPresentation.EclipseSourceLabel, null, "variation", "Rectum") };
+            string ddl = RenderGoals("de", rows, Sources("available"), out List<Table> tables); var table = tables[0];
+            System.Func<Cell, string> text = cell => DdlWriter.WriteToString(cell);
+            TestAssert.False(ddl.Contains("Ziel-Prio") || ddl.Contains("Major") || ddl.Contains("Minor"), "The status already says how far a goal is missed.");
+            TestAssert.True(text(table.Rows[0].Cells[0]).Contains("Prio."));
+            var goals = table.Rows.Cast<Row>().Where(row => text(row.Cells[1]).Contains("PTV") || text(row.Cells[1]).Contains("Rectum")).ToList(); TestAssert.Equal(2, goals.Count);
+            TestAssert.True(text(goals[0].Cells[0]).Contains("P1") && text(goals[1].Cells[0]).Contains("–"));
+            foreach (var row in goals) TestAssert.True(row.Cells[0].Format.Font.Color.IsEmpty, "Only the status carries a colour.");
+            rows.ForEach(row => row.Priority = null); ddl = RenderGoals("de", rows, Sources("available"), out tables);
+            TestAssert.False(text(tables[0].Rows[0].Cells[0]).Contains("Prio."), "No priorities, no column.");
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine("ClearPlan.Presentation", "Views", "ReviewWorkspaceView.xaml"));
+            TestAssert.False(view.Contains("Ziel-Prio"), "The workspace uses the same single column.");
+        }
+
         public static void PdfWithoutGoalsDoesNotReadAsPassed()
         {
             string ddl = RenderGoals("de", new List<ReviewReportPqmRow>(), Sources("not-configured"), out List<Table> tables);

@@ -314,89 +314,58 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             return Math.Round(10 * power, 6);
         }
 
+        internal static bool IsPlotted(ReviewReportDvhSeries row) { return row != null && row.Selected && row.Points != null && row.Points.Count > 1; }
+
+        /// <summary>The curves only: colour and line style stand next to the structure in the table below.</summary>
         public static string Dvh(ReviewReportDocument report)
         {
-            var series = report.VisibleDvhSeries().Where(row => row.Selected && row.Points != null && row.Points.Count > 1).ToList();
-            using (var legendFont = new Font("Segoe UI", 14))
-            using (var measurement = new Bitmap(1, 1))
-            using (var measure = Graphics.FromImage(measurement))
+            var series = report.VisibleDvhSeries().Where(IsPlotted).ToList();
+            // Twice the drawing size: the chart fills the page width and stays sharp in print.
+            using (var output = new Bitmap(2800, 980))
+            using (var g = Graphics.FromImage(output))
+            using (var font = new Font("Segoe UI", 17))
+            using (var brush = new SolidBrush(Color.FromArgb(38, 55, 71)))
             {
-                var legend = DvhLegendLayout(measure, legendFont, series);
-                int height = (int)Math.Ceiling(legend.Select(entry => entry.LabelBounds.Bottom).DefaultIfEmpty(480).Max() + 24);
-                // Twice the drawing size: the chart fills the page width and stays sharp in print.
-                using (var output = new Bitmap(2800, 2 * height))
-                using (var g = Graphics.FromImage(output))
-                using (var font = new Font("Segoe UI", 17))
-                using (var brush = new SolidBrush(Color.FromArgb(38, 55, 71)))
+                g.ScaleTransform(2, 2);
+                g.Clear(Color.White); g.SmoothingMode = SmoothingMode.AntiAlias;
+                double max = Math.Max(1, series.SelectMany(row => row.Points).Select(p => p.DoseGy).DefaultIfEmpty(1).Max());
+                Func<double, float> x = value => (float)(100 + 1240 * value / max);
+                Func<double, float> y = value => (float)(400 - 340 * value / 100);
+                using (var grid = new Pen(Color.FromArgb(221, 230, 238)))
                 {
-                    g.ScaleTransform(2, 2);
-                    g.Clear(Color.White); g.SmoothingMode = SmoothingMode.AntiAlias;
-                    double max = Math.Max(1, series.SelectMany(row => row.Points).Select(p => p.DoseGy).DefaultIfEmpty(1).Max());
-                    Func<double, float> x = value => (float)(100 + 1240 * value / max);
-                    Func<double, float> y = value => (float)(400 - 320 * value / 100);
-                    using (var grid = new Pen(Color.FromArgb(221, 230, 238)))
-                    {
-                        for (int v = 0; v <= 100; v += 20)
-                        { g.DrawLine(grid, 100, y(v), 1340, y(v)); Text(g, v.ToString(), font, brush, 65, y(v)); }
-                        double step = DoseStep(max);
-                        for (int d = 0; d * step <= max + step * 1e-6; d++)
-                        { g.DrawLine(grid, x(d * step), 80, x(d * step), 400); Text(g, (d * step).ToString("0.#", CultureInfo.InvariantCulture), font, brush, x(d * step), 425); }
-                    }
-                    Text(g, ReviewLanguage.Label("Dosis [Gy]", "Dose [Gy]"), font, brush, 720, 465);
-                    g.DrawString(ReviewLanguage.Label("Kumulatives Volumen [%]", "Cumulative volume [%]"), font, brush, 90, 20);
-                    foreach (var entry in legend)
-                    {
-                        var row = entry.Series;
-                        Color color;
-                        try { color = ColorTranslator.FromHtml(row.ColorHex); } catch { color = Teal; }
-                        using (var pen = new Pen(color, 3))
-                        {
-                            if (row.LineStyle == "dash") pen.DashStyle = DashStyle.Dash;
-                            if (row.LineStyle == "dot") pen.DashStyle = DashStyle.Dot;
-                            g.DrawLines(pen, row.Points.Select(p => new PointF(x(p.DoseGy), y(p.VolumePercent))).ToArray());
-                            float swatchY = entry.LabelBounds.Top + legendFont.GetHeight(g) / 2;
-                            g.DrawLine(pen, entry.LabelBounds.Left - 50, swatchY, entry.LabelBounds.Left - 12, swatchY);
-                            g.DrawString(entry.Label, legendFont, brush, entry.LabelBounds);
-                        }
-                    }
-                    if (series.Count == 0) Text(g, "No selected DVH series", font, brush, 720, 290);
-                    return Encode(output);
+                    for (int v = 0; v <= 100; v += 20)
+                    { g.DrawLine(grid, 100, y(v), 1340, y(v)); Text(g, v.ToString(), font, brush, 65, y(v)); }
+                    double step = DoseStep(max);
+                    for (int d = 0; d * step <= max + step * 1e-6; d++)
+                    { g.DrawLine(grid, x(d * step), 60, x(d * step), 400); Text(g, (d * step).ToString("0.#", CultureInfo.InvariantCulture), font, brush, x(d * step), 425); }
                 }
+                Text(g, ReviewLanguage.Label("Dosis [Gy]", "Dose [Gy]"), font, brush, 720, 465);
+                g.DrawString(ReviewLanguage.Label("Kumulatives Volumen [%]", "Cumulative volume [%]"), font, brush, 90, 12);
+                foreach (var row in series)
+                    using (var pen = DvhPen(row.ColorHex, row.LineStyle, 3))
+                        g.DrawLines(pen, row.Points.Select(p => new PointF(x(p.DoseGy), y(p.VolumePercent))).ToArray());
+                if (series.Count == 0) Text(g, "No selected DVH series", font, brush, 720, 290);
+                return Encode(output);
             }
         }
 
-        private sealed class DvhLegendEntry
+        private static Pen DvhPen(string colorHex, string lineStyle, float width)
         {
-            public ReviewReportDvhSeries Series;
-            public string Label;
-            public RectangleF LabelBounds;
+            Color color;
+            try { color = ColorTranslator.FromHtml(colorHex); if (color.IsEmpty) color = Teal; } catch { color = Teal; }
+            return new Pen(color, width) { DashStyle = lineStyle == "dash" ? DashStyle.Dash : lineStyle == "dot" ? DashStyle.Dot : DashStyle.Solid };
         }
 
-        private static List<DvhLegendEntry> DvhLegendLayout(Graphics graphics, Font font, IList<ReviewReportDvhSeries> series)
+        /// <summary>Short piece of a curve for the table, in the colour and line style of the picture.</summary>
+        internal static Bitmap DvhLineMark(string colorHex, string lineStyle)
         {
-            // Flow entries into compact rows; long IDs wrap inside their own entry.
-            // Measure and draw with the same GDI text layout, without shortening IDs.
-            var result = new List<DvhLegendEntry>();
-            float left = 40, top = 500, rowHeight = 0;
-            foreach (var row in series)
-            {
-                string label = row.DisplayName ?? row.StructureId ?? "";
-                float labelWidth = Math.Min(350, graphics.MeasureString(label, font).Width + 4);
-                var measured = graphics.MeasureString(label, font, new SizeF(Math.Max(1, labelWidth), 10000));
-                float entryWidth = labelWidth + 74;
-                if (left > 40 && left + entryWidth > 1360)
-                {
-                    left = 40;
-                    top += rowHeight + 10;
-                    rowHeight = 0;
-                }
-                var bounds = new RectangleF(left + 50, top, Math.Max(1, labelWidth), measured.Height + 2);
-                result.Add(new DvhLegendEntry { Series = row, Label = label, LabelBounds = bounds });
-                left += entryWidth;
-                rowHeight = Math.Max(rowHeight, bounds.Height);
-            }
-            return result;
+            var mark = new Bitmap(152, 24);
+            using (var g = Graphics.FromImage(mark))
+            using (var pen = DvhPen(colorHex, lineStyle, 10)) g.DrawLine(pen, 0, 12, mark.Width, 12);
+            return mark;
         }
+
+        internal static string DvhLineMarkPng(ReviewReportDvhSeries row) { using (var mark = DvhLineMark(row.ColorHex, row.LineStyle)) return Encode(mark); }
 
         private static void DrawRect(Graphics g, Func<double, float> x, Func<double, float> y, ApertureRectangle r, Pen pen, Brush fill)
         {
