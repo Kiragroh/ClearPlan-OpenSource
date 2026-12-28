@@ -118,6 +118,26 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(null, goals[2].Priority);
         }
 
+        public static void LevelWordMayStandInTheOrganName()
+        {
+            var goals = PrescriptionGoalReader.Read(new[] { Oar("Bladder (2) optimal", "MaximumDose", "60", "Gy"), Oar("Bladder maximal", "MaximumDose", "65", "Gy") });
+            TestAssert.Equal(1, goals.Count, "Both rows describe the bladder."); TestAssert.Equal("Bladder", goals[0].Structure); TestAssert.Equal("P2", goals[0].Priority);
+            TestAssert.Equal<double?>(60, goals[0].Goal); TestAssert.Equal<double?>(65, goals[0].Variation);
+            TestAssert.Equal("Climax", Read(Oar("Climax", "MaximumDose", "60", "Gy")).Structure, "Part of a word is no level.");
+            TestAssert.Equal("PTV opt", Read(new PrescriptionLimit { Structure = "PTV opt", IsTarget = true, TargetDoseGy = 60, Type = "MaximumDose", Value1 = "60", Unit1 = "Gy" }).Structure, "A target name is never shortened.");
+        }
+        public static void LocalOrganNamesPointToPlanStructures()
+        {
+            var syntax = PrescriptionSyntax.Default(); syntax.StructureNames["lens"] = "Lens_L, Lens_R"; syntax.StructureNames["Myelon"] = "SpinalCord"; syntax.Validate();
+            syntax = PrescriptionSyntax.Parse(syntax.ToJson());
+            var goals = PrescriptionGoalReader.Read(new[] { Oar("Lens (2)", "MaximumDose", "6", "Gy"), Oar("Myelon", "MaximumDose", "45", "Gy"), Oar("Heart", "MaximumDose", "40", "Gy") }, syntax);
+            TestAssert.Equal("Lens>Lens_L,Lens>Lens_R,Myelon>SpinalCord,Heart>Heart", string.Join(",", goals.Select(goal => goal.Structure + ">" + goal.PlanStructure)));
+            var context = Context(5); context.ResolveStructure = name => name == "Lens_R" ? null : name;
+            var rows = PrescriptionGoalRows.Create(goals, context);
+            TestAssert.Equal("Lens_L,,SpinalCord,Heart", string.Join(",", rows.Select(row => row.ResolvedStructureId)), "A side that is missing in the plan stays open.");
+            TestAssert.Equal(4, rows.Select(row => row.StableId).Distinct().Count()); TestAssert.Equal("Lens", rows[0].TemplateStructure);
+            syntax.StructureNames["Lens"] = " "; TestAssert.Throws<System.FormatException>(() => syntax.Validate());
+        }
         public static void ContradictoryLimitsAreNotEvaluated()
         {
             var contradictory = PrescriptionGoalReader.Read(new[] { Free("Lung", "Dmean opt.", "20Gy"), Free("Lung", "Dmean max.", "15Gy") });

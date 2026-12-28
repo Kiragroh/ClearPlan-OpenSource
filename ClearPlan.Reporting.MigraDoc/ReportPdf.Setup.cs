@@ -88,10 +88,11 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private void AddCouchShift(Section section, ReviewTreatmentSetup setup)
         {
+            if (setup != null && setup.ShiftHidden) return;
             AddHeading(section, "Couch shift");
             string unavailable = CouchShiftUnavailable(setup);
             if (unavailable != null) { Note(section, unavailable, 9); return; }
-            var hint = section.AddParagraph(CouchShiftHint());
+            var hint = section.AddParagraph(CouchShiftText.Hint(setup));
             hint.Format.Font.Bold = true;
             hint.Format.SpaceAfter = Unit.FromPoint(2);
             Note(section, CouchShiftOrigin(setup), 9);
@@ -123,13 +124,12 @@ namespace ClearPlan.Reporting.MigraDoc
         }
 
         internal static string CouchShiftUnavailable(ReviewTreatmentSetup setup) { return CouchShiftText.Unavailable(setup); }
-        internal static string CouchShiftHint() { return CouchShiftText.Hint(); }
 
         internal static string CouchShiftOrigin(ReviewTreatmentSetup setup)
         {
             string origin = setup.UserOriginCm == null || setup.UserOriginCm.Length != 3 ? "" : string.Format(CultureInfo.InvariantCulture,
                 ReviewLanguage.Label("Benutzerursprung (DICOM): X {0:0.00} · Y {1:0.00} · Z {2:0.00} cm. ", "User origin (DICOM): X {0:0.00} · Y {1:0.00} · Z {2:0.00} cm. "), setup.UserOriginCm[0], setup.UserOriginCm[1], setup.UserOriginCm[2]).Replace("-", "−");
-            return origin + ReviewLanguage.Label("Tischbewegung ab Benutzerursprung, Blick vom Fußende des Tisches zur Gantry.", "Couch movement from the user origin, seen from the foot end of the couch towards the gantry.");
+            return origin + ReviewLanguage.Label((setup.FromDicomOrigin ? "Tischbewegung ab DICOM-Ursprung" : "Tischbewegung ab Benutzerursprung") + ", Blick vom Fußende des Tisches zur Gantry.", (setup.FromDicomOrigin ? "Couch movement from the DICOM origin" : "Couch movement from the user origin") + ", seen from the foot end of the couch towards the gantry.");
         }
 
         internal static string CouchShiftTitle(ReviewCouchShift shift)

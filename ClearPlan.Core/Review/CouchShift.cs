@@ -24,6 +24,10 @@ namespace ClearPlan.Core.Review
         [JsonProperty("courseId", NullValueHandling = NullValueHandling.Ignore)] public string CourseId { get; set; }
         [JsonProperty("approvalStatus", NullValueHandling = NullValueHandling.Ignore)] public string ApprovalStatus { get; set; }
         [JsonProperty("prescriptionName", NullValueHandling = NullValueHandling.Ignore)] public string PrescriptionName { get; set; }
+        /// <summary>No user origin is set and the clinic chose the DICOM origin of the CT as reference.</summary>
+        [JsonProperty("fromDicomOrigin", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool FromDicomOrigin { get; set; }
+        /// <summary>The clinic does not use the couch shift; overview and report leave it out.</summary>
+        [JsonProperty("shiftHidden", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool ShiftHidden { get; set; }
         [JsonProperty("shifts")] public List<ReviewCouchShift> Shifts { get; set; } = new List<ReviewCouchShift>();
         [OnDeserialized] internal void Restore(StreamingContext context) { Shifts = Shifts ?? new List<ReviewCouchShift>(); }
     }
@@ -52,6 +56,18 @@ namespace ClearPlan.Core.Review
         public double[] IsocenterMm { get; set; }
     }
 
+    /// <summary>Site setting: the point the couch shift starts from.</summary>
+    public static class CouchShiftReference
+    {
+        public const string UserOrigin = "UserOrigin", UserOriginOrDicomOrigin = "UserOriginOrDicomOrigin", Off = "Off";
+        /// <summary>Anything unknown keeps the strict rule: no user origin, no shift.</summary>
+        public static string Normalize(string value)
+        {
+            string text = (value ?? string.Empty).Trim();
+            return new[] { UserOriginOrDicomOrigin, Off }.FirstOrDefault(item => item.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? UserOrigin;
+        }
+    }
+
     public static class CouchShiftCalculator
     {
         private const double SameIsocenterMm = 0.1;
@@ -78,11 +94,16 @@ namespace ClearPlan.Core.Review
             return new[] { room(axes[0]), room(axes[2]), room(axes[1]) };
         }
 
-        public static ReviewTreatmentSetup Build(string treatmentOrientation, string imageOrientation, bool hasUserOrigin, double[] userOriginMm, IEnumerable<CouchShiftField> fields)
+        public static ReviewTreatmentSetup Build(string treatmentOrientation, string imageOrientation, bool hasUserOrigin, double[] userOriginMm, IEnumerable<CouchShiftField> fields,
+            string reference = null)
         {
+            reference = CouchShiftReference.Normalize(reference);
+            bool hidden = reference == CouchShiftReference.Off, fromDicom = !hasUserOrigin && reference == CouchShiftReference.UserOriginOrDicomOrigin;
+            if (fromDicom) userOriginMm = new double[] { 0, 0, 0 };
+            bool hasReference = !hidden && (hasUserOrigin || fromDicom);
             var setup = new ReviewTreatmentSetup
             {
-                TreatmentOrientation = treatmentOrientation, ImageOrientation = imageOrientation, HasUserOrigin = hasUserOrigin,
+                TreatmentOrientation = treatmentOrientation, ImageOrientation = imageOrientation, HasUserOrigin = hasUserOrigin, FromDicomOrigin = fromDicom, ShiftHidden = hidden,
                 UserOriginCm = hasUserOrigin && Usable(userOriginMm) ? userOriginMm.Select(value => Clean(value / 10.0)).ToArray() : null
             };
             var groups = new List<List<CouchShiftField>>();
@@ -94,7 +115,7 @@ namespace ClearPlan.Core.Review
             }
             foreach (var group in groups)
             {
-                double[] shift = hasUserOrigin ? Calculate(treatmentOrientation, userOriginMm, group[0].IsocenterMm) : null;
+                double[] shift = hasReference ? Calculate(treatmentOrientation, userOriginMm, group[0].IsocenterMm) : null;
                 setup.Shifts.Add(new ReviewCouchShift
                 {
                     Label = "Iso " + (setup.Shifts.Count + 1).ToString(CultureInfo.InvariantCulture), FieldIds = group.Select(item => item.Id).ToList(),
@@ -102,7 +123,8 @@ namespace ClearPlan.Core.Review
                     LateralCm = shift == null ? (double?)null : shift[0], VerticalCm = shift == null ? (double?)null : shift[1], LongitudinalCm = shift == null ? (double?)null : shift[2]
                 });
             }
-            setup.Reason = !hasUserOrigin ? "Benutzerursprung im CT nicht gesetzt; die Verschiebung wird nicht berechnet."
+            setup.Reason = hidden ? "Tischverschiebung ist in den Einstellungen ausgeschaltet."
+                : !hasReference ? "Benutzerursprung im CT nicht gesetzt; die Verschiebung wird nicht berechnet."
                 : treatmentOrientation == null || !Room.ContainsKey(treatmentOrientation) ? "Lagerung des Plans wird nicht unterstützt; die Verschiebung wird nicht berechnet."
                 : setup.Shifts.Count == 0 ? "Der Plan enthält keine Felder."
                 : setup.Shifts.Any(shift => !shift.Available) ? "Benutzerursprung oder Isozentrum nicht lesbar." : null;
@@ -115,7 +137,9 @@ namespace ClearPlan.Core.Review
             var rows = new List<ReviewCheckRow>();
             if (setup == null) return rows;
             bool atZero = setup.HasUserOrigin && setup.UserOriginCm != null && setup.UserOriginCm.All(value => Math.Abs(value) < 0.001);
-            rows.Add(!setup.HasUserOrigin
+            if (!setup.ShiftHidden) rows.Add(setup.FromDicomOrigin
+                ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Kein Benutzerursprung gesetzt. Die Tischverschiebung gilt laut Einstellung ab dem DICOM-Ursprung des CT.")
+                : !setup.HasUserOrigin
                 ? Check("user-origin", ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning, "Benutzerursprung im CT ist nicht gesetzt. Ohne ihn gibt es keine Tischverschiebung.")
                 : atZero ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Benutzerursprung liegt genau im DICOM-Ursprung. Bitte prüfen, ob er auf die CT-Markierungen gesetzt wurde.")
                 : Check("user-origin", ReviewStatusCodes.Pass, ReviewSeverityCodes.None, "Benutzerursprung ist gesetzt. Ob er auf den CT-Markierungen liegt, wird nicht geprüft."));
@@ -142,8 +166,12 @@ namespace ClearPlan.Core.Review
     /// <summary>Direction words for the couch movement; anything that prints as 0.00 cm has no direction.</summary>
     public static class CouchShiftText
     {
-        public static string Hint()
-        { return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers."); }
+        public static string Hint(ReviewTreatmentSetup setup)
+        {
+            if (setup != null && setup.FromDicomOrigin)
+                return ReviewLanguage.Label("Vor Gebrauch prüfen: Kein Benutzerursprung gesetzt. Die Werte gelten ab dem DICOM-Ursprung des CT.", "Check before use: no user origin is set. The values start from the DICOM origin of the CT.");
+            return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers.");
+        }
         /// <summary>Why no shift is given; null when there is one.</summary>
         public static string Unavailable(ReviewTreatmentSetup setup)
         {

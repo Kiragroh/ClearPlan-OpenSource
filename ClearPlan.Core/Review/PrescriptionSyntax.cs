@@ -36,6 +36,8 @@ namespace ClearPlan.Core.Review
         [JsonProperty("ignoredWords")] public List<string> IgnoredWords { get; set; } = new List<string>();
         /// <summary>House names of metrics, e.g. "MLD" for "Dmean".</summary>
         [JsonProperty("metricNames")] public Dictionary<string, string> MetricNames { get; set; } = new Dictionary<string, string>();
+        /// <summary>House names of organs, e.g. "Lens" for "Lens_L, Lens_R"; the limit holds for each structure named.</summary>
+        [JsonProperty("structureNames")] public Dictionary<string, string> StructureNames { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Unit of "V20" without a unit: "Gy", "%" or empty for "not evaluated".</summary>
         [JsonProperty("unitForBareV")] public string UnitForBareV { get; set; }
         /// <summary>Unit of "D2" without a unit: "cm3", "%" or empty for "not evaluated".</summary>
@@ -91,6 +93,10 @@ namespace ClearPlan.Core.Review
             GoalMetric metric;
             foreach (var pair in MetricNames)
                 if (string.IsNullOrWhiteSpace(pair.Key) || !GoalMetric.TryParse(pair.Value, out metric)) throw new FormatException("Schreibweise der Verschreibung: Unbekannte Messgröße „" + pair.Value + "“.");
+            StructureNames = StructureNames ?? new Dictionary<string, string>();
+            if (StructureNames.Keys.GroupBy(name => name.Trim(), StringComparer.OrdinalIgnoreCase).Any(group => group.Key.Length == 0 || group.Count() > 1) || StructureNames.Values.Any(value => Split(value).Count == 0))
+                throw new FormatException("Schreibweise der Verschreibung: Jeder Organname braucht genau eine Zeile mit mindestens einer Struktur.");
+            StructureNames = StructureNames.ToDictionary(pair => pair.Key.Trim(), pair => string.Join(", ", Split(pair.Value)), StringComparer.OrdinalIgnoreCase);
             if (Rewrites.Count > 100) throw new FormatException("Schreibweise der Verschreibung: Höchstens 100 Umschreibregeln.");
             foreach (var rule in Rewrites)
             {
@@ -113,6 +119,16 @@ namespace ClearPlan.Core.Review
             }
             return null;
         }
+
+        /// <summary>Structures to look for in the plan; without a local name the name itself.</summary>
+        internal List<string> PlanStructures(string name)
+        {
+            string value;
+            return name != null && StructureNames.TryGetValue(name.Trim(), out value) ? Split(value) : new List<string> { name };
+        }
+
+        private static List<string> Split(string text)
+        { return (text ?? string.Empty).Split(',').Select(item => item.Trim()).Where(item => item.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); }
 
         internal string StripIgnored(string text)
         {

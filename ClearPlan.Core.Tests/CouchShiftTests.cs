@@ -83,6 +83,36 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(ReviewStatusCodes.Unavailable, setup.Status); TestAssert.True(setup.Reason.Contains("Lagerung"), setup.Reason);
         }
 
+        public static void ReferenceCanFallBackToTheDicomOrigin()
+        {
+            var fields = new[] { Field("1", false, 30, -70, 60) };
+            var setup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", false, new double[] { 0, 0, 0 }, fields, CouchShiftReference.UserOriginOrDicomOrigin);
+            TestAssert.Equal(ReviewStatusCodes.Available, setup.Status); TestAssert.True(setup.FromDicomOrigin);
+            TestAssert.Equal("-3|-7|-6", string.Join("|", new[] { setup.Shifts[0].LateralCm, setup.Shifts[0].VerticalCm, setup.Shifts[0].LongitudinalCm }));
+            TestAssert.Equal("user-origin:info,treatment-orientation:pass", Checks(setup), "A chosen reference is no finding.");
+            TestAssert.True(CouchShiftText.Hint(setup).Contains("DICOM-Ursprung"), CouchShiftText.Hint(setup));
+            setup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, Origin, fields, CouchShiftReference.UserOriginOrDicomOrigin);
+            TestAssert.False(setup.FromDicomOrigin, "A user origin that is set always wins."); TestAssert.Equal<double?>(-2, setup.Shifts[0].LateralCm);
+            TestAssert.True(CouchShiftText.Hint(setup).Contains("CT-Markierungen"));
+        }
+        public static void ShiftCanBeSwitchedOff()
+        {
+            var setup = CouchShiftCalculator.Build("FeetFirstSupine", "HeadFirstSupine", true, Origin, new[] { Field("1", false, 30, -70, 60), Field("2", false, 30, -70, 160) }, "off");
+            TestAssert.True(setup.ShiftHidden); TestAssert.Equal(ReviewStatusCodes.Unavailable, setup.Status);
+            TestAssert.Equal(2, setup.Shifts.Count, "The field table still needs the isocenters."); TestAssert.Equal(null, setup.Shifts[0].LateralCm);
+            TestAssert.Equal("treatment-orientation:variation", Checks(setup), "Orientation is checked without a shift, too.");
+        }
+        public static void ReferenceIsStoredInTheIniFile()
+        {
+            var settings = new ClearPlan.Core.Settings.ClearPlanSettingsModel();
+            ClearPlan.Core.Settings.PathSettingsIni.Apply(settings, "[Paths]\nLogsDirectory=Logs\n");
+            TestAssert.Equal(CouchShiftReference.UserOrigin, CouchShiftReference.Normalize(settings.Paths.CouchShiftReference), "Old files keep the strict rule.");
+            settings.Paths.CouchShiftReference = CouchShiftReference.UserOriginOrDicomOrigin;
+            string ini = ClearPlan.Core.Settings.PathSettingsIni.Serialize(settings); var again = new ClearPlan.Core.Settings.ClearPlanSettingsModel();
+            ClearPlan.Core.Settings.PathSettingsIni.Apply(again, ini);
+            TestAssert.Equal(CouchShiftReference.UserOriginOrDicomOrigin, again.Paths.CouchShiftReference);
+            TestAssert.Equal(CouchShiftReference.UserOrigin, CouchShiftReference.Normalize("typo"), "An unknown value never relaxes the rule.");
+        }
         public static void ChecksCoverOriginAndOrientation()
         {
             var fields = new[] { Field("1", false, 30, -70, 60) };

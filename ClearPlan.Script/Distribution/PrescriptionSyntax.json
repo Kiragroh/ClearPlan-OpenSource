@@ -4,6 +4,7 @@
   "variationWords": ["maximal", "max"],
   "ignoredWords": [],
   "metricNames": { "MLD": "Dmean", "MHD": "Dmean" },
+  "structureNames": {},
   "unitForBareV": "",
   "unitForBareD": "",
   "organLimitNeedsOperator": false,

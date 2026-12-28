@@ -136,7 +136,7 @@ namespace ClearPlan.Review
                     Status = ReviewStatusCodes.NotEvaluated, Severity = ReviewSeverityCodes.Warning, Unit = ReviewUnitCodes.Text,
                     Message = checkSelection.Message, ObservedValue = "unavailable", ExpectedValue = "Valid inclusion configuration" });
             // Setup findings are advisory and independent of the legacy check selection.
-            snapshot.TreatmentSetup = EsapiTreatmentSetupBuilder.Build(source.ActivePlanningItem.PlanningItemObject);
+            snapshot.TreatmentSetup = EsapiTreatmentSetupBuilder.Build(source.ActivePlanningItem.PlanningItemObject, settings.Paths.CouchShiftReference);
             snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
             var activeSum = source.ActivePlanningItem.PlanningItemObject as PlanSum;
             if (activeSum != null)

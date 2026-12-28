@@ -26,6 +26,8 @@ namespace ClearPlan.Core.Review
     public sealed class PrescriptionGoal
     {
         public string Structure { get; set; }
+        /// <summary>Name to look for in the plan; differs from <see cref="Structure"/> only by a local organ name.</summary>
+        public string PlanStructure { get; set; }
         public bool IsTarget { get; set; }
         public string Priority { get; set; }
         public GoalMetric Metric { get; set; }
@@ -37,6 +39,7 @@ namespace ClearPlan.Core.Review
         public string Wording { get; set; }
         public string Unclear { get; set; }
         internal string Level { get; set; }
+        internal PrescriptionGoal For(string planStructure) { var copy = (PrescriptionGoal)MemberwiseClone(); copy.PlanStructure = planStructure; return copy; }
     }
 
     /// <summary>
@@ -57,7 +60,11 @@ namespace ClearPlan.Core.Review
             var result = new List<PrescriptionGoal>();
             foreach (var group in read.GroupBy(goal => goal.Unclear != null ? Guid.NewGuid().ToString() :
                 string.Join("|", (goal.Structure ?? string.Empty).ToUpperInvariant(), goal.Metric.Key, goal.Unit, Direction(goal.Comparator))))
-                result.Add(Combine(group.ToList()));
+            {
+                PrescriptionGoal goal = Combine(group.ToList());
+                // A local name can stand for several structures, e.g. both lenses; the limit then holds for each of them.
+                result.AddRange(syntax.PlanStructures(goal.Structure).Select(goal.For));
+            }
             return result;
         }
 
@@ -101,13 +108,15 @@ namespace ClearPlan.Core.Review
         private static PrescriptionGoal ReadOne(PrescriptionLimit source, PrescriptionSyntax syntax)
         {
             string structure = (source.Structure ?? string.Empty).Trim();
+            string nameLevel = null;
+            if (!source.IsTarget) structure = StripNameLevel(structure, syntax, out nameLevel);
             Match priority = Regex.Match(structure, @"\s*\((\d+)\)$");
             string first = Join(source.Value1, source.Unit1), second = Join(source.Value2, source.Unit2);
             var goal = new PrescriptionGoal
             {
                 Structure = priority.Success ? structure.Substring(0, priority.Index) : structure,
                 Priority = priority.Success ? ReviewGoalPresentation.PriorityLabel(priority.Groups[1].Value) : null,
-                IsTarget = source.IsTarget, Unit = ReviewUnitCodes.Text
+                IsTarget = source.IsTarget, Unit = ReviewUnitCodes.Text, Level = nameLevel
             };
             string type = source.Type ?? string.Empty;
             goal.Wording = string.Join(" · ", new[] { TypeWording(type), first, second }.Where(text => text.Length > 0));
@@ -165,7 +174,7 @@ namespace ClearPlan.Core.Review
                     metric = GoalMetric.Dose(volume, volumeUnit);
                 }
             }
-            goal.Level = level ?? trailing;
+            goal.Level = level ?? trailing ?? goal.Level;
             // Free-text organ limits are written without a sign and always mean "at most". For targets either is possible.
             string explicitOperator, unit; double value;
             if ((source.IsTarget || syntax.OrganLimitNeedsOperator) && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))
@@ -205,6 +214,14 @@ namespace ClearPlan.Core.Review
             if (!match.Success) return text;
             level = syntax.VariationWords.Contains(match.Groups["level"].Value, StringComparer.OrdinalIgnoreCase) ? Maximal : Optimal;
             return match.Groups["metric"].Value;
+        }
+
+        /// <summary>"Bladder (2) optimal": the level stands behind the organ. It must be a word of its own.</summary>
+        private static string StripNameLevel(string text, PrescriptionSyntax syntax, out string level)
+        {
+            string name = StripLevel(text, syntax, out level);
+            if (level == null || name.Length > 0 && Regex.IsMatch(text.Substring(name.Length), @"^[\s(]")) return name;
+            level = null; return text;
         }
 
         private static bool TryLimit(string text, out string comparator, out double value, out string unit)
@@ -309,7 +326,7 @@ namespace ClearPlan.Core.Review
             foreach (PrescriptionGoal goal in goals ?? Enumerable.Empty<PrescriptionGoal>())
             {
                 string number = (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
-                string structure = context.ResolveStructure == null ? null : context.ResolveStructure(goal.Structure);
+                string structure = context.ResolveStructure == null ? null : context.ResolveStructure(goal.PlanStructure ?? goal.Structure);
                 string blocked = goal.Unclear != null ? "In der Verschreibung nicht eindeutig: " + goal.Unclear + "."
                     : string.IsNullOrWhiteSpace(structure) ? "Keiner Struktur des Plans eindeutig zugeordnet."
                     : !context.DoseValid ? "Keine gültige Dosis im Plan."
@@ -323,7 +340,7 @@ namespace ClearPlan.Core.Review
                 string wording = Safe(goal.Wording, "Vorgabe " + number);
                 rows.Add(new ReviewPqmRow
                 {
-                    StableId = ClinicalReviewValueMapper.CreateUniqueStableId(StableIdPrefix + goal.Structure + "-" +
+                    StableId = ClinicalReviewValueMapper.CreateUniqueStableId(StableIdPrefix + (goal.PlanStructure ?? goal.Structure) + "-" +
                         (goal.Metric == null ? wording : goal.Metric.Key + "-" + goal.Unit + "-" + (PrescriptionGoalReader.Direction(goal.Comparator) == ">" ? "min" : "max")),
                         StableIdPrefix + number, used),
                     TemplateCode = "RX-" + number,

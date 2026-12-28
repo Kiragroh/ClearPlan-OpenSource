@@ -11,7 +11,7 @@ namespace ClearPlan.Presentation.ViewModels
     public sealed class PrescriptionSyntaxEditorViewModel : INotifyPropertyChanged
     {
         private readonly string original;
-        private string goalWords, variationWords, ignoredWords, metricNames, unitForBareV, unitForBareD, rewrites, testValue1 = "V20Gy", testValue2 = "30 % (max.)";
+        private string goalWords, variationWords, ignoredWords, metricNames, structureNames, unitForBareV, unitForBareD, rewrites, testValue1 = "V20Gy", testValue2 = "30 % (max.)";
         private bool organLimitNeedsOperator;
 
         public PrescriptionSyntaxEditorViewModel(PrescriptionSyntax syntax, string message = null)
@@ -19,6 +19,7 @@ namespace ClearPlan.Presentation.ViewModels
             syntax = (syntax ?? PrescriptionSyntax.Default()).Clone(); syntax.Validate();
             goalWords = string.Join(", ", syntax.GoalWords); variationWords = string.Join(", ", syntax.VariationWords); ignoredWords = string.Join(", ", syntax.IgnoredWords);
             metricNames = string.Join(Environment.NewLine, syntax.MetricNames.Select(pair => pair.Key + " = " + pair.Value));
+            structureNames = string.Join(Environment.NewLine, syntax.StructureNames.Select(pair => pair.Key + " = " + pair.Value));
             unitForBareV = syntax.UnitForBareV; unitForBareD = syntax.UnitForBareD; organLimitNeedsOperator = syntax.OrganLimitNeedsOperator;
             rewrites = string.Join(Environment.NewLine, syntax.Rewrites.Select(rule => rule.Pattern + " => " + rule.Replacement));
             original = syntax.ToJson(); LoadMessage = ReviewLanguage.Text(message);
@@ -29,6 +30,8 @@ namespace ClearPlan.Presentation.ViewModels
         public string IgnoredWords { get { return ignoredWords; } set { Set(ref ignoredWords, value); } }
         /// <summary>One "name = metric" per line.</summary>
         public string MetricNames { get { return metricNames; } set { Set(ref metricNames, value); } }
+        /// <summary>One "name = structure, structure" per line.</summary>
+        public string StructureNames { get { return structureNames; } set { Set(ref structureNames, value); } }
         public string UnitForBareV { get { return unitForBareV; } set { Set(ref unitForBareV, value); } }
         public string UnitForBareD { get { return unitForBareD; } set { Set(ref unitForBareD, value); } }
         public bool OrganLimitNeedsOperator { get { return organLimitNeedsOperator; } set { organLimitNeedsOperator = value; Refresh(); } }
@@ -56,6 +59,7 @@ namespace ClearPlan.Presentation.ViewModels
             var syntax = new PrescriptionSyntax { SchemaVersion = 1, GoalWords = Words(goalWords), VariationWords = Words(variationWords), IgnoredWords = Words(ignoredWords),
                 UnitForBareV = unitForBareV, UnitForBareD = unitForBareD, OrganLimitNeedsOperator = organLimitNeedsOperator };
             foreach (var pair in Pairs(metricNames, "=")) syntax.MetricNames[pair.Key] = pair.Value;
+            foreach (var pair in Pairs(structureNames, "=")) syntax.StructureNames[pair.Key] = pair.Value;
             foreach (var pair in Pairs(rewrites, "=>")) syntax.Rewrites.Add(new PrescriptionRewrite { Pattern = pair.Key, Replacement = pair.Value });
             syntax.Validate();
             return syntax;

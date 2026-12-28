@@ -1,4 +1,10 @@
 {
+  "Eigene Organnamen": "Local organ names",
+  "Je Zeile Name = Struktur im Plan. Bei mehreren gilt die Grenze für jede. Beispiel: Lens = Lens_L, Lens_R": "One name = plan structure per line. With several, the limit holds for each. Example: Lens = Lens_L, Lens_R",
+  "Schreibweise der Verschreibung: Jeder Organname braucht genau eine Zeile mit mindestens einer Struktur.": "Prescription wording: each organ name needs exactly one line with at least one structure.",
+  "Tischverschiebung ist in den Einstellungen ausgeschaltet.": "The couch shift is switched off in the settings.",
+  "Kein Benutzerursprung gesetzt. Die Tischverschiebung gilt laut Einstellung ab dem DICOM-Ursprung des CT.": "No user origin is set. By local setting the couch shift starts from the DICOM origin of the CT.",
+  "Ein gesetzter Benutzerursprung hat immer Vorrang. Der DICOM-Ursprung passt nur, wenn die Laser vor Ort darauf eingestellt sind.": "A user origin that is set always takes precedence. The DICOM origin fits only where the local lasers are set to it.",
   "Lokale, reproduzierbare Demonstration": "Local, reproducible demonstration",
   "Szenario": "Scenario",
   "Benutzerursprung im CT nicht gesetzt; die Verschiebung wird nicht berechnet.": "User origin not set in the CT; the shift is not calculated.",

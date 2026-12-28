@@ -17,7 +17,8 @@ namespace ClearPlan.Presentation.ViewModels
         public CouchShiftViewModel(ReviewTreatmentSetup setup) { this.setup = setup; }
 
         public bool Available { get { return setup != null && setup.Status == ReviewStatusCodes.Available && setup.Shifts.Count > 0; } }
-        public string Message { get { return Available ? CouchShiftText.Hint() : CouchShiftText.Unavailable(setup); } }
+        public System.Windows.Visibility CardVisibility { get { return setup != null && setup.ShiftHidden ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible; } }
+        public string Message { get { return Available ? CouchShiftText.Hint(setup) : CouchShiftText.Unavailable(setup); } }
         public string Orientation { get { return setup == null ? string.Empty : CouchShiftText.Orientation(setup.TreatmentOrientation); } }
 
         public IList<CouchShiftIsocenter> Isocenters

@@ -44,6 +44,13 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(Ddl(data).Contains("Tischverschiebung nicht verfügbar"), "Older snapshots say so instead of leaving the section out silently.");
         }
 
+        public static void SwitchedOffShiftLeavesTheReport()
+        {
+            var data = Create("de");
+            data.TreatmentSetup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", false, null, new[] { new CouchShiftField { Id = "Arc 1", IsocenterMm = new double[] { 1, 2, 3 } } }, CouchShiftReference.Off);
+            string ddl = Ddl(data);
+            TestAssert.False(ddl.Contains("Tischverschiebung"), "Switched off means no section and no excuse."); TestAssert.True(ddl.Contains("Dosisverordnung"));
+        }
         public static void TablesArePlainAndStatusNeedsNoFill()
         {
             var document = Document(Create("de"));

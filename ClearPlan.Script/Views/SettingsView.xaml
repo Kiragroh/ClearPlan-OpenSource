@@ -338,6 +338,18 @@
 
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
+                    <ComboBox ItemsSource="{Binding CouchShiftReferences, Mode=OneWay}" SelectedValue="{Binding CouchShiftReference, Mode=TwoWay}"
+                              SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="300" HorizontalAlignment="Left"
+                              AutomationProperties.Name="{lang:Translate Value='Tischverschiebung'}"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#64748B"
+                               Text="{lang:Translate Value='Ein gesetzter Benutzerursprung hat immer Vorrang. Der DICOM-Ursprung passt nur, wenn die Laser vor Ort darauf eingestellt sind.'}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
                     <TextBlock Text="{lang:Translate Value='Datenschutz'}" FontSize="17" FontWeight="SemiBold"
                                Foreground="#1E3A8A" Margin="0,0,0,10"/>
                     <CheckBox Margin="0,3" Content="{lang:Translate Value='Patientenkennungen protokollieren'}"
@@ -399,6 +411,9 @@
                         <TextBlock Text="{lang:Translate Value='Eigene Namen für Messgrößen'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
                         <TextBox Text="{Binding MetricNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AcceptsReturn="True" MinHeight="64" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{lang:Translate Value='Eigene Namen für Messgrößen'}"/>
                         <TextBlock Text="{lang:Translate Value='Je Zeile Name = Messgröße. Beispiel: MLD = Dmean'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <TextBlock Text="{lang:Translate Value='Eigene Organnamen'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding StructureNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AcceptsReturn="True" MinHeight="64" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{lang:Translate Value='Eigene Organnamen'}"/>
+                        <TextBlock Text="{lang:Translate Value='Je Zeile Name = Struktur im Plan. Bei mehreren gilt die Grenze für jede. Beispiel: Lens = Lens_L, Lens_R'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
                         <WrapPanel Margin="0,12,0,0">
                             <TextBlock Text="{lang:Translate Value='V20 ohne Einheit bedeutet'}" Style="{StaticResource SettingsLabel}" Margin="0,0,8,6"/>
                             <ComboBox ItemsSource="{Binding UnitsForV, Mode=OneWay}" SelectedValue="{Binding UnitForBareV, Mode=TwoWay}" SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="130" Margin="0,0,24,6" AutomationProperties.Name="{lang:Translate Value='V20 ohne Einheit bedeutet'}"/>

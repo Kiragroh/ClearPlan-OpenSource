@@ -14,9 +14,9 @@ namespace ClearPlan.Core.Tests
             var editor = new PrescriptionSyntaxEditorViewModel(PrescriptionSyntax.Default());
             TestAssert.Equal("optimal, opt, aim", editor.GoalWords); TestAssert.True(editor.MetricNames.Contains("MLD = Dmean"));
             TestAssert.Equal(PrescriptionSyntax.Default().ToJson(), editor.ToJson()); TestAssert.False(editor.IsDirty);
-            editor.GoalWords = "opt.; Ziel"; editor.UnitForBareV = "Gy"; editor.Rewrites = "^(\\d+) => D$1%\n"; TestAssert.True(editor.IsDirty);
+            editor.GoalWords = "opt.; Ziel"; editor.StructureNames = "Lens = Lens_L, Lens_R"; editor.UnitForBareV = "Gy"; editor.Rewrites = "^(\\d+) => D$1%\n"; TestAssert.True(editor.IsDirty);
             var saved = PrescriptionSyntax.Parse(editor.ToJson());
-            TestAssert.Equal("opt|Ziel", string.Join("|", saved.GoalWords)); TestAssert.Equal("Gy", saved.UnitForBareV); TestAssert.Equal("D$1%", saved.Rewrites[0].Replacement);
+            TestAssert.Equal("opt|Ziel", string.Join("|", saved.GoalWords)); TestAssert.Equal("Gy", saved.UnitForBareV); TestAssert.Equal("D$1%", saved.Rewrites[0].Replacement); TestAssert.Equal("Lens_L, Lens_R", saved.StructureNames["Lens"]);
         }
 
         public static void TestFieldFollowsTheUnsavedForm()

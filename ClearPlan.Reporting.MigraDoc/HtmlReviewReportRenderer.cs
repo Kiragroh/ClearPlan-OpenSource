@@ -211,16 +211,17 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             var setup = document.TreatmentSetup;
             var plan = Rows(document.Plans).FirstOrDefault() ?? new ReviewReportPlanRow();
-            Section(html, "setup", "Couch shift");
+            bool hidden = setup != null && setup.ShiftHidden;
+            Section(html, "setup", hidden ? "Patient and plan" : "Couch shift");
             html.Append("<dl class=\"pairs\">");
             foreach (var pair in ReportPdf.PatientPairs(document, plan, setup).Concat(ReportPdf.PrescriptionPairs(plan, setup)).Skip(2))
                 html.Append("<div><dt>").Append(E(pair.Key)).Append("</dt><dd>").Append(E(pair.Value)).Append("</dd></div>");
             html.Append("</dl>");
             string unavailable = ReportPdf.CouchShiftUnavailable(setup);
-            if (unavailable != null) Paragraph(html, unavailable, "empty");
+            if (unavailable != null) { if (!hidden) Paragraph(html, unavailable, "empty"); }
             else
             {
-                Paragraph(html, ReportPdf.CouchShiftHint(), "check-first");
+                Paragraph(html, CouchShiftText.Hint(setup), "check-first");
                 Paragraph(html, ReportPdf.CouchShiftOrigin(setup), "note");
                 foreach (var shift in setup.Shifts)
                 {
