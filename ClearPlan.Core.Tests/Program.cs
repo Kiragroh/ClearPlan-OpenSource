@@ -332,6 +332,7 @@ namespace ClearPlan.Core.Tests
                 new TestCase("GantryHead.View", GantryHeadTests.PictureLooksAtTheFrontOfTheHead),
                 new TestCase("GantryHead.Print", GantryHeadTests.PictureTextIsReadableInPrint),
                 new TestCase("GantryHead.Ring", GantryHeadTests.RingPictureHasNoHead),
+                new TestCase("GantryHead.Labels", GantryHeadTests.LabelsStayReadableAtAShortDistance),
                 new TestCase("GantryHead.ArmBody", GantryHeadTests.ArmIsAClosedBodyBehindTheHead),
                 new TestCase("GantryHead.ArmPicture", GantryHeadTests.PictureShowsTheArmOnlyWithARotatedCouch),
                 new TestCase("GantryHead.ArmReport", GantryHeadTests.ReportNamesTheArmAsNotCalculated),

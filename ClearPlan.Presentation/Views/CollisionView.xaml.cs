@@ -386,20 +386,26 @@ namespace ClearPlan.Presentation.Views
             Point isoPoint = at(iso), frontPoint = at(iso + axis * front), centerPoint = at(iso + axis * center);
             HeadOverlay.Children.Add(new System.Windows.Shapes.Line { Tag = "axis", X1 = isoPoint.X, Y1 = isoPoint.Y, X2 = frontPoint.X, Y2 = frontPoint.Y,
                 Stroke = AxisLegend.Foreground, StrokeThickness = line * 0.8, StrokeDashArray = new DoubleCollection { 4, 3 } });
-            PlaceLabel(ClearPlan.Core.Localization.ReviewLanguage.Text("Gantry-Kopf"), Brushes.White, font, centerPoint, new Vector(0, 0), width, height);
-            if (ShowsArm(pose))
+            DrawDistance(pose, sphere, at, isoPoint, frontPoint, font, line, width, height);
+            // The names give way to the distance: first the center of the head, then places around it.
+            var outward = centerPoint - isoPoint; if (outward.Length < 1e-6) outward = new Vector(0, -1); outward.Normalize(); var beside = new Vector(-outward.Y, outward.X);
+            var places = new List<Point> { centerPoint };
+            foreach (double k in new[] { 2.5, 4, 6, 8 }) foreach (var v in new[] { outward, beside, -beside, outward + beside, outward - beside }) places.Add(centerPoint + v * font * k);
+            PlaceFree(ClearPlan.Core.Localization.ReviewLanguage.Text("Gantry-Kopf"), Brushes.White, font, places, width, height);
+            if (!ShowsArm(pose)) return;
+            // On the arm, inside the picture and as far as possible from head and patient.
+            var toHead = RoomDirection(pose); var across = Vector3D.CrossProduct(toHead, new Vector3D(0, 0, 1)); var spots = new List<Point>();
+            foreach (double w in new[] { -300d, 0, 300 })
             {
-                // On the arm, inside the picture and as far as possible from head and patient.
-                var toHead = RoomDirection(pose); var across = Vector3D.CrossProduct(toHead, new Vector3D(0, 0, 1)); var spots = new List<Point>();
-                foreach (double w in new[] { -300d, 0, 300 })
-                {
-                    foreach (double z in new[] { -250d, 100, 450, 850 }) spots.Add(project(iso + toHead * (HeadReach() + 170) + new Vector3D(0, 0, z) + across * w));
-                    foreach (double back in new[] { -600d, -300, 300 }) spots.Add(project(iso + toHead * back + new Vector3D(0, 0, 850) + across * w));
-                }
-                var inside = spots.Where(s => s.X > font * 2 && s.X < width - font * 2 && s.Y > font && s.Y < height - font).ToList();
-                if (inside.Count > 0)
-                    PlaceLabel("Arm", ArmLegend.Foreground, font, inside.OrderByDescending(s => Math.Min((s - centerPoint).Length, Math.Min((s - isoPoint).Length, (s - frontPoint).Length))).First(), new Vector(0, 0), width, height);
+                foreach (double z in new[] { -250d, 100, 450, 850 }) spots.Add(project(iso + toHead * (HeadReach() + 170) + new Vector3D(0, 0, z) + across * w));
+                foreach (double back in new[] { -600d, -300, 300 }) spots.Add(project(iso + toHead * back + new Vector3D(0, 0, 850) + across * w));
             }
+            var inside = spots.Where(s => s.X > font * 2 && s.X < width - font * 2 && s.Y > font && s.Y < height - font)
+                .OrderByDescending(s => Math.Min((s - centerPoint).Length, Math.Min((s - isoPoint).Length, (s - frontPoint).Length))).ToList();
+            if (inside.Count > 0) PlaceFree("Arm", ArmLegend.Foreground, font, inside, width, height);
+        }
+        private void DrawDistance(CollisionPose pose, bool sphere, Func<Point3D, Point> at, Point isoPoint, Point frontPoint, double font, double line, double width, double height)
+        {
             var frame = model.SelectedFrame; double? minimum = frame == null || frame.Frame.RadialReview != null ? null : frame.MinimumDisplayedDistance;
             if (!minimum.HasValue || minimum.Value <= 0) return;
             ClosestApproach closest;
@@ -480,6 +486,21 @@ namespace ClearPlan.Presentation.Views
         {
             return model != null && pose != null && ((model.DeviceEnvelopeDrawable && model.Scene.Profile.Kind == "CArmSphere") ||
                 (model.SourceEnvelopeDrawable && model.Scene.SourceModel.Kind == "TrueBeamHeadSource"));
+        }
+        /// <summary>Uses the first place where the label covers neither another label nor an end of the distance line.</summary>
+        private void PlaceFree(string text, Brush color, double font, IList<Point> places, double width, double height)
+        {
+            var taken = HeadOverlay.Children.OfType<Border>().Select(b => new Rect(Canvas.GetLeft(b), Canvas.GetTop(b), b.DesiredSize.Width, b.DesiredSize.Height)).ToList();
+            taken.AddRange(HeadOverlay.Children.OfType<System.Windows.Shapes.Ellipse>().Select(e => new Rect(Canvas.GetLeft(e), Canvas.GetTop(e), e.Width, e.Height)));
+            foreach (var place in places)
+            {
+                PlaceLabel(text, color, font, place, new Vector(0, 0), width, height);
+                var label = (Border)HeadOverlay.Children[HeadOverlay.Children.Count - 1];
+                var box = new Rect(Canvas.GetLeft(label), Canvas.GetTop(label), label.DesiredSize.Width, label.DesiredSize.Height); box.Inflate(2, 2);
+                if (!taken.Any(box.IntersectsWith)) return;
+                HeadOverlay.Children.Remove(label);
+            }
+            PlaceLabel(text, color, font, places[0], new Vector(0, 0), width, height);
         }
         private void PlaceLabel(string text, Brush color, double font, Point anchor, Vector side, double width, double height)
         {
@@ -873,7 +894,7 @@ namespace ClearPlan.Presentation.Views
             }
             if(values.Count==0)return;
             double maximum=values.Max(v=>v.Item3);
-            ModulationLegend.Text="Radial bars: angular meterset · 0–"+maximum.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" MU/° · not MU/min";
+            ModulationLegend.Text=string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label("Radiale Striche: MU je Grad Gantrydrehung · 0–{0:0.##} MU/°", "Radial bars: MU per degree of gantry rotation · 0–{0:0.##} MU/°"), maximum);
             foreach(var interval in values)
             {
                 var a=interval.Item1;var b=interval.Item2;

@@ -193,10 +193,29 @@ namespace ClearPlan.Core.Tests
                 }
         }
 
-        private static CollisionView Draw(string kind, double angle, out byte[] picture, double couch = 0)
+        public static void LabelsStayReadableAtAShortDistance()
+        {
+            byte[] picture;
+            foreach (double couch in new[] { 0.0, 30, 330 })
+                foreach (double gantry in new[] { 0.0, 50, 130, 180, 230, 310 })
+                {
+                    var overlay = (Canvas)Draw("TrueBeamHeadSource", gantry, out picture, couch, 335).FindName("HeadOverlay");
+                    var labels = overlay.Children.OfType<Border>().ToList(); string place = " at gantry " + gantry + ", couch " + couch;
+                    TestAssert.True(labels.Count >= (couch == 0 ? 2 : 3), "Head, distance and arm are named" + place);
+                    var boxes = labels.Select(b => new System.Windows.Rect(Canvas.GetLeft(b), Canvas.GetTop(b), b.ActualWidth, b.ActualHeight)).ToList();
+                    for (int i = 0; i < boxes.Count; i++)
+                    {
+                        for (int j = 0; j < i; j++) TestAssert.False(boxes[i].IntersectsWith(boxes[j]), "Labels do not cover each other" + place);
+                        foreach (var dot in overlay.Children.OfType<System.Windows.Shapes.Ellipse>())
+                            TestAssert.False(boxes[i].Contains(new System.Windows.Point(Canvas.GetLeft(dot) + dot.Width / 2, Canvas.GetTop(dot) + dot.Height / 2)), "The distance line stays visible" + place);
+                    }
+                }
+        }
+
+        private static CollisionView Draw(string kind, double angle, out byte[] picture, double couch = 0, double bodyRadius = 0)
         {
             var snapshot = SyntheticScenarioFactory.Create("baseline-pass"); snapshot.Synthetic = false; // native-mode contract, synthetic surfaces
-            var scene = Scene(kind, angle, couch); scene.PlanKey = snapshot.ActivePlanKey;
+            var scene = Scene(kind, angle, couch, bodyRadius); scene.PlanKey = snapshot.ActivePlanKey;
             var model = new CollisionViewModel(snapshot); model.SetScene(scene, null, CollisionSweep.Evaluate(scene, CancellationToken.None));
             model.IncludeInReport = true;
             var view = new CollisionView { DataContext = model };
@@ -206,16 +225,22 @@ namespace ClearPlan.Core.Tests
             typeof(CollisionView).GetMethod("DrawScene", flags).Invoke(view, null); view.UpdateLayout();
             picture = model.IllustrationPng; TestAssert.NotNull(picture);
             string folder = Environment.GetEnvironmentVariable("CLEARPLAN_TEST_PICTURES");
-            if (!string.IsNullOrEmpty(folder)) File.WriteAllBytes(Path.Combine(folder, kind + "_" + angle + (couch == 0 ? "" : "_T" + couch) + "_" + ReviewLanguage.Code + ".png"), picture);
+            if (!string.IsNullOrEmpty(folder)) File.WriteAllBytes(Path.Combine(folder, kind + "_" + angle + (couch == 0 ? "" : "_T" + couch) + (bodyRadius == 0 ? "" : "_nah") + "_" + ReviewLanguage.Code + ".png"), picture);
             return view;
         }
 
-        internal static CollisionScene Scene(string kind, double angle, double couch = 0)
+        internal static CollisionScene Scene(string kind, double angle, double couch = 0, double bodyRadius = 0)
         {
             var scene = SyntheticCollisionFactory.Create("plan"); scene.Synthetic = false; scene.Profile = null; scene.NativeMachineId = "TEST";
             scene.PatientPosition = "HFS"; scene.NominalCoordinatesSupported = true; scene.SupportedCoordinates = true;
             // Fine triangles as in a real structure set: the reported lower bound then equals the drawn distance closely.
             foreach (var surface in scene.Surfaces) surface.Mesh = Refine(surface.Mesh, surface.Role == "Support" ? 6 : 2);
+            // A larger body leaves only a few centimeters to the head.
+            if (bodyRadius > 0) foreach (var surface in scene.Surfaces.Where(item => item.Role == "External"))
+            {
+                double wide = surface.Mesh.Vertices.Max(q => Math.Abs(q.X)), high = surface.Mesh.Vertices.Max(q => Math.Abs(q.Y));
+                surface.Mesh = new TargetMeshGeometry { TriangleIndices = surface.Mesh.TriangleIndices, Vertices = surface.Mesh.Vertices.Select(v => new BeamPoint3D(v.X * bodyRadius / wide, v.Y * bodyRadius / high, v.Z)).ToList() };
+            }
             double a = angle * Math.PI / 180, t = couch * Math.PI / 180;
             scene.Poses = new List<CollisionPose> { new CollisionPose { BeamId = "Field 1", GantryDegrees = angle, PatientSupportAngleDegrees = couch, Isocenter = new BeamPoint3D(0, 0, 0),
                 Source = new BeamPoint3D(1000 * Math.Sin(a) * Math.Cos(t), -1000 * Math.Cos(a), -1000 * Math.Sin(a) * Math.Sin(t)) } };
