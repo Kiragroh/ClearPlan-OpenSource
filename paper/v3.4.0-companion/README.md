@@ -44,8 +44,11 @@ limits.
 
 **Repeat with v3.6.0.** Version 3.6.0 adds a report for plan sums and an appointment preview. On the same
 day, it read both phantom plans in Eclipse, again with identical plan values and all 41 comparisons within
-the limits. The comparisons cover single plans, not plan sums. `native_comparison.csv` applies to all four
-versions.
+the limits. The comparisons cover single plans, not plan sums.
+
+**Repeat with v3.7.0.** Version 3.7.0 adds goals from the prescription, the couch shift and a new report
+layout. On December 28, 2026, it read both phantom plans in Eclipse, again with identical values and all 41
+comparisons within the limits. `native_comparison.csv` applies to all five versions.
 
 **CV threshold.** Since v3.4.0, CV20 includes tissue at exactly 20 Gy. The two CV20 comparisons in
 `native_comparison.csv` use this definition in ClearPlan and in the reference. In these phantoms no
