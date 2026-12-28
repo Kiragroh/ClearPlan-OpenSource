@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "capturedUtc": "2026-12-28T09:28:56Z",
-  "codeCommit": "d418246b8edbf3b0019fb5c5d75bb7725e60678c",
+  "capturedUtc": "2026-12-28T10:26:01Z",
+  "codeCommit": "2e49a52c6314280cc17ce4988c7a2d1d5bed1412",
   "language": "en",
   "method": "Actual WPF views rendered with RenderTargetBitmap at 192 DPI; no image retouching",
   "privacy": "Public synthetic scenario goal-sources only; no patients, credentials, or institutional network paths",
@@ -9,27 +9,31 @@
   "files": [
     {
       "path": "docs/images/gui/gui-ct-views.png",
-      "sha256": "b9ef1886723b9ddb13ca4eb97e98fa17d8b03b4e0515dbbb3b9d20c527f8b50a"
+      "sha256": "1c956870bf0e19ed9f7f1a8874a6ee51b4d3e9de04c46316aca23b389d9418f3"
     },
     {
       "path": "docs/images/gui/gui-dvh.png",
-      "sha256": "d2643a6f04b7cc8e77f362fbbe89104e68a5fb726afdfc61cebc7c47cf8c9821"
+      "sha256": "4a28bd0a82b5660fad30dfa59eb049254944d60d6cd3ef153f5f98edb64d7814"
     },
     {
       "path": "docs/images/gui/gui-goal-selection.png",
-      "sha256": "8be367ad588f236c38a3fc8e254c96d49b774981fcc5b48686e1abb9641db590"
+      "sha256": "bd2f1489052f8be1612a442a1de844d230b56905fee27ab0aaf4a273ce0c7077"
     },
     {
       "path": "docs/images/gui/gui-overview.png",
-      "sha256": "4ed35d75f247e43daa6fb959d4b1ee0fa6160c613acefe96e171dab283c4ee80"
+      "sha256": "e8e4c594ff9746f524d57f6bd85268cf22d4334175660a8e243b45913f335da3"
     },
     {
       "path": "docs/images/gui/gui-plancheck.png",
-      "sha256": "1e5b0521240cc1b3ce905cd7d4db9f438ee50b5aa99fed652960c01302835c1a"
+      "sha256": "485e912fbb2e26fa3892e21de1a1e42bf3a2c83973d929d0b3295887a86c3649"
     },
     {
       "path": "docs/images/gui/gui-prescription-wording.png",
       "sha256": "33e53c8e9cf0984a132d27296e1af82c62af2fe9ad556d9d2b49eba23bf9b25b"
+    },
+    {
+      "path": "docs/images/gui/gui-setup-field.png",
+      "sha256": "6143de3b34913104922a551b1d313a7891d1b4c00ccf9c6ed4dceadf7e2a8cad"
     }
   ]
 }
