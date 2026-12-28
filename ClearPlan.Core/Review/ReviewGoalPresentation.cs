@@ -15,19 +15,26 @@ namespace ClearPlan.Core.Review
     public static class ReviewGoalPresentation
     {
         public const string EclipseKind = "eclipse";
+        public const string PrescriptionKind = "prescription";
         public const string ConfiguredKind = "configured";
         public const string DefaultRuleKind = "default";
 
         /// <summary>Stored source label of rows read from Eclipse Clinical Goals.</summary>
         public const string EclipseSourceLabel = ReviewLogRecordBuilder.EclipseGoalSourcePrefix + ": im Plan hinterlegt";
 
+        /// <summary>Stored source label of limits read from the linked prescription.</summary>
+        public const string PrescriptionSourceLabel = ReviewLogRecordBuilder.PrescriptionGoalSourcePrefix + ": Vorgabe der verknüpften Verschreibung";
+
         public static string SourceKind(string sourceLabel, string stableId)
         {
+            if (!string.IsNullOrEmpty(stableId) && stableId.StartsWith(PrescriptionGoalRows.StableIdPrefix, StringComparison.Ordinal))
+                return PrescriptionKind;
             if (!string.IsNullOrEmpty(stableId) && stableId.StartsWith("eclipse-goal-", StringComparison.Ordinal))
                 return EclipseKind;
             switch (ReviewLogRecordBuilder.SourceKind(sourceLabel))
             {
                 case "eclipse_clinical_goal": return EclipseKind;
+                case "prescription_goal": return PrescriptionKind;
                 case "default_rule": return DefaultRuleKind;
                 default: return ConfiguredKind;
             }
@@ -35,7 +42,7 @@ namespace ClearPlan.Core.Review
 
         public static int SourceOrder(string kind)
         {
-            return kind == EclipseKind ? 0 : kind == ConfiguredKind ? 1 : 2;
+            return kind == EclipseKind ? 0 : kind == PrescriptionKind ? 1 : kind == ConfiguredKind ? 2 : 3;
         }
 
         /// <summary>Group caption. Names the kind of source only, never the configured free text (it may cite literature).</summary>
@@ -47,6 +54,10 @@ namespace ClearPlan.Core.Review
                     return ReviewLanguage.Label(
                         "Eclipse Clinical Goals des Plans · Ziel, Istwert und Bewertung unverändert aus Eclipse",
                         "Eclipse Clinical Goals of the plan · goal, achieved value and result taken unchanged from Eclipse");
+                case PrescriptionKind:
+                    return ReviewLanguage.Label(
+                        "Vorgaben der Verschreibung · von ClearPlan bewertet",
+                        "Prescription limits · evaluated by ClearPlan");
                 case DefaultRuleKind:
                     return ReviewLanguage.Label(
                         "ClearPlan-Standardregel · Abdeckung des Zielvolumens",
@@ -65,6 +76,7 @@ namespace ClearPlan.Core.Review
         public static string SourceShortName(string kind)
         {
             return kind == EclipseKind ? "Eclipse Clinical Goals"
+                : kind == PrescriptionKind ? "Verschreibung"
                 : kind == DefaultRuleKind ? "ClearPlan-Standardregel"
                 : "Konfiguration (RefDB)";
         }
@@ -104,7 +116,7 @@ namespace ClearPlan.Core.Review
                 ? number : int.MaxValue - 1;
         }
 
-        /// <summary>Stable order: Eclipse, configured goals, default rule; within a source by priority, else as supplied.</summary>
+        /// <summary>Stable order: Eclipse, prescription, configured goals, default rule; within a source by priority, else as supplied.</summary>
         public static List<T> Order<T>(IEnumerable<T> rows, Func<T, string> sourceLabel, Func<T, string> stableId, Func<T, string> priority)
         {
             return (rows ?? Enumerable.Empty<T>())

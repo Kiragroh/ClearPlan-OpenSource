@@ -28,6 +28,7 @@ namespace ClearPlan.Core.ReviewLog
     public static class ReviewLogRecordBuilder
     {
         public const string EclipseGoalSourcePrefix = "Eclipse Clinical Goals";
+        public const string PrescriptionGoalSourcePrefix = "ARIA-Verschreibung";
 
         public static ReviewLogRecord Build(ReviewSnapshot snapshot, ReviewLogContext context,
             ReviewLogPseudonymizer pseudonymizer, ReviewLogOptions options)
@@ -144,6 +145,7 @@ namespace ClearPlan.Core.ReviewLog
         {
             if (string.IsNullOrWhiteSpace(sourceLabel)) return "constraint_table";
             if (sourceLabel.StartsWith(EclipseGoalSourcePrefix, StringComparison.OrdinalIgnoreCase)) return "eclipse_clinical_goal";
+            if (sourceLabel.StartsWith(PrescriptionGoalSourcePrefix, StringComparison.OrdinalIgnoreCase)) return "prescription_goal";
             if (string.Equals(sourceLabel, UserTargetCoverageRule.SourceLabel, StringComparison.Ordinal)) return "default_rule";
             return "constraint_table";
         }

@@ -157,6 +157,10 @@
     <Compile Include="Review\ReviewPlanRow.cs" />
     <Compile Include="Review\ReviewPqmRow.cs" />
     <Compile Include="Review\ReviewGoalPresentation.cs" />
+    <Compile Include="Review\CouchShift.cs" />
+    <Compile Include="Review\GoalMetric.cs" />
+    <Compile Include="Review\PrescriptionGoals.cs" />
+    <Compile Include="Review\ReviewGoalSelection.cs" />
     <Compile Include="Review\ReviewSnapshot.cs" />
     <Compile Include="Review\CollisionReportBeam.cs" />
     <Compile Include="Review\ReviewComparison.cs" />

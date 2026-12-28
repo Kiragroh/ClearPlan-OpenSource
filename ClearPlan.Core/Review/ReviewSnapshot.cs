@@ -94,6 +94,9 @@ namespace ClearPlan.Core.Review
         public IsodoseDisplayConfiguration IsodoseDisplay { get; set; }
         [JsonProperty("isodoseDisplayMessage", Order = 22)]
         public string IsodoseDisplayMessage { get; set; }
+        /// <summary>Positioning and couch shift; omitted when the plan does not supply it.</summary>
+        [JsonProperty("treatmentSetup", Order = 23, NullValueHandling = NullValueHandling.Ignore)]
+        public ReviewTreatmentSetup TreatmentSetup { get; set; }
 
         // Private, detached patient surfaces and optional rendered illustration. Never in review JSON.
         [JsonIgnore] public Collision.CollisionScene CollisionScene { get; set; }

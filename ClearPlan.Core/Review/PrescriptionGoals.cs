@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace ClearPlan.Core.Review
+{
+    /// <summary>One limit exactly as the linked prescription stores it (all values are text there).</summary>
+    public sealed class PrescriptionLimit
+    {
+        public string Structure { get; set; }
+        public bool IsTarget { get; set; }
+        /// <summary>Name of the native constraint type, e.g. MaximumDose, MaximumDvhDose, FreeText.</summary>
+        public string Type { get; set; }
+        public string Value1 { get; set; }
+        public string Unit1 { get; set; }
+        public string Value2 { get; set; }
+        public string Unit2 { get; set; }
+        /// <summary>Total dose prescribed to this target; the reference of percent limits.</summary>
+        public double? TargetDoseGy { get; set; }
+    }
+
+    /// <summary>A prescription limit read as a goal. <see cref="Unclear"/> names why it cannot be evaluated.</summary>
+    public sealed class PrescriptionGoal
+    {
+        public string Structure { get; set; }
+        public bool IsTarget { get; set; }
+        public string Priority { get; set; }
+        public GoalMetric Metric { get; set; }
+        public string Comparator { get; set; }
+        public double? Goal { get; set; }
+        public double? Variation { get; set; }
+        public string Unit { get; set; }
+        public double? ReferenceDoseGy { get; set; }
+        public string Wording { get; set; }
+        public string Unclear { get; set; }
+        internal string Level { get; set; }
+    }
+
+    /// <summary>
+    /// Reads prescription limits as goals. Departments write "opt." and "max." limits as two rows of the same metric;
+    /// they become goal and tolerated variation. Whatever is not unambiguous keeps its wording and is never evaluated.
+    /// </summary>
+    public static class PrescriptionGoalReader
+    {
+        private const string Optimal = "opt";
+        private const string Maximal = "max";
+        private static readonly Regex Limit = new Regex(@"^(?<op><=|>=|<|>|≤|≥)?(?<value>\d+(?:[.,]\d+)?)(?<unit>cGy|Gy|%|ccm|cc|cm3|cm³)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex Sentence = new Regex(@"^(?<metric>[^<>≤≥]+?)\s*(?<limit>(?:<=|>=|<|>|≤|≥)\s*\d+(?:[.,]\d+)?\s*(?:cGy|Gy|%|ccm|cc|cm3|cm³)?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex LevelSuffix = new Regex(@"^(?<metric>.*?)\s*\(?\s*(?<level>optimal|opt|aim|maximal|max)\s*\.?\s*\)?\s*\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public static List<PrescriptionGoal> Read(IEnumerable<PrescriptionLimit> limits)
+        {
+            var read = (limits ?? Enumerable.Empty<PrescriptionLimit>()).Where(item => item != null).Select(ReadOne).ToList();
+            var result = new List<PrescriptionGoal>();
+            foreach (var group in read.GroupBy(goal => goal.Unclear != null ? Guid.NewGuid().ToString() :
+                string.Join("|", (goal.Structure ?? string.Empty).ToUpperInvariant(), goal.Metric.Key, goal.Unit, Direction(goal.Comparator))))
+                result.Add(Combine(group.ToList()));
+            return result;
+        }
+
+        internal static string Direction(string comparator)
+        { return string.IsNullOrEmpty(comparator) ? string.Empty : comparator[0] == '>' ? ">" : comparator[0] == '<' ? "<" : "="; }
+
+        private static PrescriptionGoal Combine(List<PrescriptionGoal> group)
+        {
+            PrescriptionGoal goal = group[0];
+            if (group.Count == 1) return goal;
+            goal.Wording = string.Join("; ", group.Select(item => item.Wording).Distinct());
+            goal.Priority = group.Select(item => item.Priority).FirstOrDefault(item => item != null);
+            bool lower = Direction(goal.Comparator) == ">";
+            var values = group.Select(item => item.Goal.Value).Distinct().OrderBy(value => lower ? -value : value).ToList();
+            var optimal = group.Where(item => item.Level == Optimal).Select(item => item.Goal.Value).Distinct().ToList();
+            var maximal = group.Where(item => item.Level == Maximal).Select(item => item.Goal.Value).Distinct().ToList();
+            if (values.Count > 2) return Refuse(goal, "mehr als zwei Grenzwerte für dieselbe Größe");
+            if (values.Count == 2 && (optimal.Count == 1 && optimal[0] != values[0] || maximal.Count == 1 && maximal[0] != values[1]))
+                return Refuse(goal, "optimaler und maximaler Grenzwert widersprechen sich");
+            goal.Goal = values[0];
+            goal.Variation = values.Count == 2 ? values[1] : (double?)null;
+            return goal;
+        }
+
+        private static PrescriptionGoal ReadOne(PrescriptionLimit source)
+        {
+            string structure = (source.Structure ?? string.Empty).Trim();
+            Match priority = Regex.Match(structure, @"\s*\((\d+)\)$");
+            string first = Join(source.Value1, source.Unit1), second = Join(source.Value2, source.Unit2);
+            var goal = new PrescriptionGoal
+            {
+                Structure = priority.Success ? structure.Substring(0, priority.Index) : structure,
+                Priority = priority.Success ? ReviewGoalPresentation.PriorityLabel(priority.Groups[1].Value) : null,
+                IsTarget = source.IsTarget, Unit = ReviewUnitCodes.Text
+            };
+            string type = source.Type ?? string.Empty;
+            goal.Wording = string.Join(" · ", new[] { TypeWording(type), first, second }.Where(text => text.Length > 0));
+            switch (type)
+            {
+                case "MaximumDose": return Typed(goal, source, GoalMetric.Simple(GoalMetric.Maximum), "<=", first);
+                case "MinimumDose": return Typed(goal, source, GoalMetric.Simple(GoalMetric.Minimum), ">=", first);
+                case "MaximumMeanDose": return Typed(goal, source, GoalMetric.Simple(GoalMetric.Mean), "<=", first);
+                case "MinimumMeanDose": return Typed(goal, source, GoalMetric.Simple(GoalMetric.Mean), ">=", first);
+                case "MaximumDvhDose": return DoseVolume(goal, source, "<=", first, second);
+                case "MinimumDvhDose": return DoseVolume(goal, source, ">=", first, second);
+                case "FreeText": return FreeText(goal, source, first, second);
+                default: return Refuse(goal, "Art der Vorgabe unbekannt");
+            }
+        }
+
+        /// <summary>Value 1 is the dose, value 2 the volume; swapped only when the units prove it.</summary>
+        private static PrescriptionGoal DoseVolume(PrescriptionGoal goal, PrescriptionLimit source, string comparator, string first, string second)
+        {
+            string comparatorText, volumeUnit; double volume;
+            string dose = first, amount = second;
+            if (IsVolume(first) || IsDose(second)) { dose = second; amount = first; }
+            if (!TryLimit(amount, out comparatorText, out volume, out volumeUnit) || (volumeUnit != ReviewUnitCodes.Percent && volumeUnit != ReviewUnitCodes.CubicCentimeter))
+                return Refuse(goal, "Volumenangabe nicht eindeutig");
+            return Typed(goal, source, GoalMetric.Dose(volume, volumeUnit), comparator, dose);
+        }
+
+        private static PrescriptionGoal FreeText(PrescriptionGoal goal, PrescriptionLimit source, string first, string second)
+        {
+            string metricText = first, limitText = second;
+            if (first.Length == 0 || second.Length == 0)
+            {
+                Match sentence = Sentence.Match(first.Length == 0 ? second : first);
+                if (!sentence.Success) return Refuse(goal, "Freitext");
+                metricText = sentence.Groups["metric"].Value; limitText = sentence.Groups["limit"].Value;
+            }
+            string level; GoalMetric metric;
+            if (!TryMetric(metricText, out metric, out level))
+            {
+                if (TryMetric(limitText, out metric, out level)) { string swap = metricText; metricText = limitText; limitText = swap; }
+                else
+                {
+                    // "30 %" next to "20 Gy": D30% <= 20 Gy and V20Gy <= 30 % are the same statement.
+                    string bare = StripLevel(metricText, out level), op, volumeUnit; double volume;
+                    if (IsDose(bare)) { string swap = bare; bare = StripLevel(limitText, out level); limitText = swap; }
+                    if (!IsDose(limitText) || !TryLimit(bare, out op, out volume, out volumeUnit) || op != null ||
+                        (volumeUnit != ReviewUnitCodes.Percent && volumeUnit != ReviewUnitCodes.CubicCentimeter))
+                        return Refuse(goal, "Freitext nicht eindeutig");
+                    metric = GoalMetric.Dose(volume, volumeUnit);
+                }
+            }
+            goal.Level = level;
+            // Free-text organ limits are written without a sign and always mean "at most". For targets either is possible.
+            string explicitOperator, unit; double value;
+            if (source.IsTarget && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))
+                return Refuse(goal, "Richtung der Vorgabe fehlt");
+            return Typed(goal, source, metric, "<=", limitText);
+        }
+
+        private static PrescriptionGoal Typed(PrescriptionGoal goal, PrescriptionLimit source, GoalMetric metric, string comparator, string limitText)
+        {
+            string explicitOperator, unit; double value;
+            if (!TryLimit(limitText, out explicitOperator, out value, out unit)) return Refuse(goal, "Grenzwert nicht lesbar");
+            if (unit == null) return Refuse(goal, "Einheit fehlt");
+            if (metric.ResultIsDose && unit == ReviewUnitCodes.CubicCentimeter || !metric.ResultIsDose && unit == ReviewUnitCodes.Gray)
+                return Refuse(goal, "Einheit passt nicht zur Größe");
+            if (metric.ResultIsDose && unit == ReviewUnitCodes.Percent || metric.Kind == GoalMetric.VolumeAtDose && metric.ParameterUnit == "%")
+            {
+                if (!source.IsTarget || !source.TargetDoseGy.HasValue || source.TargetDoseGy.Value <= 0) return Refuse(goal, "Bezugsdosis der Prozentangabe fehlt");
+                goal.ReferenceDoseGy = source.TargetDoseGy;
+            }
+            goal.Metric = metric; goal.Comparator = explicitOperator ?? comparator; goal.Goal = value; goal.Unit = unit;
+            return goal;
+        }
+
+        private static bool TryMetric(string text, out GoalMetric metric, out string level)
+        {
+            level = null;
+            // "Dmax" itself ends in "max"; read the plain metric first.
+            return GoalMetric.TryParse(text, out metric) || GoalMetric.TryParse(StripLevel(text, out level), out metric);
+        }
+
+        private static string StripLevel(string text, out string level)
+        {
+            Match match = LevelSuffix.Match(text ?? string.Empty);
+            level = null;
+            if (!match.Success) return text;
+            level = match.Groups["level"].Value.StartsWith("max", StringComparison.OrdinalIgnoreCase) ? Maximal : Optimal;
+            return match.Groups["metric"].Value;
+        }
+
+        private static bool TryLimit(string text, out string comparator, out double value, out string unit)
+        {
+            comparator = null; unit = null; value = 0;
+            Match match = Limit.Match(Regex.Replace(text ?? string.Empty, @"\s", string.Empty));
+            if (!match.Success || !double.TryParse(match.Groups["value"].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
+            if (match.Groups["op"].Success) comparator = match.Groups["op"].Value.Replace("≤", "<=").Replace("≥", ">=");
+            string raw = match.Groups["unit"].Value.ToLowerInvariant();
+            if (raw == "cgy") value /= 100.0;
+            unit = raw.Length == 0 ? null : raw == "%" ? ReviewUnitCodes.Percent : raw == "gy" || raw == "cgy" ? ReviewUnitCodes.Gray : ReviewUnitCodes.CubicCentimeter;
+            return true;
+        }
+
+        private static bool IsDose(string text) { string op, unit; double value; return TryLimit(text, out op, out value, out unit) && unit == ReviewUnitCodes.Gray; }
+        private static bool IsVolume(string text) { string op, unit; double value; return TryLimit(text, out op, out value, out unit) && unit == ReviewUnitCodes.CubicCentimeter; }
+        private static string Join(string value, string unit) { return ((value ?? string.Empty).Trim() + " " + (unit ?? string.Empty).Trim()).Trim(); }
+
+        private static string TypeWording(string type)
+        {
+            switch (type)
+            {
+                case "MaximumDose": return "Maximaldosis";
+                case "MinimumDose": return "Minimaldosis";
+                case "MaximumMeanDose": return "Mittlere Dosis höchstens";
+                case "MinimumMeanDose": return "Mittlere Dosis mindestens";
+                case "MaximumDvhDose": return "DVH-Dosis höchstens";
+                case "MinimumDvhDose": return "DVH-Dosis mindestens";
+                default: return string.Empty;
+            }
+        }
+
+        private static PrescriptionGoal Refuse(PrescriptionGoal goal, string reason)
+        {
+            goal.Unclear = reason; goal.Metric = null; goal.Goal = null; goal.Variation = null; goal.Unit = ReviewUnitCodes.Text; goal.Comparator = string.Empty;
+            goal.ReferenceDoseGy = null;
+            return goal;
+        }
+    }
+
+    /// <summary>What the plan supplies to evaluate prescription goals; keeps the rules testable without Eclipse.</summary>
+    public sealed class PrescriptionGoalContext
+    {
+        public string PrescriptionLabel { get; set; }
+        public int? PlanFractions { get; set; }
+        /// <summary>Null when the prescription levels name different fraction numbers.</summary>
+        public int? PrescriptionFractions { get; set; }
+        public bool DoseValid { get; set; }
+        /// <summary>Structure ID of the plan for a prescription name, or null when none or several match.</summary>
+        public Func<string, string> ResolveStructure { get; set; }
+        /// <summary>Achieved value in the unit of the goal, or null when unavailable.</summary>
+        public Func<string, PrescriptionGoal, double?> Measure { get; set; }
+        public IList<string> StructureOptions { get; set; }
+    }
+
+    public static class PrescriptionGoalRows
+    {
+        public const string StableIdPrefix = "rx-goal-";
+
+        /// <summary>A prescription entry shown by its wording only, because it could not be read as a goal.</summary>
+        public static bool IsWordingOnly(ReviewPqmRow row)
+        { return row != null && IsWordingOnly(row.StableId, row.Unit); }
+        public static bool IsWordingOnly(string stableId, string unit)
+        { return stableId != null && stableId.StartsWith(StableIdPrefix, StringComparison.Ordinal) && unit == ReviewUnitCodes.Text; }
+
+        public static List<ReviewPqmRow> Create(IEnumerable<PrescriptionGoal> goals, PrescriptionGoalContext context)
+        {
+            if (context == null) throw new ArgumentNullException("context");
+            var rows = new List<ReviewPqmRow>();
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PrescriptionGoal goal in goals ?? Enumerable.Empty<PrescriptionGoal>())
+            {
+                string number = (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
+                string structure = context.ResolveStructure == null ? null : context.ResolveStructure(goal.Structure);
+                string blocked = goal.Unclear != null ? "In der Verschreibung nicht eindeutig: " + goal.Unclear + "."
+                    : string.IsNullOrWhiteSpace(structure) ? "Keiner Struktur des Plans eindeutig zugeordnet."
+                    : !context.DoseValid ? "Keine gültige Dosis im Plan."
+                    : !context.PlanFractions.HasValue || context.PlanFractions != context.PrescriptionFractions
+                        ? "Fraktionszahl von Plan und Verschreibung stimmt nicht überein; der Grenzwert gilt für die ganze Verschreibung."
+                    : null;
+                double? achieved = blocked == null && context.Measure != null ? context.Measure(structure, goal) : null;
+                if (blocked == null && !achieved.HasValue) blocked = "Istwert nicht verfügbar.";
+                ReviewStatusAndSeverity status = blocked != null
+                    ? new ReviewStatusAndSeverity(ReviewStatusCodes.NotEvaluated, ReviewSeverityCodes.Info) : Judge(goal, achieved.Value);
+                string wording = Safe(goal.Wording, "Vorgabe " + number);
+                rows.Add(new ReviewPqmRow
+                {
+                    StableId = ClinicalReviewValueMapper.CreateUniqueStableId(StableIdPrefix + goal.Structure + "-" +
+                        (goal.Metric == null ? wording : goal.Metric.Key + "-" + goal.Unit + "-" + (PrescriptionGoalReader.Direction(goal.Comparator) == ">" ? "min" : "max")),
+                        StableIdPrefix + number, used),
+                    TemplateCode = "RX-" + number,
+                    TemplateStructure = Safe(goal.Structure, "Struktur " + number),
+                    ResolvedStructureId = structure ?? string.Empty,
+                    StructureOptions = string.IsNullOrWhiteSpace(structure) ? new List<string>() : new List<string> { structure },
+                    Objective = goal.Metric == null ? wording : goal.Metric.Key,
+                    Comparator = goal.Comparator ?? string.Empty, Goal = goal.Goal, Variation = goal.Variation, AchievedValue = achieved, Unit = goal.Unit,
+                    Status = status.Status, Severity = status.Severity, Priority = goal.Priority, ReferenceDoseGy = goal.ReferenceDoseGy,
+                    SourceLabel = ReviewGoalPresentation.PrescriptionSourceLabel,
+                    MappingDescription = string.IsNullOrWhiteSpace(structure) ? "Nicht zugeordnet"
+                        : string.Equals(structure, goal.Structure, StringComparison.OrdinalIgnoreCase) ? "Gleicher Name wie in der Verschreibung" : "Zuordnung über Alias",
+                    Explanation = Safe("Vorgabe der Verschreibung: " + wording + "." +
+                        (goal.ReferenceDoseGy.HasValue ? " Prozent der Zielvolumendosis " + goal.ReferenceDoseGy.Value.ToString("0.##", CultureInfo.InvariantCulture) + " Gy." : string.Empty) +
+                        (blocked == null ? string.Empty : " Nicht bewertet: " + blocked), "Vorgabe der Verschreibung.")
+                });
+            }
+            return rows;
+        }
+
+        private static ReviewStatusAndSeverity Judge(PrescriptionGoal goal, double achieved)
+        {
+            if (Meets(achieved, goal.Comparator, goal.Goal.Value)) return new ReviewStatusAndSeverity(ReviewStatusCodes.Pass, ReviewSeverityCodes.None);
+            return goal.Variation.HasValue && Meets(achieved, goal.Comparator, goal.Variation.Value)
+                ? new ReviewStatusAndSeverity(ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning)
+                : new ReviewStatusAndSeverity(ReviewStatusCodes.Fail, ReviewSeverityCodes.Error);
+        }
+
+        private static bool Meets(double achieved, string comparator, double limit)
+        {
+            switch (comparator)
+            {
+                case "<": return achieved < limit;
+                case "<=": return achieved <= limit;
+                case ">": return achieved > limit;
+                case ">=": return achieved >= limit;
+                default: return false;
+            }
+        }
+
+        // The publish-safe validation refuses anything that looks like a path, e.g. " /".
+        private static string Safe(string value, string fallback)
+        { return ClinicalReviewValueMapper.SanitizeClinicalLabel((value ?? string.Empty).Replace(" /", " ∕").Replace("\\", " "), fallback); }
+    }
+}
