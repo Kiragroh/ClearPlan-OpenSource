@@ -40,7 +40,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             string detail = (row.Explanation ?? "").ToLowerInvariant();
             if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return ReviewLanguage.Label("DVH nicht verfügbar.", "DVH unavailable.");
             if (!row.AchievedValue.HasValue) return ReviewLanguage.Label("Messwert nicht verfügbar.", "Measurement unavailable.");
-            if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Geltungsbereich des Ziels nicht bestätigt.", "Goal scope unconfirmed.");
+            if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Zieltabelle für diesen Plan noch nicht bestätigt; das geht in ClearPlan unter Ziele.", "Goal table not confirmed for this plan yet; confirm it in ClearPlan under Goals.");
             return ReviewLanguage.Label("Ziel nicht bewertet.", "Goal not assessed.");
         }
 
@@ -179,12 +179,17 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
 
         public static string CtSummary(ReviewPlanImage image)
         {
-            var viewport = PlanImageViewport.Calculate(image);
-            string summary = (viewport.HasIsocenter && image.CenteredOnSummedMaximum ? ReviewLanguage.Label("Auf das Maximum der Summendosis zentriert", "Centered on the highest summed dose") : viewport.HasIsocenter ? ReviewLanguage.Label("Auf das Isozentrum zentriert", "Isocenter-centered") : ReviewLanguage.Label("Isozentrum nicht verfügbar; auf das Bild zentriert", "Isocenter unavailable; image-centered")) +
+            var viewport = ClearPlan.Rendering.PlanImageRenderer.CalculateGuiViewport(image, true);
+            var margin = ClearPlan.Core.Settings.DisplayPreferences.Current.ZoomMarginMillimeters;
+            string summary = viewport.ZoomIsodosePercent.HasValue ? string.Format(CultureInfo.InvariantCulture, image.DosePlane != null && image.DosePlane.PrescriptionGy > 0 ? ReviewLanguage.Label("Ausschnitt: {2:0.#}-Gy-Isodose ({0:0.#} %) + {1:0} mm", "Frame: {2:0.#} Gy isodose ({0:0.#}%) + {1:0} mm") : ReviewLanguage.Label("Ausschnitt: {0:0.#}-%-Isodose + {1:0} mm", "Frame: {0:0.#}% isodose + {1:0} mm"),
+                    viewport.ZoomIsodosePercent.Value, margin, image.DosePlane == null ? 0 : image.DosePlane.PrescriptionGy * viewport.ZoomIsodosePercent.Value / 100) +
+                    (image.CenteredOnSummedMaximum ? ReviewLanguage.Label(" · Ebenen durch das Maximum der Summendosis", " · planes through the highest summed dose") : "") :
+                (viewport.HasIsocenter && image.CenteredOnSummedMaximum ? ReviewLanguage.Label("Auf das Maximum der Summendosis zentriert", "Centered on the highest summed dose") : viewport.HasIsocenter ? ReviewLanguage.Label("Auf das Isozentrum zentriert", "Isocenter-centered") : ReviewLanguage.Label("Isozentrum nicht verfügbar; auf das Bild zentriert", "Isocenter unavailable; image-centered"));
+            summary +=
                 string.Format(CultureInfo.InvariantCulture, " · FOV {0:0} mm", viewport.HalfExtentMillimeters * 2);
             var window = System.Text.RegularExpressions.Regex.Match(image.Caption ?? "", @"\bW\s*\d+(?:\.\d+)?\s*/\s*L\s*-?\d+(?:\.\d+)?\s*HU\b");
             if (window.Success) summary += " · " + window.Value;
-            if (viewport.UsesDoseRegion && image.DoseFocusRegion.CoverageLimited) summary += ReviewLanguage.Label(" · Dosisbereich durch die Bildabdeckung begrenzt", " · Dose extent coverage-limited");
+            if (!viewport.ZoomIsodosePercent.HasValue && viewport.UsesDoseRegion && image.DoseFocusRegion != null && image.DoseFocusRegion.CoverageLimited) summary += ReviewLanguage.Label(" · Dosisbereich durch die Bildabdeckung begrenzt", " · Dose extent coverage-limited");
             return summary + ".";
         }
 
@@ -220,7 +225,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
                 LeftOrientation = source.LeftOrientation, RightOrientation = source.RightOrientation,
                 TopOrientation = source.TopOrientation, BottomOrientation = source.BottomOrientation,
                 IsocenterPixelX = source.IsocenterPixelX, IsocenterPixelY = source.IsocenterPixelY,
-                OverlaySummary = source.OverlaySummary, CenteredOnSummedMaximum = source.CenteredOnSummedMaximum, DoseFocusRegion = source.DoseFocusRegion,
+                OverlaySummary = source.OverlaySummary, CenteredOnSummedMaximum = source.CenteredOnSummedMaximum, DoseFocusRegion = source.DoseFocusRegion, DosePlane = source.DosePlane,
                 // Only the display list is copied. Renderers do not modify detached pixels or paths.
                 Overlays = (source.Overlays ?? new List<ReviewImageOverlay>()).Where(overlay => overlay != null &&
                     (!string.Equals(overlay.Kind, "structure", StringComparison.OrdinalIgnoreCase) || !report.IsStructureHidden(overlay.Label))).ToList()

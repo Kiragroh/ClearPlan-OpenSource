@@ -7,12 +7,10 @@ namespace ClearPlan.Core.Tests
     {
         public static void SettingsDisplayBindingsKeepConfigurationContentRaw()
         {
-            string configuration = System.IO.File.ReadAllText(System.IO.Path.Combine("ClearPlan.Script", "Views", "ConfigurationWorkspaceView.xaml"));
+            string configuration = System.IO.File.ReadAllText(System.IO.Path.Combine("ClearPlan.Script", "Views", "ConfigurationOverviewView.xaml"));
             string settings = System.IO.File.ReadAllText(System.IO.Path.Combine("ClearPlan.Script", "Views", "SettingsView.xaml"));
-            TestAssert.True(configuration.Contains("Text=\"{lang:Translate Path=StateLabel}\""));
+            TestAssert.True(configuration.Contains("Text=\"{lang:Translate Path=State}\""));
             TestAssert.True(settings.Contains("Text=\"{lang:Translate Path=PlanCheckSelectionStatus}\""));
-            TestAssert.True(configuration.Contains("Text=\"{Binding EditorText, UpdateSourceTrigger=PropertyChanged}\""));
-            TestAssert.True(configuration.Contains("Text=\"{Binding ConfiguredPath, Mode=OneWay}\""));
             TestAssert.True(settings.Contains("Binding=\"{Binding CanonicalName, UpdateSourceTrigger=PropertyChanged}\""));
             string original = ClearPlan.Core.Localization.ReviewLanguage.Code;
             try
@@ -96,22 +94,22 @@ namespace ClearPlan.Core.Tests
                     report.LanguageCode = code;
                     string html = System.Net.WebUtility.HtmlDecode(new ClearPlan.Reporting.MigraDoc.HtmlReviewReportRenderer().Render(report));
                     TestAssert.True(html.Contains("<html lang=\"" + code + "\">"));
-                    TestAssert.True(html.Contains("<h1>Plan Quality Report</h1>"));
+                    TestAssert.True(html.Contains("<h1>Plan Report</h1>"));
                     TestAssert.True(html.Contains("<h2>" + (code == "en" ? "Clinical goals" : "Klinische Ziele") + "</h2>"));
                     TestAssert.True(html.Contains("<th scope=\"col\">" + (code == "en" ? "Message" : "Meldung") + "</th>"));
                     TestAssert.True(html.Contains("class=\"status pass\"><span class=\"glyph\" aria-hidden=\"true\">✔</span> " + (code == "en" ? "Met" : "Erfüllt") + "</span>"));
-                    TestAssert.True(html.Contains("class=\"status fail\"><span class=\"glyph\" aria-hidden=\"true\">✖</span> " + (code == "en" ? "Not met (major)" : "Nicht erfüllt (erheblich)") + "</span>"));
+                    TestAssert.True(html.Contains("class=\"status fail\"><span class=\"glyph\" aria-hidden=\"true\">✖</span> " + (code == "en" ? "Not met" : "Nicht erfüllt") + "</span>"));
                     AssertReportLanguageIdentities(html);
                     TestAssert.Equal(guiCode, ClearPlan.Core.Localization.ReviewLanguage.Code, "HTML scope must restore the GUI language.");
 
                     var create = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).GetMethod("CreateReviewReport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                     var document = (MigraDoc.DocumentObjectModel.Document)create.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { report });
                     string ddl = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
-                    TestAssert.Equal("Plan Quality Report", document.Info.Title);
+                    TestAssert.Equal("Plan Report", document.Info.Title);
                     TestAssert.True(ddl.Contains(code == "en" ? "Delivery and modulation summary" : "Applikations- und Modulationsübersicht"));
                     TestAssert.True(ddl.Contains(code == "en" ? "Field identifiers and names" : "Feldkennungen und -namen"));
                     TestAssert.True(ddl.Contains(code == "en" ? "Message" : "Meldung"));
-                    TestAssert.True(ddl.Contains(code == "en" ? "Not met (major)" : "Nicht erfüllt (erheblich)"));
+                    TestAssert.True(ddl.Contains(code == "en" ? "Not met" : "Nicht erfüllt") && ddl.Contains("Major"));
                     TestAssert.True(ddl.Contains("DEMO_Feld_Strukturen_ä_01"));
                     AssertReportLanguageIdentities(ddl);
                     TestAssert.Equal(guiCode, ClearPlan.Core.Localization.ReviewLanguage.Code, "PDF scope must restore the GUI language.");

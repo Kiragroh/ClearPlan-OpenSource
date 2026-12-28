@@ -8,6 +8,10 @@ namespace ClearPlan.Core.Review
         [JsonProperty("checkCode", Order = 0)]
         public string CheckCode { get; set; }
 
+        /// <summary>Lasting identifier of the check without repeat suffix; blank when CheckCode already is one.</summary>
+        [JsonProperty("checkId", Order = 0, NullValueHandling = NullValueHandling.Ignore)]
+        public string CheckId { get; set; }
+
         [JsonProperty("category", Order = 1)]
         public string Category { get; set; }
 

@@ -13,7 +13,7 @@ namespace ClearPlan.Rendering
     public static class PlanImageRenderer
     {
         private static readonly Color Background = Color.FromArgb(13, 24, 40);
-        private static readonly Color Orientation = Color.FromArgb(110, 205, 255);
+        private static Color Orientation { get { return ColorTranslator.FromHtml(ClearPlan.Core.Settings.ImageColors.Hex("section-marks")); } }
 
         public static IList<ReviewImageOverlay> IsodoseScale(ReviewPlanImage image)
         {
@@ -39,8 +39,7 @@ namespace ClearPlan.Rendering
         /// <summary>Margin beyond the outermost shown isodose for the GUI's tight frame.</summary>
         public const double GuiIsodoseMarginMillimeters = 10;
 
-        /// <summary>Native GUI frame: reference isodose (display preference, default 20 %) plus margin when
-        /// focused; reports use CalculateViewport.</summary>
+        /// <summary>Frame of the GUI and the report: reference isodose (display preference, default 30 %) plus margin when focused.</summary>
         public static PlanImageViewport CalculateGuiViewport(ReviewPlanImage image, bool focusIsocenter)
         {
             if (focusIsocenter)
@@ -67,7 +66,7 @@ namespace ClearPlan.Rendering
         }
 
         public static byte[] Render(ReviewPlanImage image, bool showStructures, bool showDose, bool focusIsocenter)
-        { return RenderFiltered(image, showStructures, showDose, focusIsocenter, null); }
+        { return RenderFiltered(image, showStructures, showDose, focusIsocenter, null, true, true); }
 
         public static byte[] RenderFiltered(ReviewPlanImage image, bool showStructures, bool showDose, bool focusIsocenter, IEnumerable<string> hiddenStructureIds)
         { return RenderFiltered(image, showStructures, showDose, focusIsocenter, hiddenStructureIds, true); }
@@ -152,15 +151,15 @@ namespace ClearPlan.Rendering
             using (var doseFont = new Font("Segoe UI", 11, FontStyle.Regular))
             using (var muted = new SolidBrush(Color.FromArgb(198, 213, 226)))
             {
-                graphics.DrawString("Isodoses  |  % Rx / Gy", heading, muted, 30, 719);
+                graphics.DrawString("Isodoses  |  Gy (% of plan dose)", heading, muted, 30, 719);
                 for (int i = 0; i < scale.Count; i++)
                 {
                     var level = scale[i]; float x = 30 + (i % 5) * 132, y = 744 + (i / 5) * 48;
                     Color color; try { color = ColorTranslator.FromHtml(level.ColorHex); } catch (Exception) { color = Color.White; }
                     using (var brush = new SolidBrush(color)) graphics.FillRectangle(brush, x, y, 120, 5);
                     double? percent = IsodoseDisplayConfiguration.PercentFor(level);
-                    graphics.DrawString(percent.HasValue ? percent.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "% Rx" : "Dose", value, Brushes.White, x, y + 7);
-                    graphics.DrawString(level.DoseGy.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Gy", doseFont, muted, x, y + 25);
+                    graphics.DrawString(level.DoseGy.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Gy", value, Brushes.White, x, y + 7);
+                    if (percent.HasValue) graphics.DrawString(percent.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "%", doseFont, muted, x, y + 25);
                 }
             }
         }

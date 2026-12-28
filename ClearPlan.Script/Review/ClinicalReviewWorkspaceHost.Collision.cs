@@ -34,6 +34,17 @@ namespace ClearPlan.Review
             CollisionTask = CaptureCollisionAsync();
         }
 
+        /// <summary>Clearance belongs to the normal report: calculate it now unless already done or switched off. Failure leaves the page without clearance.</summary>
+        internal async Task PrepareReportCollisionAsync(ClearPlan.Core.Review.ReviewSnapshot snapshot)
+        {
+            if (disposed || IsSyntheticDemo || ActiveItemIsPlanSum || CurrentViewModel == null || !CurrentViewModel.Collision.IncludeInReport || !CanExportCurrentSnapshot(snapshot)) return;
+            var running = CollisionTask;
+            if (running != null && !running.IsCompleted) { await running; return; }
+            if (CurrentViewModel.Collision.HasScene) return;
+            QueueCollision(false);
+            if (CollisionTask != null) await CollisionTask;
+        }
+
         private async Task WaitThenCaptureCollisionAsync(ReviewWorkspaceViewModel workspace)
         {
             collisionWaiting = true;

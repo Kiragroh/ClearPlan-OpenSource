@@ -40,11 +40,10 @@ Software tests are not evidence of clinical safety or effectiveness.
   and unvalidated, not feature-equivalent clinical support.
 
 See the [Interface gallery](docs/gui-gallery.md) for the review pages and the
-[actual Settings gallery](docs/settings-gallery.md) for editable defaults,
-constraint history, aliases, and check selection. These patient-free captures use
-the real WPF views with public configuration fixtures and labeled demo history.
+[Settings gallery](docs/settings-gallery.md) for editing, import, export, history,
+and colors. These captures show the real windows without patient data.
 
-![Actual English-language Settings view showing configurable check selection](docs/images/settings/settings-check-selection.png)
+![Settings overview with edit, import, export, and history for each area](docs/images/settings/settings-overview.png)
 
 ## Quick check on Windows
 

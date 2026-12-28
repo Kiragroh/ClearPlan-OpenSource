@@ -19,7 +19,7 @@ namespace ClearPlan.Core.Tests
             var property = vm.GetType().GetProperty("NominalDoseRateText");
             TestAssert.NotNull(property, "The nominal field setting must remain visible when control-point extraction is unavailable.");
             string label = (string)property.GetValue(vm, null);
-            TestAssert.True(label.Contains("600 MU/min") && label.Contains("Nominal"), "Label the field value as nominal, not delivered.");
+            TestAssert.True(label.Contains("600 MU/min") && (label.Contains("Einstellung") || label.Contains("Setting")) && !label.Contains("Mittel"), "A machine setting alone is labelled as such.");
             TestAssert.Equal(0, vm.DoseRatePlotModel.Series.Count, "Do not invent control-point indices when only the beam setting exists.");
         }
 

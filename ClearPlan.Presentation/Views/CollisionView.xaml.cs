@@ -266,7 +266,7 @@ namespace ClearPlan.Presentation.Views
                         TriangleIndices = new Int32Collection(surface.Mesh.TriangleIndices) };
                     mesh.Freeze(); surfaceMeshes.Add(surface, mesh);
                 }
-                Add(group, mesh, surface.Role == "External" ? Color.FromRgb(115, 198, 190) : Color.FromRgb(157, 177, 199));
+                Add(group, mesh, (Color)ColorConverter.ConvertFromString(ClearPlan.Core.Settings.ImageColors.Hex(surface.Role == "External" ? "body" : "couch")));
             }
             bool ring = (model.DeviceEnvelopeDrawable && model.Scene.Profile.Kind == "RingBore") ||
                 (model.SourceEnvelopeDrawable && model.Scene.SourceModel.Kind == "HalcyonBoreSource");

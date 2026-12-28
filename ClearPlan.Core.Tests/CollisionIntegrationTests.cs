@@ -110,12 +110,12 @@ namespace ClearPlan.Core.Tests
             model.StoreIllustration(new byte[] { 4, 5, 6 });
             TestAssert.Equal(null, snapshot.CollisionPreviewPng);
         }
-        public static void ReportIllustrationIsOptInAndDetached()
+        public static void ReportIllustrationCanBeSwitchedOffAndIsDetached()
         {
             var snapshot = ClearPlan.Core.Simulation.SyntheticScenarioFactory.Create("baseline-pass");
             var model = new ClearPlan.Presentation.ViewModels.CollisionViewModel(snapshot);
-            TestAssert.False(model.IncludeInReport);
-            model.ReloadCommand.Execute(null);
+            TestAssert.True(model.IncludeInReport, "The report shows clearance unless the user switches it off.");
+            model.IncludeInReport = false; model.ReloadCommand.Execute(null);
             TestAssert.True(model.HasScene);
             model.StoreIllustration(new byte[] { 1, 2, 3 });
             var mapper = new ClearPlan.Reporting.ReviewSnapshotReportMapper();

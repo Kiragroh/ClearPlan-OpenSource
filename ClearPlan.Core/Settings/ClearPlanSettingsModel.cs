@@ -35,6 +35,10 @@ namespace ClearPlan.Core.Settings
         public string ExcelWorkbookPath { get; set; }
         public string StructureAliasesJsonPath { get; set; }
         public bool IncludeInactiveTables { get; set; }
+
+        /// <summary>What assigns a goal table to a plan: Automatic (all details), Prescription, Fractions or CtProtocol.</summary>
+        [JsonConverter(typeof(StringEnumConverter))]
+        public ConstraintTableAssignment TableAssignment { get; set; }
     }
 
     public sealed class ClearPlanPathOptions

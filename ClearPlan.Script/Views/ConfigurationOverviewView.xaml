@@ -1,0 +1,40 @@
+<UserControl x:Class="ClearPlan.Views.ConfigurationOverviewView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:lang="clr-namespace:ClearPlan.Presentation.Localization;assembly=ClearPlan.Presentation">
+ <UserControl.Resources>
+  <BooleanToVisibilityConverter x:Key="VisibleIfTrue"/>
+  <Style x:Key="CardButton" TargetType="Button"><Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="6,0,0,0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CFC3DF"/><Setter Property="Foreground" Value="#4C2C74"/></Style>
+ </UserControl.Resources>
+ <DockPanel>
+  <StackPanel DockPanel.Dock="Top" Margin="20,16,20,4">
+   <TextBlock Text="{lang:Translate Value='Was möchtest du einstellen?'}" FontSize="21" FontWeight="SemiBold" Foreground="#3B2460"/>
+   <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="#475569" Text="{lang:Translate Value='Jeder Bereich hat sein eigenes Fenster. Beim Speichern prüft ClearPlan die Angaben und legt eine neue Version an. Der bisherige Stand bleibt im Verlauf und lässt sich zurückholen. Mit Export und Import kommen Einstellungen auf einen anderen Rechner.'}"/>
+   <TextBlock x:Name="StatusText" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4C2C74" AutomationProperties.LiveSetting="Polite"/>
+  </StackPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <ItemsControl x:Name="CardList" Margin="20,4,20,16">
+    <ItemsControl.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate>
+     <TextBlock Text="{lang:Translate Path=Name}" FontSize="15" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,14,0,6"/>
+    </DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ItemsControl.GroupStyle>
+    <ItemsControl.ItemTemplate><DataTemplate>
+     <Border Background="White" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,6">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="{lang:Translate Path=Title}" FontSize="14" FontWeight="SemiBold" Foreground="#172033"/>
+        <TextBlock Text="{lang:Translate Path=Description}" TextWrapping="Wrap" Foreground="#475569" Margin="0,2,0,2"/>
+        <TextBlock Text="{lang:Translate Path=State}" TextWrapping="Wrap" FontSize="12" Foreground="#6B4E95"/>
+       </StackPanel>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="{lang:Translate Value='Bearbeiten …'}" Click="EditClicked" Padding="14,6" Background="#5B3A8C" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+        <Button Content="{lang:Translate Value='Vorlage …'}" Click="TemplateClicked" Style="{StaticResource CardButton}" Visibility="{Binding HasTemplateFile, Converter={StaticResource VisibleIfTrue}}"/>
+        <Button Content="{lang:Translate Value='Import …'}" Click="ImportClicked" Style="{StaticResource CardButton}"/>
+        <Button Content="{lang:Translate Value='Export …'}" Click="ExportClicked" Style="{StaticResource CardButton}"/>
+        <Button Content="{lang:Translate Value='Verlauf …'}" Click="HistoryClicked" IsEnabled="{Binding HasHistory}" Style="{StaticResource CardButton}"/>
+       </StackPanel>
+      </Grid>
+     </Border>
+    </DataTemplate></ItemsControl.ItemTemplate>
+   </ItemsControl>
+  </ScrollViewer>
+ </DockPanel>
+</UserControl>

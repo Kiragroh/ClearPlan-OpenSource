@@ -69,7 +69,9 @@ namespace ClearPlan.Core.Tests
                 Field("1", false, 30, -70, 60), Field("2", false, 30.04, -70, 60), Field("CBCT", true, 30, -70, 60), Field("3", false, 30, -70, 160), Field("kV", true, 0, 0, 0)
             });
             TestAssert.Equal(3, setup.Shifts.Count); TestAssert.Equal(ReviewStatusCodes.Available, setup.Status);
-            TestAssert.Equal("1,2,CBCT", string.Join(",", setup.Shifts[0].FieldIds)); TestAssert.Equal("Iso 1", setup.Shifts[0].Label);
+            TestAssert.Equal("CBCT,1,2", string.Join(",", setup.Shifts[0].FieldIds)); TestAssert.Equal("Iso 1", setup.Shifts[0].Label);
+            var mixed = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, Origin, new[] { Field("S2", true, 30, -70, 60), Field("A10", false, 30, -70, 60), Field("S1", true, 30, -70, 60), Field("A2", false, 30, -70, 60) });
+            TestAssert.Equal("S1,S2,A2,A10", string.Join(",", mixed.Shifts[0].FieldIds), "Setup fields first, as in the field table, each group by name, whatever order Eclipse gives.");
             TestAssert.Equal<double?>(-13, setup.Shifts[1].LongitudinalCm); TestAssert.False(setup.Shifts[1].SetupFieldsOnly); TestAssert.True(setup.Shifts[2].SetupFieldsOnly);
         }
 

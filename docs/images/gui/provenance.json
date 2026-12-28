@@ -1,39 +1,40 @@
 {
   "schemaVersion": 1,
-  "capturedUtc": "2026-12-28T10:26:01Z",
-  "codeCommit": "2e49a52c6314280cc17ce4988c7a2d1d5bed1412",
+  "capturedUtc": "2026-12-28T12:19:08Z",
+  "codeBase": "ae036ac9b6beb7c65ab9b3522dc5e6502e32676f",
+  "codeState": "Rendered from the working tree of the commit that adds these files",
   "language": "en",
   "method": "Actual WPF views rendered with RenderTargetBitmap at 192 DPI; no image retouching",
-  "privacy": "Public synthetic scenario goal-sources only; no patients, credentials, or institutional network paths",
+  "privacy": "Public synthetic scenario goal-sources only (generated chest phantom); no patients, credentials, or institutional network paths",
   "interpretation": "Interface illustrations, not clinical validation",
   "files": [
     {
+      "path": "docs/images/gui/gui-beam.png",
+      "sha256": "f48250b4482054dde49893969df11058ca2eb7dd4b291de41f8daa6f2fb1b305"
+    },
+    {
       "path": "docs/images/gui/gui-ct-views.png",
-      "sha256": "1c956870bf0e19ed9f7f1a8874a6ee51b4d3e9de04c46316aca23b389d9418f3"
+      "sha256": "7c0b2a7ce42e98f5e5bc45ef2b00b6352410407ae909930879f8ef8829f93174"
     },
     {
       "path": "docs/images/gui/gui-dvh.png",
-      "sha256": "4a28bd0a82b5660fad30dfa59eb049254944d60d6cd3ef153f5f98edb64d7814"
+      "sha256": "f26c7210cae8137457b62a6ad6c25a690d55f171aa033bad1dafed484e000af6"
     },
     {
       "path": "docs/images/gui/gui-goal-selection.png",
-      "sha256": "bd2f1489052f8be1612a442a1de844d230b56905fee27ab0aaf4a273ce0c7077"
+      "sha256": "afed0b87cfe1a87f79702c261af5343e1aa73fc4b92c36ea72d769bdb9588565"
     },
     {
       "path": "docs/images/gui/gui-overview.png",
-      "sha256": "e8e4c594ff9746f524d57f6bd85268cf22d4334175660a8e243b45913f335da3"
+      "sha256": "7757785bbf1be9d7d719d1d1f68d281f737d06c9813c979538741abf6b2174e1"
     },
     {
       "path": "docs/images/gui/gui-plancheck.png",
-      "sha256": "485e912fbb2e26fa3892e21de1a1e42bf3a2c83973d929d0b3295887a86c3649"
-    },
-    {
-      "path": "docs/images/gui/gui-prescription-wording.png",
-      "sha256": "33e53c8e9cf0984a132d27296e1af82c62af2fe9ad556d9d2b49eba23bf9b25b"
+      "sha256": "840a6e4bbea6a65d3ece473e42522060a476e84c5dec5531b38f43782af85166"
     },
     {
       "path": "docs/images/gui/gui-setup-field.png",
-      "sha256": "6143de3b34913104922a551b1d313a7891d1b4c00ccf9c6ed4dceadf7e2a8cad"
+      "sha256": "e30d1b1636f1f085e2da2940a6664bbd2784355665ba22113ee9f056bafb98f7"
     }
   ]
 }

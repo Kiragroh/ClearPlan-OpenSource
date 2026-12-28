@@ -73,6 +73,9 @@ namespace ClearPlan.Helpers
             }
         }
 
+        private static string WithSource(string source, string message)
+        { return message != null && message.StartsWith(source, StringComparison.Ordinal) ? message : source + message; }
+
         private ConstraintCatalogLoadResult
             LoadConstraintCatalogWithNetworkBound()
         {
@@ -101,15 +104,17 @@ namespace ClearPlan.Helpers
                 ConstraintSourceMode.Excel,
                 source.ExcelWorkbookPath,
                 source.IncludeInactiveTables);
+            // RefDB is optional: without a path there is nothing to warn about.
+            if (excel.IsUsable && string.IsNullOrWhiteSpace(source.RefDbJsonPath)) return excel;
             if (excel.IsUsable)
             {
                 foreach (string warning in refDb.Warnings)
                 {
-                    excel.Warnings.Add("RefDB: " + warning);
+                    excel.Warnings.Add(WithSource("RefDB: ", warning));
                 }
                 foreach (string error in refDb.Errors)
                 {
-                    excel.Warnings.Add("RefDB: " + error);
+                    excel.Warnings.Add(WithSource("RefDB: ", error));
                 }
                 excel.Warnings.Add(
                     "RefDB nicht verfügbar oder nicht rechtzeitig erreichbar – Excel aktiv.");
@@ -122,19 +127,19 @@ namespace ClearPlan.Helpers
             };
             foreach (string warning in refDb.Warnings)
             {
-                failure.Warnings.Add("RefDB: " + warning);
+                failure.Warnings.Add(WithSource("RefDB: ", warning));
             }
             foreach (string warning in excel.Warnings)
             {
-                failure.Warnings.Add("Excel: " + warning);
+                failure.Warnings.Add(WithSource("Excel: ", warning));
             }
             foreach (string error in refDb.Errors)
             {
-                failure.Errors.Add("RefDB: " + error);
+                failure.Errors.Add(WithSource("RefDB: ", error));
             }
             foreach (string error in excel.Errors)
             {
-                failure.Errors.Add("Excel: " + error);
+                failure.Errors.Add(WithSource("Excel: ", error));
             }
             if (failure.Errors.Count == 0)
             {
@@ -393,7 +398,8 @@ namespace ClearPlan.Helpers
                 constraintSource = new
                 {
                     mode = ConstraintSource.Mode.ToString(),
-                    includeInactiveTables = ConstraintSource.IncludeInactiveTables
+                    includeInactiveTables = ConstraintSource.IncludeInactiveTables,
+                    tableAssignment = ConstraintSource.TableAssignment.ToString()
                 },
                 links = Links,
                 checks = Checks,

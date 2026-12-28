@@ -23,8 +23,8 @@ The direction contract is at the top of [BeamEyeView.xaml](../ClearPlan.Presenta
 
 [BeamEyeViewRenderer.cs](../ClearPlan.Rendering/BeamEyeViewRenderer.cs) maps projection and aperture into one measured coordinate frame: beam-limiting-device geometry in millimetres at the isocentre plane, with centimetre rulers and named X/Y axes. Here, the coordinate scale does not imply measured delivery data or validated clinical geometry.
 
-- MLC layers use distinct cyan and amber outlines with matching named legends in the reviewed one-/two-layer examples. Light leaf-body tint leaves anatomy visible; drawn bodies extend to the viewport edge and do not establish physical leaf-body dimensions.
-- Physical jaws use solid yellow boundaries and separate X1/X2/Y1/Y2 values. Y-jaw labels reserve a clear gap from the ruler's tick-label band.
+- MLC layers use distinct outlines with matching named legends in the reviewed one-/two-layer examples. Light leaf-body tint leaves anatomy visible; drawn bodies extend to the viewport edge and do not establish physical leaf-body dimensions.
+- Physical jaws use solid boundaries (standard color orange with a dark edge) and separate X1/X2/Y1/Y2 values. All marking colors and the DRR brightness can be changed in the settings; legends therefore name shapes, not colors. Y-jaw labels reserve a clear gap from the ruler's tick-label band.
 - Fixed virtual field limits, when present, use dashed white boundaries and an explicit virtual-boundary label. A jawless field is identified as jawless; virtual bounds are never relabelled as physical jaws.
 - DRR availability and aperture-geometry availability are separate states. Missing or mismatched image data is withheld with an explanation; it is not silently replaced with a valid-looking projection.
 - Front-room gantry and couch-top schematics remain separate, explicitly schematic orientation aids. They are not collision checks or patient-coordinate verification.

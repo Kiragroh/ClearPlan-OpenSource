@@ -66,7 +66,7 @@ namespace ClearPlan.Core.Tests
                     // BLD Y=u*sin+v*cos, hence display (x*cos+y*sin, -x*sin+y*cos), not a guessed sign.
                     var centre = Display(70, 30, angle, extent);
                     Color landmark = bitmap.GetPixel((int)Math.Round(centre.X), (int)Math.Round(centre.Y));
-                    TestAssert.True(landmark.R > 230 && Math.Abs(landmark.R - landmark.G) < 3,
+                    TestAssert.True(landmark.R > 180 && Math.Abs(landmark.R - landmark.G) < 3,
                         "The DRR landmark must move with the calibrated aperture at C=" + angle);
                     var boundary = Display(60, 30, angle, extent);
                     TestAssert.True(HasGreen(bitmap, boundary, 4), "The green aperture must enclose the same DRR landmark at C=" + angle);
@@ -184,7 +184,7 @@ namespace ClearPlan.Core.Tests
                 var expected = Display(50, 30, 0, extent);
                 using (var stream = new MemoryStream(BeamEyeViewRenderer.Render(beam, cp, image, true)))
                 using (var bitmap = new Bitmap(stream))
-                    TestAssert.True(bitmap.GetPixel((int)expected.X, (int)expected.Y).R > 200,
+                    TestAssert.True(bitmap.GetPixel((int)expected.X, (int)expected.Y).R > 180,
                         "A projected world-space landmark must remain upright at the same physical gantry-frame coordinate at C=" + angle);
             }
         }

@@ -120,6 +120,7 @@ namespace ClearPlan.Review
         {
             VerifyOwner();
             var prescriptions = new List<TargetPrescriptionDose>();
+            var limitNames = new List<string>();
             var rows = new List<ReviewPqmRow>();
             var plan = planningItem as PlanSetup;
             string unavailable = null;
@@ -136,11 +137,8 @@ namespace ClearPlan.Review
                     if (prescription == null || prescription.Targets == null)
                         unavailable = "Native prescription target metadata is unavailable; no plan-total dose was substituted.";
                     else foreach (var target in prescription.Targets)
-                        prescriptions.Add(new TargetPrescriptionDose
-                        {
-                            TargetId = target.TargetId, TargetType = target.Type.ToString(),
-                            DosePerFractionGy = DoseGy(target.DosePerFraction), FractionCount = target.NumberOfFractions
-                        });
+                        prescriptions.Add(EsapiPrescriptionGoalBuilder.Level(target));
+                    limitNames = EsapiPrescriptionGoalBuilder.LimitTargetNames(prescription);
                 }
                 catch (Exception)
                 {
@@ -148,8 +146,13 @@ namespace ClearPlan.Review
                     unavailable = "Native prescription target metadata could not be read; no plan-total dose was substituted.";
                 }
             }
+            var structureIds = planningItem == null || planningItem.StructureSet == null ? new List<string>()
+                : planningItem.StructureSet.Structures.Where(item => item != null).Select(item => item.Id).ToList();
+            var ptvIds = capture.Structures.Where(item => !item.IsEmpty && DvhSelectionPolicy.ClassifyTarget(item.StructureId, item.DicomType) == "PTV")
+                .Select(item => item.StructureId).ToList();
             foreach (string id in capture.RequiredStructureIds)
             {
+                var levels = TargetDoseAssignment.ForStructure(prescriptions, id, structureIds, limitNames, ptvIds);
                 TargetReviewStructure metadata = capture.Structures.First(item => item.StructureId == id);
                 string kind = DvhSelectionPolicy.ClassifyTarget(id, metadata.DicomType);
                 foreach (DefaultTargetReviewRule rule in configuration.Rules.Where(item => item.TargetTypes.Contains(kind)))
@@ -162,7 +165,7 @@ namespace ClearPlan.Review
                         if (rule.TryGetVolumePercent(out volume)) achieved = ReadDoseAtVolume(planningItem, structure, volume);
                     }
                     catch (Exception) { }
-                    rows.Add(UserTargetCoverageRule.Evaluate(rule, id, prescriptions, fractions, achieved, valid, unavailable));
+                    rows.Add(UserTargetCoverageRule.Evaluate(rule, id, levels, fractions, achieved, valid, unavailable));
                 }
             }
             source = new ReviewSourceStatus

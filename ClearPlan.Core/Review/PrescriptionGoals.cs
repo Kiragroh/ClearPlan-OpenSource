@@ -36,6 +36,8 @@ namespace ClearPlan.Core.Review
         public double? Variation { get; set; }
         public string Unit { get; set; }
         public double? ReferenceDoseGy { get; set; }
+        /// <summary>Dose prescribed to this target, also when the wording itself could not be read.</summary>
+        public double? TargetDoseGy { get; set; }
         public string Wording { get; set; }
         public string Unclear { get; set; }
         internal string Level { get; set; }
@@ -84,6 +86,18 @@ namespace ClearPlan.Core.Review
                 (goal.Level == Optimal ? ReviewLanguage.Label(" · Zielwert", " · goal") : goal.Level == Maximal ? ReviewLanguage.Label(" · zulässige Variation", " · tolerated variation") : string.Empty);
         }
 
+        /// <summary>True when a goal typed by hand is unambiguous.</summary>
+        public static bool CanRead(string text, PrescriptionSyntax syntax)
+        { return !string.IsNullOrWhiteSpace(text) && ReadOne(new PrescriptionLimit { Structure = "Test", Type = "FreeText", Value1 = text }, syntax ?? PrescriptionSyntax.Default()).Unclear == null; }
+
+        /// <summary>The same prescription line with the goal typed by hand; structure, priority and dose level stay those of the prescription.</summary>
+        internal static PrescriptionGoal Retype(PrescriptionGoal goal, string text, PrescriptionSyntax syntax)
+        {
+            PrescriptionGoal typed = ReadOne(new PrescriptionLimit { Structure = "Test", Type = "FreeText", Value1 = text, IsTarget = goal.IsTarget, TargetDoseGy = goal.ReferenceDoseGy ?? goal.TargetDoseGy }, syntax ?? PrescriptionSyntax.Default());
+            typed.Structure = goal.Structure; typed.PlanStructure = goal.PlanStructure; typed.Priority = goal.Priority; typed.Wording = goal.Wording; typed.TargetDoseGy = goal.TargetDoseGy;
+            return typed;
+        }
+
         internal static string Direction(string comparator)
         { return string.IsNullOrEmpty(comparator) ? string.Empty : comparator[0] == '>' ? ">" : comparator[0] == '<' ? "<" : "="; }
 
@@ -116,7 +130,7 @@ namespace ClearPlan.Core.Review
             {
                 Structure = priority.Success ? structure.Substring(0, priority.Index) : structure,
                 Priority = priority.Success ? ReviewGoalPresentation.PriorityLabel(priority.Groups[1].Value) : null,
-                IsTarget = source.IsTarget, Unit = ReviewUnitCodes.Text, Level = nameLevel
+                IsTarget = source.IsTarget, TargetDoseGy = source.TargetDoseGy, Unit = ReviewUnitCodes.Text, Level = nameLevel
             };
             string type = source.Type ?? string.Empty;
             goal.Wording = string.Join(" · ", new[] { TypeWording(type), first, second }.Where(text => text.Length > 0));
@@ -159,7 +173,10 @@ namespace ClearPlan.Core.Review
                 if (!sentence.Success) return Refuse(goal, "Freitext");
                 metricText = sentence.Groups["metric"].Value; limitText = sentence.Groups["limit"].Value;
             }
-            string level; GoalMetric metric;
+            // "V20Gy" | "30 % (max.)": the level word may follow the limit in the second field.
+            string level, after, limitOperator, limitUnit; double limitValue; string plain = StripLevel(limitText, syntax, out after);
+            if (after != null && TryLimit(plain, out limitOperator, out limitValue, out limitUnit)) limitText = plain; else after = null;
+            GoalMetric metric;
             if (!TryMetric(metricText, syntax, out metric, out level))
             {
                 if (TryMetric(limitText, syntax, out metric, out level)) { string swap = metricText; metricText = limitText; limitText = swap; }
@@ -174,7 +191,8 @@ namespace ClearPlan.Core.Review
                     metric = GoalMetric.Dose(volume, volumeUnit);
                 }
             }
-            goal.Level = level ?? trailing ?? goal.Level;
+            if (level != null && after != null && level != after) return Refuse(goal, "Freitext nicht eindeutig");
+            goal.Level = level ?? after ?? trailing ?? goal.Level;
             // Free-text organ limits are written without a sign and always mean "at most". For targets either is possible.
             string explicitOperator, unit; double value;
             if ((source.IsTarget || syntax.OrganLimitNeedsOperator) && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))
@@ -193,6 +211,12 @@ namespace ClearPlan.Core.Review
             {
                 if (!source.IsTarget || !source.TargetDoseGy.HasValue || source.TargetDoseGy.Value <= 0) return Refuse(goal, "Bezugsdosis der Prozentangabe fehlt");
                 goal.ReferenceDoseGy = source.TargetDoseGy;
+            }
+            // Written as a dose: with several dose levels a percentage would mean something else for every target.
+            if (goal.ReferenceDoseGy.HasValue)
+            {
+                if (metric.ResultIsDose) { value = Math.Round(value * goal.ReferenceDoseGy.Value / 100.0, 6); unit = ReviewUnitCodes.Gray; }
+                else metric = GoalMetric.Volume(Math.Round(metric.Parameter.Value * goal.ReferenceDoseGy.Value / 100.0, 6));
             }
             goal.Metric = metric; goal.Comparator = explicitOperator ?? comparator; goal.Goal = value; goal.Unit = unit;
             return goal;
@@ -262,6 +286,14 @@ namespace ClearPlan.Core.Review
         }
     }
 
+    /// <summary>Structure and goal entered by hand for one prescription line that could not be assessed. Applies to this session only.</summary>
+    public sealed class PrescriptionGoalSupplement
+    {
+        public string Structure { get; set; }
+        /// <summary>Goal as text, e.g. "D0.1cc &lt; 45 Gy"; empty when only the structure was missing.</summary>
+        public string Text { get; set; }
+    }
+
     /// <summary>What the plan supplies to evaluate prescription goals; keeps the rules testable without Eclipse.</summary>
     public sealed class PrescriptionGoalContext
     {
@@ -318,15 +350,28 @@ namespace ClearPlan.Core.Review
         public static bool IsWordingOnly(string stableId, string unit)
         { return stableId != null && stableId.StartsWith(StableIdPrefix, StringComparison.Ordinal) && unit == ReviewUnitCodes.Text; }
 
-        public static List<ReviewPqmRow> Create(IEnumerable<PrescriptionGoal> goals, PrescriptionGoalContext context)
+        public static List<ReviewPqmRow> Create(IEnumerable<PrescriptionGoal> goals, PrescriptionGoalContext context,
+            IDictionary<string, PrescriptionGoalSupplement> supplements = null, PrescriptionSyntax syntax = null)
         {
             if (context == null) throw new ArgumentNullException("context");
             var rows = new List<ReviewPqmRow>();
             var used = new HashSet<string>(StringComparer.Ordinal);
-            foreach (PrescriptionGoal goal in goals ?? Enumerable.Empty<PrescriptionGoal>())
+            foreach (PrescriptionGoal original in goals ?? Enumerable.Empty<PrescriptionGoal>())
             {
+                PrescriptionGoal goal = original;
                 string number = (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
                 string structure = context.ResolveStructure == null ? null : context.ResolveStructure(goal.PlanStructure ?? goal.Structure);
+                string wording = Safe(goal.Wording, "Vorgabe " + number);
+                // The ID always follows the line of the prescription, so that an entry made by hand stays attached to it.
+                string id = ClinicalReviewValueMapper.CreateUniqueStableId(StableIdPrefix + (goal.PlanStructure ?? goal.Structure) + "-" +
+                    (goal.Metric == null ? wording : goal.Metric.Key + "-" + goal.Unit + "-" + (PrescriptionGoalReader.Direction(goal.Comparator) == ">" ? "min" : "max")),
+                    StableIdPrefix + number, used);
+                PrescriptionGoalSupplement entry = null; bool supplemented = false;
+                if (supplements != null && supplements.TryGetValue(id, out entry) && entry != null && (context.StructureOptions ?? new List<string>()).Contains(entry.Structure))
+                {
+                    supplemented = true; structure = entry.Structure;
+                    if (!string.IsNullOrWhiteSpace(entry.Text)) goal = PrescriptionGoalReader.Retype(goal, entry.Text, syntax);
+                }
                 string blocked = goal.Unclear != null ? "In der Verschreibung nicht eindeutig: " + goal.Unclear + "."
                     : string.IsNullOrWhiteSpace(structure) ? "Keiner Struktur des Plans eindeutig zugeordnet."
                     : !context.DoseValid ? "Keine gültige Dosis im Plan."
@@ -337,23 +382,20 @@ namespace ClearPlan.Core.Review
                 if (blocked == null && !achieved.HasValue) blocked = "Istwert nicht verfügbar.";
                 ReviewStatusAndSeverity status = blocked != null
                     ? new ReviewStatusAndSeverity(ReviewStatusCodes.NotEvaluated, ReviewSeverityCodes.Info) : Judge(goal, achieved.Value);
-                string wording = Safe(goal.Wording, "Vorgabe " + number);
                 rows.Add(new ReviewPqmRow
                 {
-                    StableId = ClinicalReviewValueMapper.CreateUniqueStableId(StableIdPrefix + (goal.PlanStructure ?? goal.Structure) + "-" +
-                        (goal.Metric == null ? wording : goal.Metric.Key + "-" + goal.Unit + "-" + (PrescriptionGoalReader.Direction(goal.Comparator) == ">" ? "min" : "max")),
-                        StableIdPrefix + number, used),
+                    StableId = id, SupplementedWording = supplemented ? wording : null,
                     TemplateCode = "RX-" + number,
                     TemplateStructure = Safe(goal.Structure, "Struktur " + number),
                     ResolvedStructureId = structure ?? string.Empty,
-                    StructureOptions = string.IsNullOrWhiteSpace(structure) ? new List<string>() : new List<string> { structure },
+                    StructureOptions = context.StructureOptions != null ? context.StructureOptions.ToList() : string.IsNullOrWhiteSpace(structure) ? new List<string>() : new List<string> { structure },
                     Objective = goal.Metric == null ? wording : goal.Metric.Key,
                     Comparator = goal.Comparator ?? string.Empty, Goal = goal.Goal, Variation = goal.Variation, AchievedValue = achieved, Unit = goal.Unit,
                     Status = status.Status, Severity = status.Severity, Priority = goal.Priority, ReferenceDoseGy = goal.ReferenceDoseGy,
                     SourceLabel = ReviewGoalPresentation.PrescriptionSourceLabel,
-                    MappingDescription = string.IsNullOrWhiteSpace(structure) ? "Nicht zugeordnet"
+                    MappingDescription = supplemented ? "In ClearPlan von Hand gewählt" : string.IsNullOrWhiteSpace(structure) ? "Nicht zugeordnet"
                         : string.Equals(structure, goal.Structure, StringComparison.OrdinalIgnoreCase) ? "Gleicher Name wie in der Verschreibung" : "Zuordnung über Alias",
-                    Explanation = Safe("Vorgabe der Verschreibung: " + wording + "." +
+                    Explanation = Safe("Vorgabe der Verschreibung: " + wording + "." + (supplemented ? " In ClearPlan nachgetragen." : string.Empty) +
                         (goal.ReferenceDoseGy.HasValue ? " Prozent der Zielvolumendosis " + goal.ReferenceDoseGy.Value.ToString("0.##", CultureInfo.InvariantCulture) + " Gy." : string.Empty) +
                         (blocked == null ? string.Empty : " Nicht bewertet: " + blocked), "Vorgabe der Verschreibung.")
                 });

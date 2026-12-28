@@ -73,6 +73,7 @@ namespace ClearPlan.Core.PlanAnalysis
         /// <summary>Source-to-skin distance at field start.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public double? SsdMm { get; set; }
         [JsonIgnore] public string SelectionLabel { get { return IsSetupField ? BeamId + " · Setup" : BeamId; } }
+        [JsonIgnore] public FieldDoseRate DoseRate { get { return FieldDoseRate.From(this); } }
         public int? BeamNumber { get; set; }
         public string MachineId { get; set; }
         public string MachineModelName { get; set; }

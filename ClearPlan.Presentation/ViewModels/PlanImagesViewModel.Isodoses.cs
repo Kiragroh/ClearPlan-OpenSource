@@ -94,11 +94,11 @@ namespace ClearPlan.Presentation.ViewModels
         private void RefreshDoseDisplay()
         {
             if (!doseDisplayDirty) return;
-            doseDisplayImages = sourceImages.Select(isodoseConfiguration.Apply).ToList(); doseDisplayDirty = false;
+            doseDisplayImages = isodoseConfiguration.ApplyAll(sourceImages); doseDisplayDirty = false;
         }
         public List<ReviewPlanImage> ApplyToReport(IEnumerable<ReviewPlanImage> images)
         {
-            return (images ?? Enumerable.Empty<ReviewPlanImage>()).Where(i => i != null && i.PlanKey == planKey).Select(isodoseConfiguration.Apply).ToList();
+            return isodoseConfiguration.ApplyAll((images ?? Enumerable.Empty<ReviewPlanImage>()).Where(i => i != null && i.PlanKey == planKey));
         }
     }
     public sealed class IsodoseLevelEditorRow : INotifyPropertyChanged

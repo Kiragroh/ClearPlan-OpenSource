@@ -161,7 +161,7 @@ namespace ClearPlan.Core.Review
                 double[] shift = hasReference ? Calculate(treatmentOrientation, userOriginMm, group[0].IsocenterMm) : null;
                 setup.Shifts.Add(new ReviewCouchShift
                 {
-                    Label = "Iso " + (setup.Shifts.Count + 1).ToString(CultureInfo.InvariantCulture), FieldIds = group.Select(item => item.Id).ToList(),
+                    Label = "Iso " + (setup.Shifts.Count + 1).ToString(CultureInfo.InvariantCulture), FieldIds = group.OrderByDescending(item => item.IsSetupField).ThenBy(item => item.Id, NaturalOrder.Instance).Select(item => item.Id).ToList(),
                     SetupFieldsOnly = group.All(item => item.IsSetupField),
                     LateralCm = shift == null ? (double?)null : shift[0], VerticalCm = shift == null ? (double?)null : shift[1], LongitudinalCm = shift == null ? (double?)null : shift[2]
                 });

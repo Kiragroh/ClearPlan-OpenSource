@@ -45,8 +45,8 @@ namespace ClearPlan.Presentation.ViewModels
             VolumeCellText = series.VolumeCc.HasValue
                 ? series.VolumeCc.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
             HoverStatisticsText = "V " + (series.VolumeCc.HasValue ? VolumeCellText + " cm³" : "—") +
-                " · Dmin " + MinimumText + " · D98 " + D98Text + " · D50 " + D50Text +
-                "\nDmean " + MeanText + " · D2 " + D2Text + " · Dmax " + MaximumText + " Gy";
+                " · Dmin " + MinimumText + " · D98% " + D98Text + " · D50% " + D50Text +
+                "\nDmean " + MeanText + " · D2% " + D2Text + " · Dmax " + MaximumText + " Gy";
             isSelected = series.Selected || RequiredForTargetReview;
             IsInitiallySelected = isSelected;
         }

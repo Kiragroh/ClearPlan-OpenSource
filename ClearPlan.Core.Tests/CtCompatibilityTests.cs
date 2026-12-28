@@ -115,14 +115,11 @@ namespace ClearPlan.Core.Tests
                     SourcePath = () => string.Empty, Validate = bytes => ClearPlan.ConfigurationContentValidator.Validate("ct-compatibility", bytes, root) };
                 string activated = null;
                 var vm = new ClearPlan.ConfigurationWorkspaceViewModel(root, new[] { entry }, (key, path) => activated = path);
-                vm.StageJson("ct-compatibility", Approved);
-                vm.ChangeReason = "Synthetic exact tuple approved";
-                TestAssert.True(vm.SaveJson());
+                TestAssert.True(vm.SaveText(Approved, "Synthetic exact tuple approved"));
                 string first = activated;
                 dynamic policy = Load(activated);
                 TestAssert.Equal(ReviewStatusCodes.Pass, ((ReviewCheckRow)policy.EvaluateLegacy("19", Legacy)).Status);
-                vm.EditorText = Approved.Replace("true", "false"); vm.ChangeReason = "Disable test tuple";
-                TestAssert.True(vm.SaveJson());
+                TestAssert.True(vm.SaveText(Approved.Replace("true", "false"), "Disable test tuple"));
                 policy = Load(activated);
                 TestAssert.Equal(ReviewStatusCodes.NotEvaluated, ((ReviewCheckRow)policy.EvaluateLegacy("19", Legacy)).Status);
                 TestAssert.Equal(Approved, File.ReadAllText(first));

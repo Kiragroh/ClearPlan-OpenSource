@@ -1,4 +1,5 @@
 using System;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 using ClearPlan.Core.ReviewLog;
 using ClearPlan.Review;
@@ -31,9 +32,17 @@ namespace ClearPlan
                 string failure;
                 if (EsapiReviewLog.TryWrite(snapshot, context, _settings, EsapiReviewLog.ActiveConstraintSource(_vm),
                     ReviewLogMaxWaitMilliseconds, out failure))
+                {
                     _reviewLogLastSnapshot = snapshot;
+                    if (reportPath != null) SharedWorkspaceStatusText.ToolTip += Environment.NewLine +
+                        ReviewLanguage.Label("Auswertungsprotokoll: ", "Evaluation log: ") + EsapiReviewLog.Options(_settings).Directory;
+                }
                 else if (failure != "disabled")
+                {
                     log.Warn("Structured review log not written: " + failure);
+                    if (reportPath != null) ShowAnalysisStatus(ReviewLanguage.Label("Bericht gespeichert, aber das Auswertungsprotokoll nicht. Ordner prüfen: ",
+                        "Report saved, but not the evaluation log. Check the folder: ") + EsapiReviewLog.Options(_settings).Directory, AnalysisStatusSeverity.Warning);
+                }
             }
             catch (Exception error)
             {

@@ -9,7 +9,7 @@ Use **Settings → Configurations & versions**, selecting the CT approval docume
 import an existing configuration, edit its JSON, save a revision with a reason, or restore
 an older version. Save the settings to activate the selected immutable revision. The
 current review is then rebuilt without reopening the patient; the same detached findings
-feed GUI and reports. A path can also be set under **Paths & sources**.
+feed GUI and reports. The list can be edited, imported, and exported in the settings overview.
 
 Synthetic format example (not a clinically approved device):
 

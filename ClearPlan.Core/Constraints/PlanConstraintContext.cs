@@ -8,6 +8,7 @@ namespace ClearPlan.Core.Constraints
         {
             StructureIds = new List<string>();
             PrescriptionLabels = new List<string>();
+            CtProtocols = new List<string>();
             StructureDefinitions = new List<StructureDefinition>();
         }
 
@@ -20,6 +21,8 @@ namespace ClearPlan.Core.Constraints
         public IList<string> StructureIds { get; set; }
         public IList<StructureDefinition> StructureDefinitions { get; set; }
         public IList<string> PrescriptionLabels { get; set; }
+        public IList<string> CtProtocols { get; set; }
+        public ConstraintTableAssignment Assignment { get; set; }
         public int? PrescriptionFractionCount { get; set; }
     }
 }

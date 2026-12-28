@@ -38,44 +38,12 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <TabControl x:Name="SettingsTabs" Margin="12,12,12,0" SelectionChanged="SettingsTabChanged">
-            <TabItem Header="{lang:Translate Value='Konfigurationen &amp; Versionen'}">
-                <views:ConfigurationWorkspaceView DataContext="{Binding Configuration}"/>
+            <TabItem Header="{lang:Translate Value='Übersicht'}">
+                <views:ConfigurationOverviewView x:Name="Overview" DataContext="{Binding Configuration}"/>
             </TabItem>
-            <TabItem Header="{lang:Translate Value='Pfade &amp; Quellen'}">
+            <TabItem Header="{lang:Translate Value='Allgemein'}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">
-            <TextBlock Text="{lang:Translate Value='Einstellungen'}" FontSize="24" FontWeight="SemiBold"
-                       Foreground="#172554"/>
-            <TextBlock Margin="0,4,0,18"
-                       Text="{lang:Translate Value='Alle Pfade werden in settings.ini gespeichert und können hier bearbeitet werden. Relative Pfade beziehen sich auf den ClearPlan-Build-Ordner.'}"
-                       Foreground="#64748B" TextWrapping="Wrap"/>
-
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Versionsablage und Feldnamen'}" FontSize="17" FontWeight="SemiBold" Foreground="#16324A" Margin="0,0,0,10"/>
-                    <TextBlock Text="{lang:Translate Value='Versionsablage · gemeinsam nutzbarer Ordner'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                    <TextBox Text="{Binding ConfigurationDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Versionsablage'}"/>
-                    <TextBlock Text="{lang:Translate Value='Standard: Configuration relativ zum Build-Ordner. Ein Pfadwechsel verschiebt keine vorhandenen Versionen; nach dem Speichern wird die gewählte Ablage geöffnet.'}"
-                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,12"/>
-                    <TextBlock Text="{lang:Translate Value='CT-Kompatibilität · freigegebene Kombinationen (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                    <TextBox Text="{Binding CtCompatibilityJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der CT-Kompatibilitätsfreigaben'}"/>
-                    <TextBlock Text="{lang:Translate Value='Hersteller, Modell, Seriennummer und HU-Kalibrierung müssen gemeinsam einer aktivierten Freigabe entsprechen. Bearbeiten und Wiederherstellen unter Konfigurationen &amp; Versionen. Ohne passende Freigabe kein grünes Ergebnis.'}"
-                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,12"/>
-                    <TextBlock Text="{lang:Translate Value='Lokale Planregeln · Termin, Gating, Implantat, Tisch (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                    <TextBox Text="{Binding LocalPlanRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der lokalen Planregeln'}" Margin="0,0,0,12"/>
-                    <TextBlock Text="{lang:Translate Value='Schreibweise der Verschreibung (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                    <TextBox Text="{Binding PrescriptionSyntaxJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Verschreibungs-Schreibweise'}" Margin="0,0,0,12"/>
-                    <TextBlock Text="{lang:Translate Value='Feldnamen-Nomenklatur · JSON'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                    <TextBox Text="{Binding FieldNamingRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Feldnamen-Nomenklatur'}"/>
-                    <TextBlock Text="{lang:Translate Value='Die Nomenklatur steuert ausschließlich die Vorschläge für Feldnamen. Bearbeiten, Importieren und Wiederherstellen unter Konfigurationen &amp; Versionen.'}"
-                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,0"/>
-                </StackPanel>
-            </Border>
 
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
@@ -96,8 +64,8 @@
                             </Border.Style>
                             <TextBlock Text="{lang:Translate Path=SourceStatus.Summary}" FontWeight="SemiBold"/>
                         </Border>
-                        <TextBlock Text="{lang:Translate Value='Constraint-Quelle'}" FontSize="17" FontWeight="SemiBold"
-                                   Foreground="#1E3A8A" VerticalAlignment="Center"/>
+                        <TextBlock Text="{lang:Translate Value='Quelle der Ziele'}" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="#3B2460" VerticalAlignment="Center"/>
                     </DockPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -115,10 +83,151 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Modus'}"/>
+                        <TextBlock Grid.Row="0" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Quelle'}"/>
                         <ComboBox Grid.Row="0" Grid.Column="1" Margin="0,3"
-                                  ItemsSource="{Binding SourceModes}"
-                                  SelectedItem="{Binding SourceMode, Mode=TwoWay}"/>
+                                  ItemsSource="{Binding SourceModeNames, Mode=OneWay}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectedValue="{Binding SourceMode, Mode=TwoWay}" AutomationProperties.Name="{lang:Translate Value='Quelle'}"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Tabelle wählen nach'}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,3"
+                                  ItemsSource="{Binding TableAssignments, Mode=OneWay}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                  SelectedValue="{Binding TableAssignment, Mode=TwoWay}"
+                                  AutomationProperties.Name="{lang:Translate Value='Tabelle wählen nach'}"/>
+                        <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,7,0,0"
+                                  Content="{lang:Translate Value='Inaktive Tabellen einlesen'}"
+                                  IsChecked="{Binding IncludeInactiveTables, Mode=TwoWay}"/>
+                    </Grid>
+                    <Border Margin="145,12,0,0" Padding="12" Background="#F8FAFC"
+                            BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="5">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SourceStatus.ActivePath}"
+                                       TextWrapping="Wrap" Foreground="#334155"/>
+                            <TextBlock Margin="0,5,0,0" Foreground="#64748B">
+                                <Run Text="{Binding SourceStatus.Tables}"/><Run Text="{lang:Translate Value=' Tabellen · '}"/>
+                                <Run Text="{Binding SourceStatus.Constraints}"/><Run Text="{lang:Translate Value=' Constraints · '}"/>
+                                <Run Text="{Binding SourceStatus.Structures}"/><Run Text="{lang:Translate Value=' Strukturen · geladen '}"/>
+                                <Run Text="{Binding SourceStatus.LoadedAt}"/>
+                            </TextBlock>
+                            <TextBlock Margin="0,5,0,0" Text="{Binding SourceStatus.Messages}"
+                                       TextWrapping="Wrap" Foreground="#92400E"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+
+
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Arbeitsverzeichnisse'}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="145"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Logs'}"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 Text="{Binding LogsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Berichte'}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 Text="{Binding ReportsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Grid.Row="2" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Exporte'}"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 Text="{Binding ExportsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Grid.Row="3" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Status'}"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 Text="{Binding StateDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <ComboBox x:Name="CouchShiftReferenceBox" ItemsSource="{Binding CouchShiftReferences, Mode=OneWay}" SelectedValue="{Binding CouchShiftReference, Mode=TwoWay}"
+                              SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="300" HorizontalAlignment="Left"
+                              AutomationProperties.Name="{lang:Translate Value='Tischverschiebung'}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=CouchShiftReferenceBox}" Value="UserOriginOrMarker">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{lang:Translate Value='Strukturname des Markers'}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBox Text="{Binding CouchShiftMarker, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="260"
+                                 AutomationProperties.Name="{lang:Translate Value='Strukturname des Markers'}"
+                                 ToolTip="{lang:Translate Value='Mehrere Namen mit Semikolon trennen, * steht für beliebigen Text.'}"/>
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#64748B"
+                               Text="{lang:Translate Value='Ein gesetzter Benutzerursprung hat immer Vorrang. DICOM-Ursprung oder Marker passen nur, wenn die Laser vor Ort darauf eingestellt sind. Fehlt der Marker oder ist er nicht eindeutig, gibt es keine Verschiebung.'}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Auswertungsprotokoll'}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Ergebnisse jeder Planprüfung protokollieren'}"
+                              IsChecked="{Binding ReviewLogEnabled, Mode=TwoWay}"/>
+                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Meldungstexte mitschreiben'}"
+                              IsChecked="{Binding ReviewLogMessages, Mode=TwoWay}"/>
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="145"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/><RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Ordner'}"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 AutomationProperties.Name="{lang:Translate Value='Auswertungsprotokoll'}"
+                                 Text="{Binding ReviewLogDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Button Grid.Row="0" Grid.Column="2" Margin="8,3,0,3" Padding="12,4" Content="{lang:Translate Value='Ordner öffnen'}" Click="OpenReviewLogClicked"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Schlüsseldatei'}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
+                                 AutomationProperties.Name="{lang:Translate Value='Schlüsseldatei'}"
+                                 Text="{Binding ReviewLogKeyFile, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <TextBlock x:Name="ReviewLogLocationText" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold" Text="{Binding ReviewLogLocation, Mode=OneWay}"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#64748B"
+                               Text="{lang:Translate Value='Fünf CSV-Tabellen, an die nur angehängt wird. check_finding.csv enthält je Prüfung die feste Kennung aus dem Bericht und lässt sich damit über die Zeit auswerten. Patient, Plan und Benutzer stehen nur als Pseudonym darin. Den Schlüssel dafür getrennt und zugriffsgeschützt ablegen; alle Arbeitsplätze brauchen denselben.'}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Datenschutz'}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Patientenkennungen protokollieren'}"
+                              IsChecked="{Binding LogPatientIdentifiers, Mode=TwoWay}"/>
+                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Benutzerkennungen protokollieren'}"
+                              IsChecked="{Binding LogUserIdentifiers, Mode=TwoWay}"/>
+                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Patientenkennungen in Dateinamen verwenden'}"
+                              IsChecked="{Binding UsePatientIdentifiersInFilenames, Mode=TwoWay}"/>
+                </StackPanel>
+            </Border>
+
+            <Expander Header="{lang:Translate Value='Dateien im Hintergrund (nur für die Administration)'}" Margin="0,4,0,12">
+                <StackPanel Margin="0,8,0,0">
+            <TextBlock TextWrapping="Wrap" Foreground="#64748B" Margin="0,0,0,10" Text="{lang:Translate Value='Diese Dateien pflegt ClearPlan beim Speichern in der Übersicht selbst. Ein Pfad ist hier nur nötig, wenn eine Datei bewusst an einem anderen Ort liegen soll.'}"/>
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Dateien der Constraint-Quelle'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/><ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Grid.Row="1" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='RefDB JSON'}"/>
                         <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3"
                                  Style="{StaticResource SettingsPathBox}"
@@ -147,119 +256,13 @@
                         <TextBox Grid.Row="6" Grid.Column="1" Margin="0,3"
                                  Style="{StaticResource SettingsPathBox}"
                                  Text="{Binding DefaultPlanSumTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <CheckBox Grid.Row="7" Grid.Column="1" Margin="0,7,0,0"
-                                  Content="{lang:Translate Value='Inaktive Tabellen einlesen'}"
-                                  IsChecked="{Binding IncludeInactiveTables, Mode=TwoWay}"/>
                     </Grid>
-                    <Border Margin="145,12,0,0" Padding="12" Background="#F8FAFC"
-                            BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="5">
-                        <StackPanel>
-                            <TextBlock Text="{Binding SourceStatus.ActivePath}"
-                                       TextWrapping="Wrap" Foreground="#334155"/>
-                            <TextBlock Margin="0,5,0,0" Foreground="#64748B">
-                                <Run Text="{Binding SourceStatus.Tables}"/><Run Text="{lang:Translate Value=' Tabellen · '}"/>
-                                <Run Text="{Binding SourceStatus.Constraints}"/><Run Text="{lang:Translate Value=' Constraints · '}"/>
-                                <Run Text="{Binding SourceStatus.Structures}"/><Run Text="{lang:Translate Value=' Strukturen · geladen '}"/>
-                                <Run Text="{Binding SourceStatus.LoadedAt}"/>
-                            </TextBlock>
-                            <TextBlock Margin="0,5,0,0" Text="{Binding SourceStatus.Messages}"
-                                       TextWrapping="Wrap" Foreground="#92400E"/>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
             </Border>
-
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='MLC-Maschinengeometrie'}" FontSize="17" FontWeight="SemiBold" Foreground="#115E59" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding MlcGeometryProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der MLC-Geometrieprofile'}"/>
-                    <TextBlock Text="{lang:Translate Value='Dosisraten-Schätzmodell · JSON (leer = deaktiviert)'}" Style="{StaticResource SettingsLabel}"/>
-                    <TextBox Text="{Binding DoseRateProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Dosisraten-Schätzprofile'}"/>
-                    <TextBlock Text="{lang:Translate Value='Kollision · Gerätehüllen (JSON, lokal kommissioniert)'}" Style="{StaticResource SettingsLabel}"/>
-                    <TextBox Text="{Binding CollisionProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Kollisionsprofile'}"/>
-                    <TextBlock Text="{lang:Translate Value='Kollision · Quellmodelle für Punkt-Screening (JSON, nicht kommissioniert)'}" Style="{StaticResource SettingsLabel}"/>
-                    <TextBox Text="{Binding SourceCollisionModelsJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der analytischen Kollisions-Quellmodelle'}"/>
-                    <TextBlock Text="{lang:Translate Value='Exakte ESAPI-Modellnamen, Blattgrenzen und bestätigte Lagenzuordnung. Unbekannte Modelle bleiben ausdrücklich unverfügbar; es werden keine Halcyon-Lagen geraten.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,16"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='ARIA · Berichtversand'}" FontSize="17" FontWeight="SemiBold" Foreground="#115E59" Margin="0,0,0,8"/>
-                    <TextBlock Text="{lang:Translate Value='Verbindungskonfiguration · JSON (leer = deaktiviert)'}" Style="{StaticResource SettingsLabel}"/>
-                    <TextBox Text="{Binding AriaUploadConfigJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der ARIA-Verbindungskonfiguration'}"/>
-                    <TextBlock Text="{lang:Translate Value='Endpunkte, Dokumenttyp und Credential-Dateiverweis können im Konfigurationsreiter versioniert bearbeitet werden. Zugangsdaten bleiben in einer externen Datei oder Umgebungsvariable. Vor jedem Senden werden Patient und Plan bestätigt. Sandbox- und Privacy-Berichte werden nicht gesendet.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,6,0,0"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Default – Isodosenanzeige'}" FontSize="17" FontWeight="SemiBold" Foreground="#115E59" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding IsodoseDisplayJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Isodosen-Defaults'}"/>
-                    <TextBlock Text="{lang:Translate Value='Stufen, Farben und Aktivierung unter Konfiguration → Default · Isodosen versioniert bearbeiten. Nach Speichern die Planansicht neu laden und im Schnittbilder-Reiter → Isodosen → Geladene Defaults wählen. Eigene Anzeigeänderungen bleiben beim Neuladen erhalten, bis die neuen Defaults ausdrücklich übernommen werden. Plandosis und Goals bleiben unverändert.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,18"/>
-                    <TextBlock Text="{lang:Translate Value='Default – editierbare Zielvolumenregeln'}" FontSize="17" FontWeight="SemiBold" Foreground="#115E59" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding DefaultReviewRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der editierbaren Default-Regeln'}"/>
-                    <WrapPanel Margin="0,0,0,8">
-                        <Button Content="{lang:Translate Value='Datei wählen …'}" Click="BrowseDefaultRulesClicked" Padding="10,6" Margin="0,0,6,0"/>
-                        <Button Content="{lang:Translate Value='JSON bearbeiten'}" Click="EditDefaultRulesClicked" Padding="10,6"/>
-                    </WrapPanel>
-                    <TextBlock Text="{lang:Translate Value='Default-Regeln können in der JSON-Datei geändert, mit enabled: false deaktiviert oder aus rules gelöscht werden. Zieltypen, Dv%-Metrik, Vergleich und Verordnungsanteil sind editierbar. Leerer Pfad, gelöschte Datei oder rules: [] führen keine Default-Zielregeln aus; die Datei wird beim Review nicht neu angelegt. Nach Änderungen die Planansicht neu laden. Die bestehenden klinischen Prüfungen und RefDB bleiben getrennt.'}"
-                               TextWrapping="Wrap" Foreground="#475569"/>
-                    <TextBlock x:Name="DefaultRulesStatusText" TextWrapping="Wrap" Foreground="#92400E" Margin="0,6,0,0"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Strukturnamen und Aliase'}" FontSize="17" FontWeight="SemiBold" Foreground="#115E59" Margin="0,0,0,8"/>
-                    <TextBlock Text="{lang:Translate Value='Kanonische Namen nach AAPM TG-263 verwenden. Aliase sind explizite alternative Namen, keine Suchmuster. Links, rechts und kombinierte Organe getrennt halten. Eine Änderung benennt keine Struktur im Planungssystem um.'}"
-                               Foreground="#475569" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/><ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Alias-JSON (optional)'}"/>
-                        <TextBox Grid.Column="1" Style="{StaticResource SettingsPathBox}"
-                                 Text="{Binding StructureAliasesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Button Grid.Column="2" Content="{lang:Translate Value='Öffnen …'}" Margin="8,0,0,0" Click="BrowseAliasesClicked"/>
-                    </Grid>
-                    <TextBlock Text="{lang:Translate Value='Leer: Zuordnungen der gewählten Constraint-Quelle bleiben aktiv. Eine Aliasdatei ersetzt nur die aufgeführten Strukturzuordnungen; klinische Grenzwerte und Verordnungstabellen bleiben unverändert.'}"
-                               Foreground="#64748B" TextWrapping="Wrap" Margin="145,0,0,12"/>
-                    <WrapPanel Margin="0,0,0,10">
-                        <Button Content="{lang:Translate Value='Quelle übernehmen'}" Click="LoadSourceAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
-                        <Button Content="{lang:Translate Value='Import JSON / Excel …'}" Click="ImportAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
-                        <Button Content="{lang:Translate Value='Zeile hinzufügen'}" Click="AddAliasClicked" Padding="10,6" Margin="0,0,6,4"/>
-                        <Button Content="{lang:Translate Value='Auswahl entfernen'}" Click="RemoveAliasClicked" Padding="10,6" Margin="0,0,6,4"/>
-                    </WrapPanel>
-                    <DataGrid x:Name="AliasesGrid" ItemsSource="{Binding StructureAliases}" AutoGenerateColumns="False"
-                              Height="290" MinHeight="180" CanUserAddRows="False" CanUserDeleteRows="False"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0"
-                              Background="White" Foreground="#1E293B" BorderBrush="#CBD5E1" MinRowHeight="34"
-                              AlternatingRowBackground="#F8FAFC" HorizontalGridLinesBrush="#E2E8F0"
-                              RowEditEnding="AliasRowEditEnding" SelectionMode="Extended" FontSize="13">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{lang:Translate Value='Kanonischer Name'}" Binding="{Binding CanonicalName, UpdateSourceTrigger=PropertyChanged}" Width="155"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Aliase (mit | trennen)'}" Binding="{Binding Aliases, UpdateSourceTrigger=PropertyChanged}" Width="240"
-                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Seite¹'}" Binding="{Binding Laterality, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Aliase links'}" Binding="{Binding SideAliasesLeft, UpdateSourceTrigger=PropertyChanged}" Width="170"
-                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Aliase rechts'}" Binding="{Binding SideAliasesRight, UpdateSourceTrigger=PropertyChanged}" Width="170"
-                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Quell-ID'}" Binding="{Binding StructureId}" IsReadOnly="True" Width="90"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <TextBlock Text="{lang:Translate Value='¹ Leer, L, R, L/R (paarweise) oder R+L (kombiniert). Groß-/Kleinschreibung, Leerzeichen und Unterstriche werden normalisiert; TG-263-Zeichen wie ~ und - bleiben erhalten.'}"
-                               Foreground="#64748B" TextWrapping="Wrap" FontSize="12" Margin="0,7,0,10"/>
-                    <WrapPanel>
-                        <Button Content="{lang:Translate Value='Aliase prüfen'}" Click="ValidateAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
-                        <Button Content="{lang:Translate Value='JSON exportieren …'}" Click="ExportAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
-                        <Button Content="{lang:Translate Value='Als versionierten Entwurf übernehmen'}" Click="SaveAliasesClicked" Padding="12,6" Margin="0,0,6,4"
-                                Background="#115E59" Foreground="White" FontWeight="SemiBold"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="AliasStatusText" Foreground="#92400E" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                </StackPanel>
-            </Border>
-
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
                     <TextBlock Text="{lang:Translate Value='Dateien und Protokolle'}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="145"/>
@@ -287,39 +290,10 @@
                     </Grid>
                 </StackPanel>
             </Border>
-
-            <Border Style="{StaticResource SettingsCard}">
-                <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Arbeitsverzeichnisse'}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="145"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Logs'}"/>
-                        <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
-                                 Text="{Binding LogsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Grid.Row="1" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Berichte'}"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
-                                 Text="{Binding ReportsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Grid.Row="2" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Exporte'}"/>
-                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
-                                 Text="{Binding ExportsDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Grid.Row="3" Style="{StaticResource SettingsLabel}" Text="{lang:Translate Value='Status'}"/>
-                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Style="{StaticResource SettingsPathBox}"
-                                 Text="{Binding StateDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
                     <TextBlock Text="{lang:Translate Value='Klinische Unterstützung'}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
+                               Foreground="#3B2460" Margin="0,0,0,10"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="145"/>
@@ -335,47 +309,75 @@
                     </Grid>
                 </StackPanel>
             </Border>
-
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
-                    <ComboBox x:Name="CouchShiftReferenceBox" ItemsSource="{Binding CouchShiftReferences, Mode=OneWay}" SelectedValue="{Binding CouchShiftReference, Mode=TwoWay}"
-                              SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="300" HorizontalAlignment="Left"
-                              AutomationProperties.Name="{lang:Translate Value='Tischverschiebung'}"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=CouchShiftReferenceBox}" Value="UserOriginOrMarker">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{lang:Translate Value='Strukturname des Markers'}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBox Text="{Binding CouchShiftMarker, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="260"
-                                 AutomationProperties.Name="{lang:Translate Value='Strukturname des Markers'}"
-                                 ToolTip="{lang:Translate Value='Mehrere Namen mit Semikolon trennen, * steht für beliebigen Text.'}"/>
-                    </StackPanel>
-                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#64748B"
-                               Text="{lang:Translate Value='Ein gesetzter Benutzerursprung hat immer Vorrang. DICOM-Ursprung oder Marker passen nur, wenn die Laser vor Ort darauf eingestellt sind. Fehlt der Marker oder ist er nicht eindeutig, gibt es keine Verschiebung.'}"/>
+                    <TextBlock Text="{lang:Translate Value='Versionsablage und Feldnamen'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,10"/>
+                    <TextBlock Text="{lang:Translate Value='Versionsablage · gemeinsam nutzbarer Ordner'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding ConfigurationDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Versionsablage'}"/>
+                    <TextBlock Text="{lang:Translate Value='Standard: Configuration relativ zum Build-Ordner. Ein Pfadwechsel verschiebt keine vorhandenen Versionen; nach dem Speichern wird die gewählte Ablage geöffnet.'}"
+                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='CT-Kompatibilität · freigegebene Kombinationen (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding CtCompatibilityJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der CT-Kompatibilitätsfreigaben'}"/>
+                    <TextBlock Text="{lang:Translate Value='Hersteller, Modell, Seriennummer und HU-Kalibrierung müssen gemeinsam einer aktivierten Freigabe entsprechen. Bearbeiten und Wiederherstellen unter Konfigurationen &amp; Versionen. Ohne passende Freigabe kein grünes Ergebnis.'}"
+                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Lokale Planregeln · Termin, Gating, Implantat, Tisch (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding LocalPlanRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der lokalen Planregeln'}" Margin="0,0,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Schreibweise der Verschreibung (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding PrescriptionSyntaxJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Verschreibungs-Schreibweise'}" Margin="0,0,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Feldnamen-Nomenklatur · JSON'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding FieldNamingRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Feldnamen-Nomenklatur'}"/>
+                    <TextBlock Text="{lang:Translate Value='Die Nomenklatur steuert ausschließlich die Vorschläge für Feldnamen. Bearbeiten, Importieren und Wiederherstellen unter Konfigurationen &amp; Versionen.'}"
+                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,5,0,0"/>
                 </StackPanel>
             </Border>
-
             <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
-                    <TextBlock Text="{lang:Translate Value='Datenschutz'}" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#1E3A8A" Margin="0,0,0,10"/>
-                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Patientenkennungen protokollieren'}"
-                              IsChecked="{Binding LogPatientIdentifiers, Mode=TwoWay}"/>
-                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Benutzerkennungen protokollieren'}"
-                              IsChecked="{Binding LogUserIdentifiers, Mode=TwoWay}"/>
-                    <CheckBox Margin="0,3" Content="{lang:Translate Value='Patientenkennungen in Dateinamen verwenden'}"
-                              IsChecked="{Binding UsePatientIdentifiersInFilenames, Mode=TwoWay}"/>
+                    <TextBlock Text="{lang:Translate Value='MLC-Maschinengeometrie'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,8"/>
+                    <TextBox Text="{Binding MlcGeometryProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der MLC-Geometrieprofile'}"/>
+                    <TextBlock Text="{lang:Translate Value='Dosisraten-Schätzmodell · JSON (leer = deaktiviert)'}" Style="{StaticResource SettingsLabel}"/>
+                    <TextBox Text="{Binding DoseRateProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Dosisraten-Schätzprofile'}"/>
+                    <TextBlock Text="{lang:Translate Value='Kollision · Gerätehüllen (JSON, lokal kommissioniert)'}" Style="{StaticResource SettingsLabel}"/>
+                    <TextBox Text="{Binding CollisionProfilesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Kollisionsprofile'}"/>
+                    <TextBlock Text="{lang:Translate Value='Kollision · Quellmodelle für Punkt-Screening (JSON, nicht kommissioniert)'}" Style="{StaticResource SettingsLabel}"/>
+                    <TextBox Text="{Binding SourceCollisionModelsJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der analytischen Kollisions-Quellmodelle'}"/>
+                    <TextBlock Text="{lang:Translate Value='Exakte ESAPI-Modellnamen, Blattgrenzen und bestätigte Lagenzuordnung. Unbekannte Modelle bleiben ausdrücklich unverfügbar; es werden keine Halcyon-Lagen geraten.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,16"/>
                 </StackPanel>
             </Border>
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='ARIA · Berichtversand'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,8"/>
+                    <TextBlock Text="{lang:Translate Value='Verbindungskonfiguration · JSON (leer = deaktiviert)'}" Style="{StaticResource SettingsLabel}"/>
+                    <TextBox Text="{Binding AriaUploadConfigJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der ARIA-Verbindungskonfiguration'}"/>
+                    <TextBlock Text="{lang:Translate Value='Endpunkte, Dokumenttyp und Credential-Dateiverweis können im Konfigurationsreiter versioniert bearbeitet werden. Zugangsdaten bleiben in einer externen Datei oder Umgebungsvariable. Vor jedem Senden werden Patient und Plan bestätigt. Sandbox- und Privacy-Berichte werden nicht gesendet.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Default – Isodosenanzeige'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,8"/>
+                    <TextBox Text="{Binding IsodoseDisplayJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der Isodosen-Defaults'}"/>
+                    <TextBlock Text="{lang:Translate Value='Stufen, Farben und Aktivierung unter Konfiguration → Default · Isodosen versioniert bearbeiten. Nach Speichern die Planansicht neu laden und im Schnittbilder-Reiter → Isodosen → Geladene Defaults wählen. Eigene Anzeigeänderungen bleiben beim Neuladen erhalten, bis die neuen Defaults ausdrücklich übernommen werden. Plandosis und Goals bleiben unverändert.'}" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,18"/>
+                    <TextBlock Text="{lang:Translate Value='Default – editierbare Zielvolumenregeln'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,8"/>
+                    <TextBox Text="{Binding DefaultReviewRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='Pfad der editierbaren Default-Regeln'}"/>
+                    <TextBlock Text="{lang:Translate Value='Default-Regeln können in der JSON-Datei geändert, mit enabled: false deaktiviert oder aus rules gelöscht werden. Zieltypen, Dv%-Metrik, Vergleich und Verordnungsanteil sind editierbar. Leerer Pfad, gelöschte Datei oder rules: [] führen keine Default-Zielregeln aus; die Datei wird beim Review nicht neu angelegt. Nach Änderungen die Planansicht neu laden. Die bestehenden klinischen Prüfungen und RefDB bleiben getrennt.'}"
+                               TextWrapping="Wrap" Foreground="#475569"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Weitere Dateien'}" FontSize="17" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,8"/>
+                    <TextBlock Text="{lang:Translate Value='Strukturnamen und Aliase'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding StructureAliasesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" Margin="0,0,0,12" AutomationProperties.Name="{lang:Translate Value='Strukturnamen und Aliase'}"/>
+                    <TextBlock Text="{lang:Translate Value='PlanCheck-Auswahl'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding PlanCheckSelectionJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='PlanCheck-Auswahl'}"/>
+                </StackPanel>
+            </Border>
+                </StackPanel>
+            </Expander>
 
         </StackPanel>
     </ScrollViewer>
@@ -390,6 +392,19 @@
                             <CheckBox x:Name="ShowDrrPreference" Content="DRR" Click="ChangeBevLayers" Margin="0,0,18,4"/>
                             <CheckBox x:Name="ShowPtvPreference" Content="{lang:Translate Value='PTV-Konturen'}" Click="ChangeBevLayers" Margin="0,0,18,4"/>
                         </WrapPanel>
+                        <TextBlock Text="{lang:Translate Value='Bildausschnitt in Ansicht und Bericht'}" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                        <WrapPanel Margin="0,0,0,4">
+                            <TextBlock Text="{lang:Translate Value='Schnittbilder: Zoom auf die Isodose [% der Plandosis]'}" Width="340" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ZoomIsodoseBox" Width="70" Padding="6,4" LostFocus="ChangeImageFrames" AutomationProperties.Name="{lang:Translate Value='Schnittbilder: Zoom auf die Isodose [% der Plandosis]'}"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,0,0,4">
+                            <TextBlock Text="{lang:Translate Value='Schnittbilder: Rand um diese Isodose [cm]'}" Width="340" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ZoomMarginBox" Width="70" Padding="6,4" LostFocus="ChangeImageFrames" AutomationProperties.Name="{lang:Translate Value='Schnittbilder: Rand um diese Isodose [cm]'}"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,0,0,10">
+                            <TextBlock Text="{lang:Translate Value='Feldbilder: Rand um die größte MLC-Öffnung [cm]'}" Width="340" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ApertureMarginBox" Width="70" Padding="6,4" LostFocus="ChangeImageFrames" AutomationProperties.Name="{lang:Translate Value='Feldbilder: Rand um die größte MLC-Öffnung [cm]'}"/>
+                        </WrapPanel>
                         <TextBlock x:Name="DisplayPreferencesSummary" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <WrapPanel>
                             <Button x:Name="ResetUserDisplayButton" Content="{lang:Translate Value='Meine Einstellungen löschen (globalen Standard nutzen)'}" Click="ResetUserDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>
@@ -399,10 +414,116 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{lang:Translate Value='Verschreibung'}">
+            <TabItem x:Name="ColorsTab" Header="{lang:Translate Value='Farben'}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16">
+                        <TextBlock Text="{lang:Translate Value='Farben in Bildern'}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <TextBlock TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                   Text="{lang:Translate Value='Gilt für Ansicht und Bericht. Isodosen haben eine eigene Einstellung in der Übersicht. Strukturkonturen behalten ihre Farbe aus Eclipse. Grün, Gelb und Rot der Kollisionsprüfung sind fest.'}"/>
+                        <WrapPanel>
+                            <StackPanel Width="560" Margin="0,0,20,12">
+                                <ItemsControl x:Name="ColorRows">
+                                    <ItemsControl.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,10,0,4"/></DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ItemsControl.GroupStyle>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="250"/><ColumnDefinition Width="44"/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                <Button Grid.Column="1" Background="{Binding Swatch}" BorderBrush="#64748B" Height="24" Width="36" HorizontalAlignment="Left" Click="ChooseColorClicked"
+                                                        ToolTip="{lang:Translate Value='Farbe wählen'}" AutomationProperties.Name="{Binding Name}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="3"/></ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                                <TextBox Grid.Column="2" Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" Padding="6,3" AutomationProperties.Name="{Binding Name}">
+                                                    <TextBox.Style>
+                                                        <Style TargetType="TextBox">
+                                                            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+                                                            <Style.Triggers><DataTrigger Binding="{Binding HasError}" Value="True"><Setter Property="BorderBrush" Value="#B01C1C"/><Setter Property="Background" Value="#FDEDEC"/></DataTrigger></Style.Triggers>
+                                                        </Style>
+                                                    </TextBox.Style>
+                                                </TextBox>
+                                                <Button Grid.Column="3" Content="{lang:Translate Value='Standard'}" Command="{Binding ResetCommand}" IsEnabled="{Binding IsChanged}" Padding="8,3" Margin="8,0,0,0"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Width="400">
+                                <Border BorderBrush="#CBD5E1" BorderThickness="1" Background="#17212B" MinHeight="396">
+                                    <Image Source="{Binding Preview}" Stretch="Uniform" AutomationProperties.Name="{Binding PreviewText}"/>
+                                </Border>
+                                <TextBlock Text="{Binding PreviewText}" Foreground="#475569" Margin="0,4,0,12"/>
+                                <TextBlock Text="{lang:Translate Value='Helligkeit der DRR'}" FontWeight="SemiBold"/>
+                                <DockPanel Margin="0,4,0,10">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DrrBrightnessPercent, StringFormat={}{0:0} %}" Width="50" TextAlignment="Right"/>
+                                    <Slider Minimum="30" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding DrrBrightnessPercent}" AutomationProperties.Name="{lang:Translate Value='Helligkeit der DRR'}"/>
+                                </DockPanel>
+                                <WrapPanel>
+                                    <Button Content="{lang:Translate Value='Alles auf Standard'}" Command="{Binding ResetAllCommand}" Padding="12,6" Margin="0,0,8,6"/>
+                                    <Button Content="{lang:Translate Value='Aktuelle Anzeige für mich speichern'}" Click="SaveUserDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>
+                                    <Button Content="{lang:Translate Value='Aktuelle Anzeige als globalen Standard speichern'}" Click="SaveGlobalDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+        <Grid x:Name="Forms" Visibility="Collapsed">
+            <Grid x:Name="AliasForm">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border Style="{StaticResource SettingsCard}">
+                <StackPanel>
+                    <TextBlock Text="{lang:Translate Value='Kanonische Namen nach AAPM TG-263 verwenden. Aliase sind explizite alternative Namen, keine Suchmuster. Links, rechts und kombinierte Organe getrennt halten. Eine Änderung benennt keine Struktur im Planungssystem um.'}"
+                               Foreground="#475569" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Leer: Zuordnungen der gewählten Constraint-Quelle bleiben aktiv. Eine Aliasdatei ersetzt nur die aufgeführten Strukturzuordnungen; klinische Grenzwerte und Verordnungstabellen bleiben unverändert.'}"
+                               Foreground="#64748B" TextWrapping="Wrap" Margin="145,0,0,12"/>
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button Content="{lang:Translate Value='Quelle übernehmen'}" Click="LoadSourceAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
+                        <Button Content="{lang:Translate Value='Import JSON / Excel …'}" Click="ImportAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
+                        <Button Content="{lang:Translate Value='Zeile hinzufügen'}" Click="AddAliasClicked" Padding="10,6" Margin="0,0,6,4"/>
+                        <Button Content="{lang:Translate Value='Auswahl entfernen'}" Click="RemoveAliasClicked" Padding="10,6" Margin="0,0,6,4"/>
+                    </WrapPanel>
+                    <DataGrid x:Name="AliasesGrid" ItemsSource="{Binding StructureAliases}" AutoGenerateColumns="False"
+                              Height="360" MinHeight="180" CanUserAddRows="False" CanUserDeleteRows="False"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0"
+                              Background="White" Foreground="#1E293B" BorderBrush="#CBD5E1" MinRowHeight="34"
+                              AlternatingRowBackground="#F8FAFC" HorizontalGridLinesBrush="#E2E8F0"
+                              RowEditEnding="AliasRowEditEnding" SelectionMode="Extended" FontSize="13">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{lang:Translate Value='Kanonischer Name'}" Binding="{Binding CanonicalName, UpdateSourceTrigger=PropertyChanged}" Width="155"/>
+                            <DataGridTextColumn Header="{lang:Translate Value='Aliase (mit | trennen)'}" Binding="{Binding Aliases, UpdateSourceTrigger=PropertyChanged}" Width="240"
+                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
+                            <DataGridTextColumn Header="{lang:Translate Value='Seite¹'}" Binding="{Binding Laterality, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                            <DataGridTextColumn Header="{lang:Translate Value='Aliase links'}" Binding="{Binding SideAliasesLeft, UpdateSourceTrigger=PropertyChanged}" Width="170"
+                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
+                            <DataGridTextColumn Header="{lang:Translate Value='Aliase rechts'}" Binding="{Binding SideAliasesRight, UpdateSourceTrigger=PropertyChanged}" Width="170"
+                                                ElementStyle="{StaticResource AliasCellText}" EditingElementStyle="{StaticResource AliasCellEditor}"/>
+                            <DataGridTextColumn Header="{lang:Translate Value='Quell-ID'}" Binding="{Binding StructureId}" IsReadOnly="True" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Text="{lang:Translate Value='¹ Leer, L, R, L/R (paarweise) oder R+L (kombiniert). Groß-/Kleinschreibung, Leerzeichen und Unterstriche werden normalisiert; TG-263-Zeichen wie ~ und - bleiben erhalten.'}"
+                               Foreground="#64748B" TextWrapping="Wrap" FontSize="12" Margin="0,7,0,10"/>
+                    <WrapPanel>
+                        <Button Content="{lang:Translate Value='Aliase prüfen'}" Click="ValidateAliasesClicked" Padding="10,6" Margin="0,0,6,4"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="AliasStatusText" Foreground="#92400E" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+                </ScrollViewer>
+            </Grid>
+            <Grid x:Name="SyntaxForm">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding PrescriptionSyntaxEditor}">
-                        <TextBlock Text="{lang:Translate Value='Schreibweise der Verschreibung'}" FontSize="21" FontWeight="SemiBold" Foreground="#16324A" Margin="0,0,0,8"/>
                         <TextBlock Text="{lang:Translate Value='Eclipse liefert feste Grenzen (Maximaldosis, mittlere Dosis, DVH) fertig bewertbar. Freitextgrenzen kommen als zwei Textfelder. Hier steht, wie ClearPlan diese Texte liest. Was nicht eindeutig ist, wird nur zitiert und nie bewertet.'}" TextWrapping="Wrap" Foreground="#334155"/>
                         <TextBlock Text="{Binding LoadMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="#92400E"/>
                         <Border Background="#F4F1F8" BorderBrush="#CFC3DF" BorderThickness="1" CornerRadius="5" Padding="12" Margin="0,12,0,6">
@@ -447,20 +568,17 @@
                         </Expander>
                         <WrapPanel Margin="0,16,0,0">
                             <Button Content="{lang:Translate Value='Mitgelieferte Regeln einsetzen'}" Click="DefaultPrescriptionSyntaxClicked" Padding="12,7" Margin="0,0,8,6"/>
-                            <Button Content="{lang:Translate Value='Als versionierten Entwurf übernehmen'}" Click="StagePrescriptionSyntaxClicked" Padding="12,7" Margin="0,0,0,6" Background="#0F766E" Foreground="White" FontWeight="SemiBold"/>
                         </WrapPanel>
                         <TextBlock x:Name="PrescriptionSyntaxStatusText" TextWrapping="Wrap" Foreground="#92400E" Margin="0,6,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="{lang:Translate Value='PlanCheck-Auswahl'}">
+            </Grid>
+            <Grid x:Name="SelectionForm">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24">
-                        <TextBlock Text="{lang:Translate Value='PlanCheck im Review und Bericht'}" FontSize="21" FontWeight="SemiBold" Foreground="#16324A" Margin="0,0,0,10"/>
+                        <TextBlock Text="{lang:Translate Value='PlanCheck im Review und Bericht'}" FontSize="21" FontWeight="SemiBold" Foreground="#3B2460" Margin="0,0,0,10"/>
                         <TextBlock Text="{lang:Translate Value='Die Auswahl steuert, welche bereits berechneten PlanCheck-Befunde einbezogen werden. Sie schaltet die externe Berechnung nicht ab. Native Eclipse-Warnungen und Referenzpunkt-Zusammenfassungen bleiben unverändert. Ausgeschlossene Befunde werden als Anzahl ausgewiesen; das Ergebnis ist kein vollständiger All-Checks-Pass.'}"
                                    TextWrapping="Wrap" Foreground="#334155" Margin="0,0,0,16"/>
-                        <TextBlock Text="{lang:Translate Value='Auswahlkonfiguration · JSON'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
-                        <TextBox Text="{Binding PlanCheckSelectionJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der PlanCheck-Auswahl'}"/>
                         <TextBlock Text="{lang:Translate Value='Leer oder fehlend: alle Befunde einbeziehen. Ungültige Konfiguration: keine Befunde ausblenden und Konfigurationshinweis anzeigen. Die Übersicht enthält Check-Familien aus dem aktuellen Review und der Konfiguration, keinen vollständigen Algorithmuskatalog der externen Engine. Wiederholungen wie 74-2 gehören zu Code 74.'}"
                                    TextWrapping="Wrap" Foreground="#475569" Margin="0,8,0,16"/>
                         <DataGrid x:Name="CheckSelectionGrid" ItemsSource="{Binding PlanCheckSelectionRows}" AutoGenerateColumns="False"
@@ -479,23 +597,22 @@
                         <TextBlock Text="{lang:Translate Path=PlanCheckSelectionStatus}" TextWrapping="Wrap" Foreground="#475569" Margin="0,10,0,12"/>
                         <WrapPanel>
                             <Button Content="{lang:Translate Value='Auswahl neu laden'}" Click="LoadCheckSelectionClicked" Padding="12,7" Margin="0,0,8,6"/>
-                            <Button Content="{lang:Translate Value='Als versionierten Entwurf übernehmen'}" Click="StageCheckSelectionClicked" Padding="12,7" Margin="0,0,0,6" Background="#0F766E" Foreground="White" FontWeight="SemiBold"/>
                         </WrapPanel>
                         <TextBlock Text="{lang:Translate Value='Gespeichert werden ausschließlich Check-Codes und Ein/Aus-Status. Nach der Übernahme unter Konfigurationen &amp; Versionen einen Änderungsgrund angeben, die Version speichern und danach Einstellungen speichern. Die neue Auswahl gilt beim nächsten Review-Aufbau.'}"
                                    TextWrapping="Wrap" Foreground="#475569" Margin="0,6,0,0"/>
                         <TextBlock x:Name="CheckSelectionStatusText" TextWrapping="Wrap" Foreground="#92400E" Margin="0,6,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-        </TabControl>
-            <DockPanel Grid.Row="1" Margin="24,12,24,16" LastChildFill="True">
+            </Grid>
+        </Grid>
+            <DockPanel x:Name="SaveBar" Grid.Row="1" Margin="24,12,24,16" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="{lang:Translate Value='Neu laden'}" Padding="14,7" Margin="6,0"
                             Click="ReloadClicked"/>
                     <Button Content="{lang:Translate Value='Quelle testen'}" Padding="14,7" Margin="6,0"
                             Click="ValidateClicked"/>
                     <Button Content="{lang:Translate Value='Einstellungen speichern'}" Padding="18,7" Margin="6,0"
-                            Background="#0F766E" Foreground="White" FontWeight="SemiBold"
+                            Background="#5B3A8C" Foreground="White" FontWeight="SemiBold"
                             Click="SaveClicked"/>
                 </StackPanel>
                 <TextBlock x:Name="ActionStatusText" VerticalAlignment="Center"

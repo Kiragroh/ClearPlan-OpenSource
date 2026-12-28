@@ -34,9 +34,9 @@ namespace ClearPlan.Reporting.MigraDoc
             if (document == null) throw new ArgumentNullException("document");
             var html = new StringBuilder(32768);
             html.Append("<!DOCTYPE html>\n<html lang=\"").Append(ReviewLanguage.Code).Append("\"><head><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-            html.Append("<title>Plan Quality Report — ").Append(E(document.PlanDisplayLabel)).Append("</title><style>").Append(Styles).Append(CompactStyles).Append(PlanReportStyles).Append("</style></head><body>");
+            html.Append("<title>Plan Report — ").Append(E(document.PlanDisplayLabel)).Append("</title><style>").Append(Styles).Append(CompactStyles).Append(PlanReportStyles).Append("</style></head><body>");
             html.Append("<!-- THESIS: inspect the current detached review without reacquiring plan data. OWN-WORLD: Clinical Blueprint navy headings, teal wayfinding, white evidence tables. STORY: identify the plan, inspect goals and checks, then dose and image evidence. FIRST VIEWPORT: report identity and timestamp above a compact plan table and clinical goals. FORM: precisely scoped report extension of DESIGN.md, code-led. FINISH: regression tests and bounded desktop/mobile review; incumbent DESIGN.md retained. -->");
-            html.Append("<div class=\"report\"><header><h1>Plan Quality Report</h1><p class=\"identity\">").Append(E(document.PatientDisplayLabel)).Append(" <span class=\"separator\">/</span> ").Append(E(document.PlanDisplayLabel)).Append("</p>");
+            html.Append("<div class=\"report\"><header><h1>Plan Report</h1><p class=\"identity\">").Append(E(document.PatientDisplayLabel)).Append(" <span class=\"separator\">/</span> ").Append(E(document.PlanDisplayLabel)).Append("</p>");
             html.Append("<p class=\"snapshot\">").Append(E(ReviewLanguage.Label("Aktueller Datenstand · ", "Current snapshot · "))).Append(document.GeneratedUtc == default(DateTimeOffset) ? Missing : E(ReportPdf.FormatLocal(document.GeneratedUtc))).Append("</p>");
             if (document.Synthetic) html.Append("<p class=\"simulation\">").Append(E(ReviewLanguage.Label("SYNTHETISCHE DEMONSTRATION – NICHT FÜR DEN KLINISCHEN EINSATZ", "SYNTHETIC DEMONSTRATION — NOT FOR CLINICAL USE"))).Append("</p>");
             else if (!string.IsNullOrWhiteSpace(document.ModeLabel)) Paragraph(html, ReportPdf.ModeText(document.ModeLabel), "note");
@@ -113,11 +113,11 @@ namespace ClearPlan.Reporting.MigraDoc
             if (withDose) { Mappings(html, document); Dvh(html, document); }
             Parameters(html, document.PlanAnalysis);
             if (withDose) Images(html, document);
+            FieldOverview(html, document);
             FieldReviews(html, document);
-            if (document.CollisionBeams != null && document.CollisionBeams.Count > 0) CollisionSweeps(html, document.CollisionBeams);
-            else if (document.CollisionPreviewPng != null && document.CollisionPreviewPng.Length > 0)
+            if ((document.CollisionBeams == null || document.CollisionBeams.Count == 0) && document.CollisionPreviewPng != null && document.CollisionPreviewPng.Length > 0)
             {
-                Section(html, "collision", "Collision / 3D | Sampled geometry review");
+                Section(html, "collision-view", "Collision / 3D | Sampled geometry review");
                 html.Append("<img style=\"max-width:100%;max-height:70vh;object-fit:contain\" alt=\"Read-only 3D geometry illustration, not clinical clearance\" src=\"data:image/png;base64,")
                     .Append(Convert.ToBase64String(document.CollisionPreviewPng)).Append("\"/>");
                 Paragraph(html, ReviewLanguage.Text(document.CollisionPreviewCaption), "note");
@@ -154,41 +154,38 @@ namespace ClearPlan.Reporting.MigraDoc
             throw new IOException("No unused HTML companion filename could be created.");
         }
 
-        private static void CollisionSweeps(StringBuilder html, IList<CollisionReportBeam> beams)
+        /// <summary>Clearance, BAM and dose rate of every field, then one picture per field at its tightest position.</summary>
+        private static void FieldOverview(StringBuilder html, ReviewReportDocument document)
         {
-            Section(html, "collision", "Collision / 3D | Minimum model distance");
-            var minimum = CollisionReportBeam.MinimumBeam(beams);
-            Paragraph(html, minimum == null ? "Minimum model distance unavailable." : minimum.MinimumCaption, "note");
-            if (minimum == null)
+            var fields = FieldSummary.Create(document);
+            if (fields.Count == 0) return;
+            Section(html, "collision", FieldSummary.Heading);
+            Table(html, FieldSummary.Columns);
+            foreach (var field in fields)
             {
-                minimum = beams.FirstOrDefault(b => b.FirstCapturedPoseWhenMinimumUnavailable && b.Rows.Count > 0);
-                if (minimum != null) Paragraph(html, "First captured field position · " + minimum.BeamId + ". Orientation only; no minimum-distance result available.", "note");
-            }
-            if (minimum != null && minimum.OverviewPng != null && minimum.OverviewPng.Length > 0)
-                html.Append("<img style=\"width:100%;max-width:1050px;object-fit:contain\" alt=\"Captured position identified in the preceding caption\" src=\"data:image/png;base64,")
-                    .Append(Convert.ToBase64String(minimum.OverviewPng)).Append("\"/>");
-            if (minimum != null && minimum.OrientationPng != null && minimum.OrientationPng.Length > 0)
-                html.Append("<div style=\"margin-top:8px\"><img style=\"width:100%;max-width:600px;object-fit:contain\" alt=\"Gantry and couch orientation at the captioned position\" src=\"data:image/png;base64,")
-                    .Append(Convert.ToBase64String(minimum.OrientationPng)).Append("\"/></div>");
-            else Paragraph(html, "Orientation strip unavailable; no substitute pose shown.", "note");
-            if (minimum != null) html.Append("<p style=\"font-size:12px;padding:6px;background:").Append(minimum.CtCoverageIncomplete ? "#eaf6ee" : "transparent")
-                .Append("\">").Append(E(minimum.ScopeNote)).Append("</p>");
-            Table(html, "Field", "Gantry", "Couch", "Status (whole field)", "Body [mm]", "Table [mm]", "Min. [mm]");
-            foreach (var beam in beams)
-            {
-                var point = beam.MinimumRow;
-                html.Append("<tr>");
-                Cell(html, beam.BeamId); Cell(html, beam.MinimumGantryText);
-                Cell(html, beam.MinimumCouchText);
-                CollisionCell(html, CollisionLabel(beam.Status), beam.Status);
-                Cell(html, point == null ? "—" : point.BodyDistance);
-                Cell(html, point == null ? "—" : point.TableDistance);
-                Cell(html, point == null ? "—" : point.MinimumDistanceMm.Value.ToString("0.0", CultureInfo.InvariantCulture));
+                html.Append("<tr>"); var cells = field.Cells();
+                for (int index = 0; index < cells.Length; index++)
+                    if (index == 6 && field.Clearance != null) CollisionCell(html, cells[index], field.Clearance.Status); else Cell(html, cells[index]);
                 html.Append("</tr>");
             }
-            EndTable(html, beams.Count, 7);
-            Paragraph(html, "Clear / Hit / Uncertain · samples every 10° and endpoints. All = all sampled angles. Range: lower bound to sample.", "note");
-            html.Append("</section>");
+            EndTable(html, fields.Count, FieldSummary.Columns.Length);
+            foreach (string note in FieldSummary.Notes(document, fields)) Paragraph(html, note, "note");
+            html.Append("<div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px\">");
+            foreach (var field in fields.Where(item => item.Clearance != null))
+            {
+                html.Append("<div><h3>").Append(E(field.Caption())).Append("</h3>");
+                Picture(html, field.Clearance.OverviewPng, "Captured position identified in the preceding caption", 1050);
+                if (field.Clearance.OrientationPng == null || field.Clearance.OrientationPng.Length == 0) Paragraph(html, "Orientation strip unavailable; no substitute pose shown.", "note");
+                Picture(html, field.Clearance.OrientationPng, "Gantry and couch orientation at the captioned position", 600);
+                html.Append("</div>");
+            }
+            html.Append("</div></section>");
+        }
+
+        private static void Picture(StringBuilder html, byte[] png, string description, int width)
+        {
+            if (png == null || png.Length == 0) return;
+            html.Append("<img style=\"display:block;width:100%;max-width:").Append(width).Append("px;margin-bottom:8px;object-fit:contain\" alt=\"").Append(E(description)).Append("\" src=\"data:image/png;base64,").Append(Convert.ToBase64String(png)).Append("\"/>");
         }
         private static string CollisionLabel(string status) { return status == "body-clear" || status == "model-clear" || status == "clear" || status == "pass" ? "Clear" : status == "partial-clear" ? "Partly assessed" : status == "model-hit" ? "Model hit" : status == "hit" ? "Hit" : "Uncertain"; }
         private static void CollisionCell(StringBuilder html, string value, string status)
@@ -269,35 +266,41 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private static void Goals(StringBuilder html, ReviewReportDocument document)
         {
-            Section(html, "goals", "Clinical goals");
-            var rows = ReviewGoalPresentation.Order(document.VisiblePqmRows().Where(row => row != null),
+            var all = ReviewGoalPresentation.Order(document.VisiblePqmRows().Where(row => row != null),
                 row => row.SourceLabel, row => row.StableId, row => row.Priority);
-            bool hasEclipse = rows.Any(row => ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId) == ReviewGoalPresentation.EclipseKind);
-            if (!string.IsNullOrWhiteSpace(document.GoalSourceNote())) Paragraph(html, document.GoalSourceNote(), "note");
-            bool deselected = rows.Count == 0 && document.SelectablePqmRows().Count > 0;
+            bool deselected = all.Count == 0 && document.SelectablePqmRows().Count > 0;
+            string eclipseNote = deselected ? null : ReportPdf.EclipseGoalNote(all, Rows(document.Sources).ToList()), sourceNote = document.GoalSourceNote();
+            var eclipse = all.Where(ReportPdf.IsEclipseGoal).ToList(); var rows = all.Where(row => !ReportPdf.IsEclipseGoal(row)).ToList();
+            bool ownSection = eclipse.Count > 0 || eclipseNote != null;
+            Section(html, "goals", ownSection ? ReportPdf.EclipseGoalHeading : "Clinical goals");
+            if (!string.IsNullOrWhiteSpace(sourceNote)) Paragraph(html, sourceNote, "note");
+            if (ownSection)
+            {
+                if (eclipse.Count > 0) GoalTable(html, eclipse); else Paragraph(html, eclipseNote + (rows.Count == 0 ? "" : ReportPdf.GoalFallbackSuffix()), "note");
+                if (eclipse.Count == 0 || rows.Count > 0) { html.Append("</section>"); Section(html, "other-goals", ReportPdf.OtherGoalHeading); }
+            }
             if (deselected) Paragraph(html, ReportPdf.NoGoalSelectedText(), "empty");
-            else if (rows.Count == 0)
+            else if (rows.Count > 0) GoalTable(html, rows);
+            else if (eclipse.Count == 0)
                 Paragraph(html, ReviewLanguage.Label(
                     "Keine klinischen Ziele vorhanden: weder in Eclipse hinterlegt noch aus der Konfiguration zugeordnet. Das ist keine bestandene Prüfung.",
                     "No clinical goals: none assigned in Eclipse and none matched from the configuration. This is not a passed review."), "empty");
-            string eclipseNote = ReportPdf.EclipseGoalNote(rows, Rows(document.Sources).ToList());
-            if (eclipseNote != null && !deselected)
-                Paragraph(html, eclipseNote + (rows.Count == 0 ? "" : ReportPdf.GoalFallbackSuffix()), "note");
+            if (document.GoalSelectionNote().Length > 0) Paragraph(html, document.GoalSelectionNote(), "note");
+            html.Append("</section>");
+        }
+
+        private static void GoalTable(StringBuilder html, List<ReviewReportPqmRow> rows)
+        {
             string wording = ReportPdf.GoalWordingText(rows);
-            rows = rows.Where(row => !PrescriptionGoalRows.IsWordingOnly(row.StableId, row.Unit)).ToList();
-            if (rows.Count == 0)
-            {
-                if (wording != null) Paragraph(html, wording, "note");
-                if (document.GoalSelectionNote().Length > 0) Paragraph(html, document.GoalSelectionNote(), "note");
-                html.Append("</section>"); return;
-            }
+            rows = rows.Where(row => !ReportPdf.IsFoldedGoal(row)).ToList();
+            if (rows.Count == 0) { if (wording != null) Paragraph(html, wording, "note"); return; }
             bool hasPriority = rows.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
             bool hasVariation = rows.Any(row => row.Variation.HasValue);
             var headings = new List<string>();
-            if (hasPriority) headings.Add("Prio.");
+            headings.Add("Prio.");
             headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
             if (hasVariation) headings.Add("Variation");
-            headings.Add("Achieved"); headings.Add("Result");
+            headings.Add("Achieved"); headings.Add("Status"); if (hasPriority) headings.Add("Goal prio.");
             Table(html, headings.ToArray());
             string group = null;
             foreach (var row in rows)
@@ -310,30 +313,29 @@ namespace ClearPlan.Reporting.MigraDoc
                         .Append(E(ReviewGoalPresentation.SourceCaption(kind))).Append("</th></tr>");
                 }
                 html.Append("<tr>");
-                if (hasPriority) Cell(html, T(row.Priority, "–"));
+                Cell(html, ReviewGrade.Text(row.Status, row.Severity));
                 Cell(html, row.TemplateStructure == row.ResolvedStructureId ? T(row.TemplateStructure) : T(row.TemplateStructure) + " → " + T(row.ResolvedStructureId));
                 Cell(html, row.Objective);
                 Cell(html, row.Goal.HasValue ? ReportPdf.Sign(T(row.Comparator)) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
                 if (hasVariation) Cell(html, row.Variation.HasValue ? WithUnit(row.Variation, row.Unit) : "–");
                 Cell(html, WithUnit(row.AchievedValue, row.Unit));
-                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row), row.Severity); html.Append("</tr>");
+                StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row)); if (hasPriority) Cell(html, T(row.Priority, "–")); html.Append("</tr>");
             }
             EndTable(html, rows.Count, headings.Count);
             if (wording != null) Paragraph(html, wording, "note");
-            if (document.GoalSelectionNote().Length > 0) Paragraph(html, document.GoalSelectionNote(), "note");
+            if (ReportPdf.SupplementText(rows) != null) Paragraph(html, ReportPdf.SupplementText(rows), "note");
             if (rows.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail)) Paragraph(html, ReviewReportLabels.GoalGradeNote(), "note");
-            html.Append("</section>");
         }
 
         private static void Checks(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "checks", "PlanCheck");
-            var rows = Rows(document.PlanCheckRows).ToList();
-            Table(html, "Message", "Status", "Check", "Category");
+            var rows = ReportPdf.OrderedChecks(Rows(document.PlanCheckRows)).ToList();
+            Table(html, "Prio.", "Message", "Status", "Check ID");
             foreach (var row in rows)
             {
-                html.Append("<tr>"); Cell(html, ReviewLanguage.Text(row.Message)); StatusCell(html, row.Status, null, row.Severity);
-                Cell(html, row.CheckCode); Cell(html, ReviewLanguage.Text(row.Category)); html.Append("</tr>");
+                html.Append("<tr>"); Cell(html, ReviewGrade.Text(row.Status, row.Severity)); Cell(html, ReviewLanguage.Text(row.Message)); StatusCell(html, row.Status);
+                Cell(html, PlanCheckText.Id(row.CheckId, row.CheckCode)); html.Append("</tr>");
             }
             EndTable(html, rows.Count, 4); html.Append("</section>");
         }
@@ -362,9 +364,9 @@ namespace ClearPlan.Reporting.MigraDoc
             if (curves.Count > 0)
                 Image(html, ReviewImageRenderer.Dvh(new ReviewReportDocument { DvhSeries = curves }), ReviewLanguage.Label("DVH · Dosis [Gy] / Volumen [%]", "DVH · Dose [Gy] / volume [%]"), "plot");
             if (curves.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine gültige ausgewählte oder für das Zielvolumen benötigte DVH-Kurve in diesem Datenstand.", "Unavailable — no valid selected or required-target DVH curve in this snapshot."), "empty");
-            Paragraph(html, ReviewLanguage.Label("D98 / D50 / D2: Dosis bei 98 % / 50 % / 2 % Volumen. ~: gespeicherter Schätzwert.", "D98 / D50 / D2: dose at 98% / 50% / 2% volume. ~: stored estimate."), "note");
+            Paragraph(html, ReviewLanguage.Label("D98% / D50% / D2%: Dosis bei 98 % / 50 % / 2 % Volumen. ~: gespeicherter Schätzwert.", "D98% / D50% / D2%: dose at 98% / 50% / 2% volume. ~: stored estimate."), "note");
             if (rows.Count > curves.Count) Paragraph(html, ReviewLanguage.Label("Einige Kurven sind nicht verfügbar; die verfügbaren Werte stehen unten.", "Some curves are unavailable; available statistics remain below."), "note");
-            Table(html, "Structure", "Volume [cm³]", "Dmin [Gy]", "D98 [Gy]", "Dmean [Gy]", "D50 [Gy]", "Dmax [Gy]", "D2 [Gy]");
+            Table(html, "Structure", "Volume [cm³]", "Dmin [Gy]", "D98%[Gy]", "Dmean [Gy]", "D50%[Gy]", "Dmax [Gy]", "D2%[Gy]");
             foreach (var row in rows)
             {
                 var stats = row.Statistics ?? new ReviewDvhStatistics();
@@ -383,16 +385,16 @@ namespace ClearPlan.Reporting.MigraDoc
             Paragraph(html, ReviewImageRenderer.PamTargetSummary(plan) + " · " + T(plan.PamWeightingMode) +
                 (N(plan.Pam) == Missing ? " · " + ReviewLanguage.GermanMessage(ReviewLanguage.Text(ReviewImageRenderer.PamUnavailableReason(plan))) : ""), "note");
             var beams = Rows(plan.Beams).ToList();
-            Table(html, "Beam", "Technique / energy", "MU", "PAM", "Mean aperture [cm²]", "Nominal MU/min", "Geometry / availability");
-            foreach (var beam in beams) Row(html, beam.BeamId, Join(beam.Technique, beam.EnergyDisplay), N(beam.MetersetMu), N(beam.Pam), N(beam.MeanApertureAreaCm2), N(beam.NominalDoseRateMuPerMin), Join(ReviewLanguage.Text(beam.GeometryStatus), ReviewLanguage.Text(beam.GeometryReason)));
-            EndTable(html, beams.Count, 7);
-            Paragraph(html, ReviewLanguage.Label("Nominale MU/min: Planeinstellung, keine gemessene Bestrahlung. PAM und Aperturkennzahlen: beschreibend.", "Nominal MU/min: plan setting, not measured delivery. PAM / aperture metrics: descriptive."), "note");
+            Table(html, "Beam", "Technique / energy", "MU", "Geometry / availability");
+            foreach (var beam in beams) Row(html, beam.BeamId, Join(beam.Technique, beam.EnergyDisplay), N(beam.MetersetMu), Join(ReviewLanguage.Text(beam.GeometryStatus), ReviewLanguage.Text(beam.GeometryReason)));
+            EndTable(html, beams.Count, 4);
             html.Append("<h3>").Append(E(ReviewReportLabels.Text("Target quality"))).Append("</h3>");
             var targets = Rows(plan.TargetQuality).ToList();
-            Table(html, "Target / body", "Plan Rx [Gy]", "Target [cm³]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "Availability / scope");
-            foreach (var target in targets) Row(html, Join(target.StructureId, target.BodyStructureId), N(target.ReferenceDoseGy), N(target.TargetVolumeCm3), N(target.PaddickCi), N(target.PlanCheckCi), N(target.GradientIndex), N(target.HomogeneityIndex), ReviewLanguage.Text(target.AvailabilityScope));
-            EndTable(html, targets.Count, 8);
-            Paragraph(html, ReviewLanguage.Label("GI: gesamtes EXTERNAL V50 / V100. HI: (D2 − D98) / Plan-Rx. Rx ist die angezeigte Planverordnung.", "GI: whole EXTERNAL V50 / V100. HI: (D2 − D98) / plan Rx. Rx is the displayed plan prescription."), "note");
+            Table(html, "Target / body", "Rx [Gy]", "Paddick CI", "1 / Paddick CI", "GI", "HI (D2%−D98%)/Rx", "PTV [cc]", "PTV dose volume [cc]", "Body dose volume [cc]", "D2%[Gy]", "D98%[Gy]", "Availability / scope");
+            foreach (var target in targets) Row(html, Join(target.StructureId, target.BodyStructureId), N(target.ReferenceDoseGy), N(target.PaddickCi), N(target.PlanCheckCi), ReportPdf.Gradient(target), N(target.HomogeneityIndex),
+                N(target.TargetVolumeCm3), ReportPdf.DoseVolume(target.ReferenceDoseGy, target.CoveredTargetVolumeCm3), ReportPdf.BodyVolumes(target), N(target.D2Gy), N(target.D98Gy), ReviewLanguage.Text(target.AvailabilityScope));
+            EndTable(html, targets.Count, 12);
+            Paragraph(html, ReportPdf.QualityNote(targets), "note");
             foreach (var warning in Rows(plan.Warnings)) Paragraph(html, ReviewLanguage.Text(warning), "note");
             html.Append("</section>");
         }
@@ -425,14 +427,17 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             Section(html, "bev", document.IncludeBeamEyeViews ? "Beam's-eye views and control-point trajectories" : "Control-point trajectories");
             if (document.Synthetic && document.IncludeBeamEyeViews) Paragraph(html,
-                Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(document.ScenarioId, StringComparer.Ordinal) ?
+                Core.Simulation.SyntheticPublicationScenarioFactory.HasSharedPhantom(document.ScenarioId) ?
                 ReviewLanguage.Label("Gemeinsames analytisches Phantom für CT, DVH und BEV; keine aus Aperturen berechnete Dosis.", "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures.") :
                 ReviewLanguage.Label("Synthetische Schnittbilder sind eigene Testbilder, nicht das Quellvolumen der BEV-DRRs.", "Synthetic orthogonal slices are separate fixtures, not the source volume for the BEV DRRs."), "note");
             var beams = document.PlanAnalysis == null ? new List<ReviewBeamAnalysis>() : Rows(document.PlanAnalysis.Beams).ToList();
+            var summaries = FieldSummary.Create(document);
             foreach (var beam in beams)
             {
                 var cp = ReviewImageRenderer.StartControlPoint(beam);
                 html.Append("<article class=\"field-review\"><h3>").Append(E(ReviewLanguage.Label("Feldübersicht | ", "Field review | "))).Append(E(beam.BeamId)).Append("</h3>");
+                var facts = summaries.FirstOrDefault(item => ReferenceEquals(item.Beam, beam));
+                if (facts != null && facts.Line().Length > 0) html.Append("<p><strong>").Append(E(facts.Line())).Append("</strong></p>");
                 if (document.IncludeBeamEyeViews) Paragraph(html, ReviewLanguage.Label("Feldstart · exakt CP 0 · keine über den Bogen integrierte Fluenz. Kontrollpunktverläufe: gesamtes Feld.", "Field start · Exact CP 0 · Not arc-integrated fluence. Control-point trajectories: whole field."), "note");
                 html.Append("<div class=\"field-layout\"><div class=\"field-bev\">");
                 if (document.IncludeBeamEyeViews && cp != null && ValidBev(beam, cp, document.Synthetic, document.BevDisplayMode))
@@ -443,13 +448,10 @@ namespace ClearPlan.Reporting.MigraDoc
                 else Paragraph(html, document.IncludeBeamEyeViews ? T(beam.BeamId) + ReviewLanguage.Label(" · Feldstart · CP 0 – DRR nicht verfügbar.", " · Field start · CP 0 — DRR unavailable.") : ReviewLanguage.Label("Feldbilder per Reportoption ausgelassen.", "Beam imagery omitted by report option."), "note");
                 html.Append("</div><div class=\"field-traces\">");
                 Image(html, ReviewImageRenderer.ControlPointTraces(beam), ReviewLanguage.Label("Dosisrate über effektiver Aperturfläche, je Kontrollpunktindex", "Dose rate above effective aperture area, by control-point index"), "parameter-traces");
-                Paragraph(html, beam.DoseRateEstimateStatus == "Estimated"
-                    ? ReviewLanguage.Label("Schätzprofil: ", "Estimate profile: ") + T(beam.DoseRateEstimateProfile) + ReviewLanguage.Label("; Gantry-Annahme: ", "; gantry assumption: ") + N(beam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond) + ReviewLanguage.Label(" °/s; geschätzte Dauer: ", " deg/s; estimated duration: ") + N(beam.EstimatedBeamDurationSeconds) + ReviewLanguage.Label(" s. Konfigurierte Annahmen lokal prüfen.", " s. Configured assumptions require local verification.")
-                    : ReviewLanguage.Label("Dosisratenschätzung nicht verfügbar; Maschinenprofil und Vollständigkeit der Eingangsdaten prüfen.", "Rate estimate unavailable; check machine profile and native input completeness."), "note");
+                Paragraph(html, ReviewLanguage.Label("Dosisrate gestrichelt = geschätzt, durchgezogen = Planwerte.", "Dose rate dashed = estimated, solid = plan values."), "note");
                 if (!string.IsNullOrWhiteSpace(beam.DoseRateEstimateReason))
                     html.Append("<details><summary>").Append(E(ReviewLanguage.Label("Modellannahmen / Verfügbarkeit", "Model assumptions / availability"))).Append("</summary><p class=\"note rate-assumptions\" tabindex=\"0\">").Append(E(ReviewLanguage.Text(beam.DoseRateEstimateReason))).Append("</p></details>");
                 html.Append("</div></div>");
-                Paragraph(html, ReviewLanguage.Label("Geschätzter Planverlauf: gestrichelt, Segmentmittelwerte wie PlanCheck. Gelieferte Planwerte: durchgezogen. Keine gemessene Bestrahlung. Ohne Beschleunigung, Lamellen- und Blendenbewegung, Rampen und Pausen; der Index ist keine Zeit.", "Estimated plan trajectory: dashed, PlanCheck-style segment averages. Supplied plan values: solid. Not measured delivery. Model excludes acceleration, leaf/jaw motion, ramping and holds; index is not time."), "note");
                 html.Append("</article>");
             }
             if (beams.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine Feldauswertung in diesem Datenstand.", "Unavailable — no detached beam analysis in this snapshot."), "empty");
@@ -534,7 +536,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void Paragraph(StringBuilder html, string value, string css) { html.Append("<p class=\"").Append(css).Append("\">").Append(E(value)).Append("</p>"); }
         private static void Cell(StringBuilder html, string value) { html.Append("<td>").Append(E(value)).Append("</td>"); }
         private static void Row(StringBuilder html, params string[] values) { html.Append("<tr>"); foreach (string value in values) Cell(html, value); html.Append("</tr>"); }
-        private static void StatusCell(StringBuilder html, string value, string reason = null, string severity = null)
+        private static void StatusCell(StringBuilder html, string value, string reason = null)
         {
             string status = (value ?? "").ToLowerInvariant();
             string css = status == "pass" || status == "passed" ? "pass" : status == "fail" || status == "failed" ? "fail" : status == "variation" || status == "warning" ? "variation" : "info";
@@ -543,7 +545,7 @@ namespace ClearPlan.Reporting.MigraDoc
             string glyph = kind == StatusGlyphs.Check ? "\u2714" : kind == StatusGlyphs.Cross ? "\u2716" : kind == StatusGlyphs.Warning ? "\u26A0" : null;
             html.Append("<td><span class=\"status ").Append(css).Append("\">");
             if (glyph != null) html.Append("<span class=\"glyph\" aria-hidden=\"true\">").Append(glyph).Append("</span> ");
-            html.Append(E(severity == "warning" || severity == "error" ? ReviewReportLabels.Graded(value, severity) : ReviewReportLabels.Status(value))).Append("</span>");
+            html.Append(E(ReviewReportLabels.Status(value))).Append("</span>");
             if (!string.IsNullOrWhiteSpace(reason)) html.Append("<br>").Append(E(ReviewLanguage.Text(reason)));
             html.Append("</td>");
         }

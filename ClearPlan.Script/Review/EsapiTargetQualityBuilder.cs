@@ -26,19 +26,36 @@ namespace ClearPlan.Review
             Structure body = bodies.Count == 1 ? bodies[0] : null;
             if (body == null) analysis.TargetQualityNote += " No unique EXTERNAL: CI/GI unavailable; target HI remains independent.";
             else analysis.TargetQualityNote += " Body scope: " + body.Id + ". Dose outside this contour is not included.";
-            if (targets.Count > 1) analysis.TargetQualityNote += " Multiple PTVs: all rows use the plan Rx; verify target-specific prescription applicability (SIB/multiple lesions).";
             if (targets.Count == 0) analysis.TargetQualityNote += " No nonempty, segmented PTV recognized by the shared DVH target policy.";
-            double? rx = Read(() => Gy(plan.TotalDose));
+            double? planDose = Read(() => Gy(plan.TotalDose));
+            var levels = new List<TargetPrescriptionDose>(); var limitNames = new List<string>(); bool prescriptionUnreadable = false;
+            try
+            {
+                if (plan.RTPrescription != null && plan.RTPrescription.Targets != null)
+                    levels = plan.RTPrescription.Targets.Where(target => target != null).Select(EsapiPrescriptionGoalBuilder.Level).ToList();
+                limitNames = EsapiPrescriptionGoalBuilder.LimitTargetNames(plan.RTPrescription);
+            }
+            catch (Exception) { prescriptionUnreadable = true; }
+            int? fractions = null;
+            try { fractions = plan.NumberOfFractions; } catch (Exception) { }
+            var structureIds = plan.StructureSet.Structures.Select(structure => structure.Id).ToList();
+            var ptvIds = targets.Select(target => target.Id).ToList();
             bool hasDose = plan.Dose != null && plan.IsDoseValid;
             if (!hasDose) analysis.TargetQualityNote += " Current native dose missing or invalid: indices are not evaluated.";
-            double? body100 = null, body50 = null;
-            if (hasDose && rx > 0 && body != null && HasCoverage(plan, body))
+            bool bodyCovered = hasDose && body != null && HasCoverage(plan, body);
+            var bodyVolumes = new Dictionary<double, double?>();
+            Func<double, double?> bodyVolume = dose =>
             {
-                body100 = Read(() => plan.GetVolumeAtDose(body, new DoseValue(rx.Value, DoseValue.DoseUnit.Gy), VolumePresentation.AbsoluteCm3));
-                body50 = Read(() => plan.GetVolumeAtDose(body, new DoseValue(rx.Value * 0.5, DoseValue.DoseUnit.Gy), VolumePresentation.AbsoluteCm3));
-            }
+                double? volume;
+                if (!bodyCovered) return null;
+                if (!bodyVolumes.TryGetValue(dose, out volume))
+                    bodyVolumes[dose] = volume = Read(() => plan.GetVolumeAtDose(body, new DoseValue(dose, DoseValue.DoseUnit.Gy), VolumePresentation.AbsoluteCm3));
+                return volume;
+            };
             foreach (var target in targets)
             {
+                string rxSource = null, rxReason = "The linked prescription could not be read; no reference dose for this PTV.";
+                double? rx = prescriptionUnreadable ? null : TargetDoseAssignment.ForQuality(levels, target.Id, structureIds, limitNames, ptvIds, fractions, planDose, out rxSource, out rxReason);
                 double? covered = null, d2 = null, d98 = null;
                 if (hasDose && HasCoverage(plan, target))
                 {
@@ -46,7 +63,10 @@ namespace ClearPlan.Review
                     d2 = Read(() => Gy(plan.GetDoseAtVolume(target, 2, VolumePresentation.Relative, DoseValuePresentation.Absolute)));
                     d98 = Read(() => Gy(plan.GetDoseAtVolume(target, 98, VolumePresentation.Relative, DoseValuePresentation.Absolute)));
                 }
-                var row = TargetQualityCalculator.Calculate(target.Id, rx, Read(() => target.Volume), covered, body100, body50, d2, d98);
+                var row = TargetQualityCalculator.Calculate(target.Id, rx, Read(() => target.Volume), covered,
+                    rx > 0 ? bodyVolume(rx.Value) : null, rx > 0 ? bodyVolume(rx.Value * 0.5) : null, d2, d98);
+                row.ReferenceDoseSource = rxSource;
+                if (!string.IsNullOrEmpty(rxReason)) row.Note = rxReason;
                 row.BodyStructureId = body == null ? null : body.Id;
                 analysis.TargetQuality.Add(row);
             }

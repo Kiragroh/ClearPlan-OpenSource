@@ -432,7 +432,7 @@ namespace ClearPlan.Core.Tests
             using (var bitmap = new Bitmap(stream))
             {
                 Color opening = bitmap.GetPixel(530, 530);
-                TestAssert.Equal(185, (int)opening.R, "Open aperture must retain its original grayscale DRR pixels.");
+                TestAssert.Equal(139, (int)opening.R, "Open aperture shows the DRR pixel (185) at the standard brightness of 75 percent, without any tint.");
                 TestAssert.Equal(opening.R, opening.G);
                 TestAssert.Equal(opening.G, opening.B);
                 int green = 0, lightGreen = 0;

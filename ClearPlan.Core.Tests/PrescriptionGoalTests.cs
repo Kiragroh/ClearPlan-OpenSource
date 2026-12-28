@@ -40,7 +40,7 @@ namespace ClearPlan.Core.Tests
                 StatisticGy = kind => { asked.Add(kind); return 40; }
             };
             TestAssert.Equal<double?>(57, PrescriptionGoalMeasure.Evaluate(Read(Oar("Cord", "MaximumDvhDose", "45", "Gy", "0.1", "cc")), dose));
-            TestAssert.Equal<double?>(95, PrescriptionGoalMeasure.Evaluate(Read(new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose",
+            TestAssert.Equal<double?>(57, PrescriptionGoalMeasure.Evaluate(Read(new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose",
                 Value1 = "95", Unit1 = "%", Value2 = "98", Unit2 = "%", TargetDoseGy = 60 }), dose));
             TestAssert.Equal<double?>(40, PrescriptionGoalMeasure.Evaluate(Read(Oar("Lung", "MaximumMeanDose", "20", "Gy")), dose));
             TestAssert.Equal<double?>(12.5, PrescriptionGoalMeasure.Evaluate(new PrescriptionGoal { Metric = Parsed("V20Gy"), Unit = "%" }, dose));
@@ -63,6 +63,10 @@ namespace ClearPlan.Core.Tests
 
         public static void LevelWordMayFollowTheLimit()
         {
+            // The level word may stand in the second text field, behind the limit.
+            var second = PrescriptionGoalReader.Read(new[] { Free("Lung", "V20Gy", "30 % (max.)"), Free("Lung", "V20Gy", "20 % (opt.)") });
+            TestAssert.Equal(1, second.Count); TestAssert.True(second[0].Goal == 20 && second[0].Variation == 30 && second[0].Unclear == null, second[0].Unclear);
+            TestAssert.True(PrescriptionGoalReader.Read(new[] { Free("Lung", "V20Gy opt", "30 % (max.)") }).Single().Unclear != null, "Contradicting words are not resolved by a guess.");
             var goals = PrescriptionGoalReader.Read(new[] { Oar("Parotid", "FreeText", "Dmean < 20 Gy (opt.)", ""), Oar("Parotid", "FreeText", "Dmean < 26 Gy max", "") });
             TestAssert.Equal(1, goals.Count);
             Expect(goals[0], "Dmean", "<", 20, 26, "Gy");
@@ -72,8 +76,9 @@ namespace ClearPlan.Core.Tests
         {
             var target = new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose", Value1 = "95", Unit1 = "%", Value2 = "98", Unit2 = "%", TargetDoseGy = 60 };
             var goal = Read(target);
-            Expect(goal, "D98%", ">=", 95, null, "%");
+            Expect(goal, "D98%", ">=", 57, null, "Gy");
             TestAssert.Equal<double?>(60, goal.ReferenceDoseGy);
+            Expect(Read(new PrescriptionLimit { Structure = "PTV_50", IsTarget = true, Type = "FreeText", Value1 = "V95%", Value2 = ">= 98 %", TargetDoseGy = 50 }), "V47.5Gy", ">=", 98, null, "%");
             target.TargetDoseGy = null;
             TestAssert.NotNull(Read(target).Unclear, "Percent without a known target dose is not evaluated.");
             TestAssert.NotNull(Read(Oar("Rectum", "MaximumDose", "100", "%")).Unclear, "Percent at an organ has no defined dose reference.");

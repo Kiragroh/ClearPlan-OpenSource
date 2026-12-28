@@ -8,6 +8,7 @@ namespace ClearPlan.Core.Constraints
         {
             Constraints = new List<ConstraintDefinition>();
             PrescriptionLabels = new List<string>();
+            CtProtocols = new List<string>();
         }
 
         public string TableId { get; set; }
@@ -25,6 +26,8 @@ namespace ClearPlan.Core.Constraints
         public string Regime { get; set; }
         public string Source { get; set; }
         public IList<string> PrescriptionLabels { get; set; }
+        /// <summary>CT protocol names (series description of the planning CT); * stands for any text.</summary>
+        public IList<string> CtProtocols { get; set; }
         public IList<ConstraintDefinition> Constraints { get; set; }
     }
 }

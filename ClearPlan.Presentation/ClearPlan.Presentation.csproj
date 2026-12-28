@@ -71,7 +71,10 @@
     <Compile Include="Views\HtmlReportPreviewWindow.cs" />
     <Compile Include="ViewModels\RelayCommand.cs" />
     <Compile Include="ViewModels\DisplayPreferenceActions.cs" />
+    <Compile Include="ViewModels\ImageColorsViewModel.cs" />
     <Compile Include="ViewModels\PrescriptionSyntaxEditorViewModel.cs" />
+    <Compile Include="ViewModels\PrescriptionSupplementViewModel.cs" />
+    <Compile Include="Views\PrescriptionSupplementWindow.xaml.cs"><DependentUpon>PrescriptionSupplementWindow.xaml</DependentUpon></Compile>
     <Compile Include="ViewModels\GoalSelectionViewModel.cs" />
     <Compile Include="ViewModels\CouchShiftViewModel.cs" />
     <Compile Include="ViewModels\ReviewDvhSeriesViewModel.cs" />
@@ -103,6 +106,7 @@
     <Page Include="Views\BeamEyeView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Views\PlanImagesView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Views\CollisionView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
+    <Page Include="Views\PrescriptionSupplementWindow.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Views\PlanComparisonView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Views\ReviewWorkspaceView.xaml">
       <SubType>Designer</SubType>

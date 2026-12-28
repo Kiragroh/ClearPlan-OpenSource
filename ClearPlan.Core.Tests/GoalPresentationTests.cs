@@ -77,15 +77,16 @@ namespace ClearPlan.Core.Tests
                 Report("eclipse-goal-2", ReviewGoalPresentation.EclipseSourceLabel, "P2", "variation", "Rectum"),
                 Report("eclipse-goal-1", ReviewGoalPresentation.EclipseSourceLabel, "P1", "fail", "PTV"),
             };
-            string ddl = RenderGoals("de", rows, Sources("available"), out Table table);
-            TestAssert.True(ddl.Contains("Eclipse Clinical Goals des Plans") && ddl.Contains("Zielvorgaben aus der Konfiguration"),
+            string ddl = RenderGoals("de", rows, Sources("available"), out List<Table> tables);
+            TestAssert.True(ddl.Contains("Eclipse Clinical Goals") && ddl.Contains("Zielvorgaben aus der Konfiguration"),
                 "Eclipse and configured goals are shown in separate, labelled groups.");
             TestAssert.False(ddl.Contains("Reference test paper"), "Configured source free text (literature) stays out of the report.");
             TestAssert.True(ddl.Contains("Prio."), "Priority column when a source supplies priorities.");
             TestAssert.True(ddl.IndexOf("PTV", System.StringComparison.Ordinal) < ddl.IndexOf("Rectum", System.StringComparison.Ordinal) &&
                 ddl.IndexOf("Rectum", System.StringComparison.Ordinal) < ddl.IndexOf("Heart", System.StringComparison.Ordinal),
                 "Eclipse first, ordered by priority, then configured goals.");
-            int symbols = table.Rows.Cast<Row>().SelectMany(r => r.Cells.Cast<Cell>())
+            TestAssert.Equal(2, tables.Count, "Eclipse goals have a table of their own.");
+            int symbols = tables.SelectMany(table => table.Rows.Cast<Row>()).SelectMany(r => r.Cells.Cast<Cell>())
                 .SelectMany(c => c.Elements.Cast<DocumentObject>().OfType<Paragraph>())
                 .SelectMany(p => p.Elements.Cast<DocumentObject>().OfType<MigraDoc.DocumentObjectModel.Shapes.Image>()).Count();
             TestAssert.Equal(3, symbols, "Each met, variation and failed status carries a symbol, not colour alone.");
@@ -94,23 +95,23 @@ namespace ClearPlan.Core.Tests
 
         public static void PdfWithoutGoalsDoesNotReadAsPassed()
         {
-            string ddl = RenderGoals("de", new List<ReviewReportPqmRow>(), Sources("not-configured"), out Table table);
+            string ddl = RenderGoals("de", new List<ReviewReportPqmRow>(), Sources("not-configured"), out List<Table> tables);
             TestAssert.True(ddl.Contains("Keine klinischen Ziele"), "An empty goal list must be named.");
             TestAssert.True(ddl.Contains("In Eclipse sind für diesen Plan keine Clinical Goals hinterlegt"));
             TestAssert.False(ddl.Contains("Erfüllt") || ddl.Contains("bestanden\""), "No goals is never shown as passed.");
-            string english = RenderGoals("en", new List<ReviewReportPqmRow>(), Sources("not-configured"), out table);
+            string english = RenderGoals("en", new List<ReviewReportPqmRow>(), Sources("not-configured"), out tables);
             TestAssert.True(english.Contains("No clinical goals") && english.Contains("No Eclipse Clinical Goals are assigned"));
         }
 
         public static void PdfNamesRefDbAsChosenSourceWithoutEclipseGoals()
         {
             var rows = new List<ReviewReportPqmRow> { Report("refdb-1", "RefDB: Table", "P1", "pass", "Heart") };
-            string ddl = RenderGoals("de", rows, Sources("not-configured"), out Table table);
+            string ddl = RenderGoals("de", rows, Sources("not-configured"), out List<Table> tables);
             TestAssert.True(ddl.Contains("In Eclipse sind für diesen Plan keine Clinical Goals hinterlegt") &&
                 ddl.Contains("Zielvorgaben aus der Konfiguration"), "Without Eclipse goals the report names the chosen source.");
-            string unreadable = RenderGoals("de", rows, Sources("unavailable"), out table);
+            string unreadable = RenderGoals("de", rows, Sources("unavailable"), out tables);
             TestAssert.True(unreadable.Contains("konnten nicht gelesen werden"));
-            string notDelivered = RenderGoals("de", rows, Sources("not-evaluated"), out table);
+            string notDelivered = RenderGoals("de", rows, Sources("not-evaluated"), out tables);
             TestAssert.True(notDelivered.Contains("Eclipse hat für diesen Plan keine Clinical Goals geliefert") && !notDelivered.Contains("nicht gelesen"),
                 "A null goal list from Eclipse is reported as none delivered, not as a read error.");
             TestAssert.True(notDelivered.Contains("Ersatzweise gelten die übrigen Zielvorgaben"));
@@ -126,7 +127,7 @@ namespace ClearPlan.Core.Tests
         {
             string[] english =
             {
-                "Plan analysis unavailable", "Plan normalization:", "Nominal MU/min: plan setting", "Shared legend:",
+                "Plan analysis unavailable", "Plan normalization:", "Not measured delivery.", "Shared legend:",
                 "Not evaluated is not passed", "Dose in Gy. D98", "GI: whole EXTERNAL", "Generated:", "Descriptive metrics.",
                 "Isodoses / plan Rx:", "Structures:  ", "Context: ", "PQM not evaluated", "Estimated plan trajectory", "Synthetic demo patient"
             };
@@ -135,7 +136,7 @@ namespace ClearPlan.Core.Tests
                 TestAssert.False(german.Contains(phrase), "German report still prints: " + phrase);
             TestAssert.False(german.Contains(" UTC"), "Times are shown in local time, without a UTC placeholder.");
             string en = FullDdl("en");
-            foreach (string phrase in new[] { "Plan normalization:", "Shared legend:", "Nominal MU/min: plan setting", "Generated:" })
+            foreach (string phrase in new[] { "Plan normalization:", "Shared legend:", "Not measured delivery.", "Generated:" })
                 TestAssert.True(en.Contains(phrase), "English report must stay complete: " + phrase);
         }
 
@@ -213,7 +214,7 @@ namespace ClearPlan.Core.Tests
                 TestAssert.True(document.GoalSourceNote().Contains("hidden"), document.GoalSourceNote());
             }
             string ddl = RenderGoals("de", new List<ReviewReportPqmRow> { Report("eclipse-goal-1", ReviewGoalPresentation.EclipseSourceLabel, "P1", "pass", "PTV") },
-                Sources("available"), out Table table, "HINWEIS_QUELLE");
+                Sources("available"), out List<Table> tables, "HINWEIS_QUELLE");
             TestAssert.True(ddl.Contains("HINWEIS_QUELLE"), "The PDF prints the source note under the goals heading.");
         }
 
@@ -257,13 +258,13 @@ namespace ClearPlan.Core.Tests
             return new List<ReviewReportSourceRow> { new ReviewReportSourceRow { StableId = "source-eclipse-goals", SourceCode = "eclipse-clinical-goals", Status = eclipseStatus } };
         }
 
-        private static string RenderGoals(string language, List<ReviewReportPqmRow> rows, List<ReviewReportSourceRow> sources, out Table table, string sourceNote = null)
+        private static string RenderGoals(string language, List<ReviewReportPqmRow> rows, List<ReviewReportSourceRow> sources, out List<Table> tables, string sourceNote = null)
         {
             var document = new Document(); var section = document.AddSection();
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope(language))
                 typeof(ReportPdf).GetMethod("AddGoalRows", BindingFlags.Instance | BindingFlags.NonPublic)
                     .Invoke(new ReportPdf(), new object[] { section, rows, sources, sourceNote });
-            table = section.Elements.Cast<DocumentObject>().OfType<Table>().SingleOrDefault();
+            tables = section.Elements.Cast<DocumentObject>().OfType<Table>().ToList();
             return DdlWriter.WriteToString(document);
         }
 

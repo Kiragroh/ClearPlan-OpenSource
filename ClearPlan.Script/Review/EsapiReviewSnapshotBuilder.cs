@@ -413,6 +413,7 @@ namespace ClearPlan.Review
                     ctFinding.CheckCode = ClinicalReviewValueMapper.CreateUniqueStableId(item.Severity, "ct-compatibility-" + index, usedIds);
                     // Keep the existing inclusion-policy family while only replacing this detached result.
                     ctFinding.Category = "Default";
+                    ctFinding.CheckId = CheckId(item.Severity);
                     rows.Add(ctFinding);
                     continue;
                 }
@@ -423,7 +424,8 @@ namespace ClearPlan.Review
                             item.Severity,
                             "plan-check-" + index,
                             usedIds),
-                Category = "Default",
+                    CheckId = CheckId(item.Severity),
+                    Category = "Default",
                     Status = mapped.Status,
                     Severity = mapped.Severity,
                     ObservedValue = string.Empty,
@@ -454,9 +456,10 @@ namespace ClearPlan.Review
                 {
                     CheckCode =
                         ClinicalReviewValueMapper.CreateUniqueStableId(
-                            "ref-" + referenceLabel,
+                            "REF-POINT",
                             "ref-" + referenceIndex,
                             usedIds),
+                    CheckId = "REF-POINT",
                     Category = "Reference point",
                     Status = ReviewStatusCodes.Info,
                     Severity = ReviewSeverityCodes.Info,
@@ -472,12 +475,18 @@ namespace ClearPlan.Review
                         item.D98),
                     ExpectedValue = string.Empty,
                     Unit = ReviewUnitCodes.Gray,
-                    Message = "Reference-point dose summary: " +
-                              referenceLabel
+                    Message = PlanCheckText.ReferencePoint(referenceLabel, item.Prescription, item.Session,
+                        source.ActivePlanningItem != null && source.ActivePlanningItem.PlanningItemObject is PlanSum)
                 });
             }
 
             return rows;
+        }
+
+        private static string CheckId(string code)
+        {
+            string id = ClinicalReviewValueMapper.SanitizeClinicalLabel(code, string.Empty).Trim();
+            return id.Length == 0 || id.Length > 24 ? null : id;
         }
 
         private static List<ReviewFieldRow> BuildFieldRows(MainViewModel source)
@@ -896,11 +905,12 @@ namespace ClearPlan.Review
                 }
             }
 
+            string targetName = summary == null ? item == null ? null : item.PlanningItemTargetId : summary.PlanTarget;
+            // Without a target volume in the plan, the prescription names the targets and their doses.
+            if (string.IsNullOrWhiteSpace(targetName)) targetName = PrescriptionTargets(item == null ? null : item.PlanningItemObject as PlanSetup);
             string target =
                 ClinicalReviewValueMapper.SanitizeClinicalLabel(
-                    summary == null
-                        ? item == null ? null : item.PlanningItemTargetId
-                        : summary.PlanTarget,
+                    targetName,
                     "Target not specified");
 
             return new ReviewPlanRow
@@ -917,6 +927,16 @@ namespace ClearPlan.Review
                 TargetDisplayLabel = target,
                 Status = status
             };
+        }
+
+        private static string PrescriptionTargets(PlanSetup plan)
+        {
+            try
+            {
+                return plan == null || plan.RTPrescription == null || plan.RTPrescription.Targets == null ? null :
+                    TargetDoseAssignment.Summary(plan.RTPrescription.Targets.Where(target => target != null).Select(EsapiPrescriptionGoalBuilder.Level));
+            }
+            catch (Exception) { return null; }
         }
 
         private static PlanningItemViewModel FindPlanningItem(

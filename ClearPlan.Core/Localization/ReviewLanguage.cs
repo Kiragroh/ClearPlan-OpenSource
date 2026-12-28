@@ -41,9 +41,25 @@ namespace ClearPlan.Core.Localization
             string translated;
             // German view: stored English system messages (calculators, ESAPI reasons) are shown in German.
             // Display only; the stored value is never changed and rules keep comparing it.
-            if (Code != "en") return germanMessages.Value.TryGetValue(source,out translated) ? translated : source;
+            if (Code != "en") return germanMessages.Value.TryGetValue(source,out translated) ? translated : GermanTemplate(source);
             return translations.Value.TryGetValue(source,out translated) ? translated : source;
         }
+        /// <summary>Whole messages with plan or structure names ("{t0}", "{t1}", ...); the names are kept as they are.</summary>
+        private static string GermanTemplate(string source)
+        {
+            if (source.Length < 20) return source;
+            foreach (var template in germanTemplates.Value)
+            {
+                if (!source.StartsWith(template.Item1, StringComparison.Ordinal)) continue;
+                var match = template.Item2.Match(source);
+                if (match.Success) return Regex.Replace(template.Item3, @"\{(t[0-9])\}", hole => match.Groups[hole.Groups[1].Value].Value);
+            }
+            return source;
+        }
+        private static readonly Lazy<List<Tuple<string,Regex,string>>> germanTemplates = new Lazy<List<Tuple<string,Regex,string>>>(() =>
+            germanMessages.Value.Where(entry => entry.Key.Contains("{t0}")).OrderByDescending(entry => entry.Key.Length).Select(entry => Tuple.Create(
+                entry.Key.Substring(0, entry.Key.IndexOf("{t0}", StringComparison.Ordinal)),
+                new Regex("^" + Regex.Replace(Regex.Escape(entry.Key), @"\\\{(t[0-9])\}", "(?<$1>.+?)") + "$", RegexOptions.CultureInvariant), entry.Value)).ToList());
         /// <summary>German view of stored English system messages made of several sentences, numbers kept.</summary>
         public static string GermanMessage(string source)
         {
@@ -55,7 +71,7 @@ namespace ClearPlan.Core.Localization
         }
         private static readonly Lazy<Dictionary<string,string>> germanMessages = new Lazy<Dictionary<string,string>>(() => LoadCatalog("ClearPlan.ReviewLanguage.de.json"));
         private static readonly Lazy<List<KeyValuePair<Regex,string>>> germanPatterns = new Lazy<List<KeyValuePair<Regex,string>>>(() =>
-            germanMessages.Value.OrderByDescending(entry => entry.Key.Length).Select(entry => new KeyValuePair<Regex,string>(
+            germanMessages.Value.Where(entry => !entry.Key.Contains("{t0}")).OrderByDescending(entry => entry.Key.Length).Select(entry => new KeyValuePair<Regex,string>(
                 new Regex(Regex.Escape(entry.Key).Replace("\\{0}", "(?<a>-?[0-9]+)").Replace("\\{1}", "(?<b>-?[0-9]+)"), RegexOptions.CultureInvariant),
                 entry.Value.Replace("$", "$$").Replace("{0}", "${a}").Replace("{1}", "${b}"))).ToList());
         // For explicitly designated generated display messages, never identity cells.

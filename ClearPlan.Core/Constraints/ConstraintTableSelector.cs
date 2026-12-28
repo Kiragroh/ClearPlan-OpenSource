@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ClearPlan.Core.Localization;
 
 namespace ClearPlan.Core.Constraints
 {
@@ -16,6 +18,7 @@ namespace ClearPlan.Core.Constraints
             var activeTables = (tables ??
                 Enumerable.Empty<ConstraintTableDefinition>())
                 .Where(item => item != null && item.Active).ToList();
+            if (context.Assignment != ConstraintTableAssignment.Automatic) return SelectByAssignment(activeTables, context);
             var labels = new HashSet<string>((context.PrescriptionLabels ?? new List<string>())
                 .Where(label => !string.IsNullOrWhiteSpace(label)).Select(label => label.Trim()), StringComparer.OrdinalIgnoreCase);
             var linked = activeTables.Where(table => (table.PrescriptionLabels ?? new List<string>())
@@ -101,6 +104,50 @@ namespace ClearPlan.Core.Constraints
                 : "The best constraint table has low confidence.";
             return selection;
         }
+
+        /// <summary>One detail decides, as chosen by the clinic. No match or several matches are never guessed.</summary>
+        private static ConstraintTableSelection SelectByAssignment(IList<ConstraintTableDefinition> activeTables, PlanConstraintContext context)
+        {
+            var tables = activeTables.Where(table => table.IsPlanSum == context.IsPlanSum).ToList();
+            var names = (context.Assignment == ConstraintTableAssignment.CtProtocol ? context.CtProtocols : context.PrescriptionLabels) ?? new List<string>();
+            string what, value; List<ConstraintTableDefinition> exact, all;
+            if (context.Assignment == ConstraintTableAssignment.Fractions)
+            {
+                what = ReviewLanguage.Label("Fraktionszahl", "Number of fractions"); value = context.FractionCount.HasValue ? context.FractionCount.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                all = tables.Where(table => context.FractionCount.HasValue && (table.FractionCountMinimum.HasValue || table.FractionCountMaximum.HasValue) && FitsFractions(table, context)).ToList();
+                exact = all.Where(table => table.FractionCountMinimum == table.FractionCountMaximum).ToList();
+            }
+            else
+            {
+                bool protocol = context.Assignment == ConstraintTableAssignment.CtProtocol;
+                what = protocol ? ReviewLanguage.Label("CT-Protokoll", "CT protocol") : ReviewLanguage.Label("Verschreibung", "Prescription");
+                var known = names.Where(name => !string.IsNullOrWhiteSpace(name)).Select(Spaces).ToList(); value = string.Join(" / ", known);
+                Func<ConstraintTableDefinition, IEnumerable<string>> patterns = table => ((protocol ? table.CtProtocols : table.PrescriptionLabels) ?? new List<string>()).Where(item => !string.IsNullOrWhiteSpace(item)).Select(Spaces);
+                all = tables.Where(table => patterns(table).Any(pattern => known.Any(name => Wildcard(pattern, name)))).ToList();
+                exact = all.Where(table => patterns(table).Any(pattern => known.Contains(pattern, StringComparer.OrdinalIgnoreCase))).ToList();
+            }
+            var found = exact.Count > 0 ? exact : all;
+            var selection = new ConstraintTableSelection { RequiresConfirmation = true, Candidates = found.Select(table => new ConstraintTableSelectionCandidate { Table = table, Score = 100, Reasons = new List<string> { what + ": " + value } }).ToList() };
+            string shown = value.Length == 0 ? ReviewLanguage.Label("nicht angegeben", "not given") : value;
+            if (found.Count == 0) selection.Reason = string.Format(ReviewLanguage.Label("{0} „{1}“: keine passende Zieltabelle. Bitte auswählen.", "{0} \"{1}\": no matching goal table. Please select one."), what, shown);
+            else if (found.Count > 1) selection.Reason = string.Format(ReviewLanguage.Label("{0} „{1}“: mehrere Zieltabellen passen ({2}). Bitte auswählen.", "{0} \"{1}\": several goal tables match ({2}). Please select one."), what, shown, string.Join(", ", found.Select(table => table.DisplayName)));
+            else if (!FitsFractions(found[0], context) || (context.PrescriptionFractionCount.HasValue && context.FractionCount.HasValue && context.PrescriptionFractionCount != context.FractionCount))
+                selection.Reason = string.Format(ReviewLanguage.Label("Zieltabelle „{0}“ passt nach {1}, aber nicht zur Fraktionszahl des Plans oder der Verschreibung. Bitte prüfen.", "Goal table \"{0}\" matches by {1}, but not the number of fractions of the plan or prescription. Please check."), found[0].DisplayName, what);
+            else if (found[0].RequiresConfirmation) selection.Reason = string.Format(ReviewLanguage.Label("Zieltabelle „{0}“ passt, ist aber noch nicht freigegeben. Bitte bestätigen.", "Goal table \"{0}\" matches but is not released yet. Please confirm."), found[0].DisplayName);
+            else { selection.SelectedTable = found[0]; selection.RequiresConfirmation = false; selection.Reason = what + ": " + shown; }
+            return selection;
+        }
+
+        private static bool FitsFractions(ConstraintTableDefinition table, PlanConstraintContext context)
+        {
+            if (!table.FractionCountMinimum.HasValue && !table.FractionCountMaximum.HasValue) return true;
+            return context.FractionCount.HasValue && context.FractionCount.Value >= (table.FractionCountMinimum ?? int.MinValue) && context.FractionCount.Value <= (table.FractionCountMaximum ?? int.MaxValue);
+        }
+
+        private static string Spaces(string value) { return Regex.Replace(value, @"\s+", " ").Trim(); }
+
+        private static bool Wildcard(string pattern, string name)
+        { return Regex.IsMatch(name, "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
 
         private static string TableCode(string label)
         {

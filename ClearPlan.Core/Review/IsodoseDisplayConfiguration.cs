@@ -64,7 +64,15 @@ namespace ClearPlan.Core.Review
         }
         public IsodoseDisplayConfiguration Copy() { return Parse(JsonConvert.SerializeObject(this)); }
 
-        public ReviewPlanImage Apply(ReviewPlanImage source)
+        public ReviewPlanImage Apply(ReviewPlanImage source) { var image = Draw(source); AvoidContourColours(image); return image; }
+
+        /// <summary>All planes of one plan: a level has the same color in each of them, because they share one legend.</summary>
+        public List<ReviewPlanImage> ApplyAll(IEnumerable<ReviewPlanImage> sources)
+        {
+            var images = sources.Select(Draw).ToList(); AvoidContourColours(images); return images;
+        }
+
+        private ReviewPlanImage Draw(ReviewPlanImage source)
         {
             Validate();
             if (source == null) throw new ArgumentNullException("source");
@@ -77,7 +85,6 @@ namespace ClearPlan.Core.Review
                     !PercentFor(o).HasValue || Levels.Any(l => l.Enabled && Math.Abs(l.Percent - PercentFor(o).Value) < 0.000001)).ToList();
                 foreach (var overlay in image.Overlays.Where(o => o != null && o.Kind == "isodose" && PercentFor(o).HasValue))
                     overlay.ColorHex = Levels.Single(l => l.Enabled && Math.Abs(l.Percent - PercentFor(overlay).Value) < 0.000001).ColorHex;
-                AvoidContourColours(image);
                 return image;
             }
             var existingDose = image.Overlays.Where(o => o != null && o.Kind == "isodose" && o.SourceStatus == ReviewStatusCodes.Available).ToList();
@@ -102,11 +109,10 @@ namespace ClearPlan.Core.Review
                     SourceStatus = ReviewStatusCodes.Unavailable, ColorHex = level.ColorHex, UnavailableReason = "Display contour complexity exceeded; level not rendered." }); continue; }
                 if (paths.Count == 0) continue;
                 image.Overlays.Add(new ReviewImageOverlay { Kind = "isodose", DoseGy = gy, PrescriptionPercent = level.Percent,
-                    Label = string.Format(CultureInfo.InvariantCulture, "{0:0.###}% Rx / {1:0.##} Gy", level.Percent, gy),
+                    Label = string.Format(CultureInfo.InvariantCulture, "{1:0.##} Gy ({0:0.###}%)", level.Percent, gy),
                     ColorHex = level.ColorHex.ToUpperInvariant(), Source = plane.Source,
                     SourceStatus = ReviewStatusCodes.Available, Paths = paths });
             }
-            AvoidContourColours(image);
             return image;
         }
 
@@ -116,29 +122,24 @@ namespace ClearPlan.Core.Review
         /// <summary>
         /// Display only: an isodose drawn in the colour of a contour of the same view is
         /// indistinguishable from it (e.g. the 95 % line in the PTV colour). Such a level gets
-        /// a substitute colour in this image; the legend reads the same overlay colour. Contour
+        /// a substitute colour in all planes shown together; the legend reads the same overlay colour. Contour
         /// colours and the configured levels stay unchanged.
         /// </summary>
-        public static void AvoidContourColours(ReviewPlanImage image)
+        public static void AvoidContourColours(ReviewPlanImage image) { AvoidContourColours(new[] { image }); }
+
+        private static void AvoidContourColours(IEnumerable<ReviewPlanImage> images)
         {
-            if (image == null || image.Overlays == null) return;
-            var contours = image.Overlays.Where(o => o != null && o.Kind == "structure" && o.SourceStatus == ReviewStatusCodes.Available)
-                .Select(o => Rgb(o.ColorHex)).Where(c => c != null).ToList();
-            if (contours.Count == 0) return;
-            var isodoses = image.Overlays.Where(o => o != null && o.Kind == "isodose" && o.SourceStatus == ReviewStatusCodes.Available).ToList();
+            var overlays = images.Where(image => image != null && image.Overlays != null).SelectMany(image => image.Overlays).Where(o => o != null && o.SourceStatus == ReviewStatusCodes.Available).ToList();
+            var contours = overlays.Where(o => o.Kind == "structure").Select(o => Rgb(o.ColorHex)).Where(c => c != null).ToList();
+            var isodoses = overlays.Where(o => o.Kind == "isodose").ToList();
             var used = isodoses.Select(o => Rgb(o.ColorHex)).Where(c => c != null).ToList();
-            foreach (var overlay in isodoses)
+            foreach (var level in isodoses.Where(o => Rgb(o.ColorHex) != null).GroupBy(o => new { Percent = PercentFor(o), Colour = o.ColorHex.ToUpperInvariant() }).ToList())
             {
-                var colour = Rgb(overlay.ColorHex);
-                if (colour == null || !contours.Any(c => Close(c, colour))) continue;
-                foreach (string candidate in SubstituteColours)
-                {
-                    var substitute = Rgb(candidate);
-                    if (contours.Any(c => Close(c, substitute)) || used.Any(c => Close(c, substitute))) continue;
-                    overlay.ColorHex = candidate;
-                    used.Add(substitute);
-                    break;
-                }
+                if (!contours.Any(c => Close(c, Rgb(level.Key.Colour)))) continue;
+                string free = SubstituteColours.FirstOrDefault(candidate => !contours.Concat(used).Any(c => Close(c, Rgb(candidate))));
+                if (free == null) continue;
+                foreach (var overlay in level) overlay.ColorHex = free;
+                used.Add(Rgb(free));
             }
         }
 
@@ -157,7 +158,7 @@ namespace ClearPlan.Core.Review
         {
             if (overlay == null) return null;
             if (overlay.PrescriptionPercent.HasValue && Finite(overlay.PrescriptionPercent.Value)) return overlay.PrescriptionPercent;
-            var match = Regex.Match(overlay.Label ?? "", "^([0-9]+(?:\\.[0-9]+)?)% Rx(?: /|$)");
+            var match = Regex.Match(overlay.Label ?? "", "(?:^| Gy \\()([0-9]+(?:\\.[0-9]+)?)%(?: Rx(?: /|$)|\\)$)");
             double value;
             return match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) ? (double?)value : null;
         }

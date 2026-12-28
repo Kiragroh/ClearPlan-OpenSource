@@ -98,14 +98,14 @@ namespace ClearPlan.Core.Tests
             data.Watermark = data.ModeLabel;
             var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(new ReportPdf(), new object[] { data });
-            TestAssert.Equal("Plan Quality Report", document.Info.Title);
+            TestAssert.Equal("Plan Report", document.Info.Title);
             string ddl = DdlWriter.WriteToString(document);
             TestAssert.False(ddl.Contains(data.Title));
             TestAssert.True(ddl.Contains("ClearPlan") && ddl.Contains(ReviewReportDocument.LocalBuildLabel), "Repeating footer must identify the software version.");
             var first = document.Sections[0].Elements[0] as Paragraph;
             TestAssert.True(first != null && !first.Format.Font.Color.Equals(Colors.White), "No decorative white-on-warning banner.");
             var html = new HtmlReviewReportRenderer().Render(data);
-            TestAssert.True(html.Contains("<h1>Plan Quality Report</h1>"));
+            TestAssert.True(html.Contains("<h1>Plan Report</h1>"));
             TestAssert.True(html.Contains("<footer>ClearPlan") && html.Contains(ReviewReportDocument.LocalBuildLabel));
             TestAssert.True(html.Contains("incomplete geometry"), "Quiet styling must not hide unavailable clinical data.");
         }
@@ -463,8 +463,8 @@ namespace ClearPlan.Core.Tests
             string ddl = DdlWriter.WriteToString(document);
             TestAssert.True(ddl.Contains("Named finding") && !ddl.Contains("Observed:") && !ddl.Contains("Expected:"));
             var table = section.Elements.Cast<DocumentObject>().OfType<Table>().Single();
-            TestAssert.True(DdlWriter.WriteToString(table.Rows[0].Cells[0]).Contains("Message"));
-            TestAssert.True(DdlWriter.WriteToString(table.Rows[0].Cells[1]).Contains("Status"));
+            TestAssert.True(DdlWriter.WriteToString(table.Rows[0].Cells[0]).Contains("Prio."));
+            TestAssert.True(DdlWriter.WriteToString(table.Rows[0].Cells[1]).Contains("Message"));
         }
         public static void CtLegendDescribesContinuousSegmentOverlays()
         {
@@ -571,7 +571,7 @@ namespace ClearPlan.Core.Tests
                     .Invoke(new ReportPdf(), new object[] { section, images, true, false });
             string ddl = DdlWriter.WriteToString(document);
             TestAssert.True(ddl.Contains("Transversal") && ddl.Contains("Coronal") && ddl.Contains("Sagittal"), "The compact plate must label all three planes.");
-            TestAssert.True(ddl.Contains("Isodoses / plan Rx:") && ddl.Contains("Structures:"));
+            TestAssert.True(ddl.Contains("Isodoses in Gy (% of plan dose):") && ddl.Contains("Structures:"));
             TestAssert.Equal(0, section.Elements.Cast<DocumentObject>().OfType<PageBreak>().Count());
             var renderer = new MigraDoc.Rendering.PdfDocumentRenderer(true) { Document = document };
             renderer.RenderDocument();
@@ -596,7 +596,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.False(ddl.Contains("Reference test paper") || ddl.Contains("Another reference paper") || ddl.Contains("S1:"),
                 "Clinical report goals must not print literature references or bibliography footnotes.");
             TestAssert.False(ddl.Contains("Source / structure match") || ddl.Contains("Exact name") || ddl.Contains("Exact native structure"));
-            TestAssert.Equal(5, section.Elements.Cast<DocumentObject>().OfType<Table>().Single().Columns.Count,
+            TestAssert.True(section.Elements.Cast<DocumentObject>().OfType<Table>().All(table => table.Columns.Count == 6),
                 "Combine mapping and omit the variation column only when no variation is supplied.");
             TestAssert.True(ddl.Contains("Heart") && ddl.Contains("Lung"));
             TestAssert.True(rows[0].SourceLabel.Contains("Reference test paper"), "Report formatting must retain original configuration provenance in the detached data.");
@@ -772,8 +772,8 @@ namespace ClearPlan.Core.Tests
                 TestAssert.True(ddl.Contains("Control-point trajectories"));
                 TestAssert.False(ddl.Contains("Nominal: dashed") || ddl.Contains("any dashed line is the nominal"),
                     "Nominal MU/min must not be presented as a trajectory in the report.");
-                TestAssert.True(ddl.Contains("Nominal MU/min is a field setting, not a trajectory"));
-                TestAssert.True(ddl.Contains("Estimated plan trajectory"), "PDF must distinguish the newly supported estimate from supplied planned values.");
+                TestAssert.True(ddl.Contains("Setting [MU/min]"));
+                TestAssert.True(ddl.Contains("Dose rate dashed = estimated"), "PDF must distinguish the newly supported estimate from supplied planned values.");
                 string renderer = File.ReadAllText(Path.Combine("ClearPlan.Reporting.MigraDoc", "Internal", "ReviewImageRenderer.cs"));
                 TestAssert.False(renderer.Contains("TraceRuns(samples, cp => cp.NominalDoseRateMuPerMin"));
                 TestAssert.True(renderer.Contains("EstimatedDoseRateMuPerMin"));

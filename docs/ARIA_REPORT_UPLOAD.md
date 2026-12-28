@@ -52,7 +52,7 @@ The rest of this page describes the FHIR route unless it says otherwise.
 
 `Paths.AriaUploadConfigJsonPath` in `settings.ini` points to external JSON. An empty
 path disables the action. The path is editable in Settings; the JSON can be
-imported, validated, versioned and restored in the configuration workspace.
+imported, validated, versioned and restored in the settings overview.
 Start with `AriaUpload.example.json`, which is disabled and contains no site data.
 
 Request and configure `system/DocumentReference.cruds`, `system/Patient.rs`,

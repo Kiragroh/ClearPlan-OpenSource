@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ClearPlan.Core.Review;
+using ClearPlan.Core.PlanAnalysis;
 
 namespace ClearPlan.Reporting
 {
@@ -93,14 +94,26 @@ namespace ClearPlan.Reporting
                     .Where(series => series != null)
                     .Select(series => MapDvh(series, snapshot.Synthetic))
                     .ToList(),
-                PlanImages = (snapshot.PlanImages ?? new List<ReviewPlanImage>())
+                PlanImages = (snapshot.IsodoseDisplay ?? IsodoseDisplayConfiguration.CreateDefault()).ApplyAll((snapshot.PlanImages ?? new List<ReviewPlanImage>())
                     .Where(image => image != null && string.Equals(image.PlanKey, snapshot.ActivePlanKey, StringComparison.Ordinal))
-                    .Select(image => (snapshot.IsodoseDisplay ?? IsodoseDisplayConfiguration.CreateDefault()).Apply(MapImage(image))).ToList(),
+                    .Select(MapImage)),
                 TreatmentSetup = snapshot.TreatmentSetup,
-                PlanAnalysis = snapshot.PlanAnalysis == null ? null : ClearPlan.Core.PlanAnalysis.PlanAnalysisSnapshot.Copy(snapshot.PlanAnalysis)
+                PlanAnalysis = InNameOrder(snapshot.PlanAnalysis)
             };
 
             return report;
+        }
+
+        /// <summary>Copy for printing with the fields in name order; the plan data keep the order of the planning system.</summary>
+        public static ReviewPlanAnalysis InNameOrder(ReviewPlanAnalysis source)
+        {
+            if (source == null) return null;
+            var copy = PlanAnalysisSnapshot.Copy(source); copy.Beams = Sorted(copy.Beams); copy.SetupFields = Sorted(copy.SetupFields); return copy;
+        }
+
+        private static List<ReviewBeamAnalysis> Sorted(IEnumerable<ReviewBeamAnalysis> fields)
+        {
+            return (fields ?? new List<ReviewBeamAnalysis>()).OrderBy(beam => beam == null ? null : beam.BeamId, NaturalOrder.Instance).ToList();
         }
 
         private static ReviewPlanImage MapImage(ReviewPlanImage source)
@@ -189,7 +202,7 @@ namespace ClearPlan.Reporting
                 Unit = pqm.Unit,
                 Status = pqm.Status,
                 Severity = pqm.Severity,
-                Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription, Priority = pqm.Priority, ReferenceDoseGy = pqm.ReferenceDoseGy
+                SupplementedWording = pqm.SupplementedWording, Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription, Priority = pqm.Priority, ReferenceDoseGy = pqm.ReferenceDoseGy
             };
         }
 
@@ -198,6 +211,7 @@ namespace ClearPlan.Reporting
             return new ReviewReportCheckRow
             {
                 CheckCode = check.CheckCode,
+                CheckId = check.CheckId,
                 Category = check.Category,
                 Status = check.Status,
                 Severity = check.Severity,

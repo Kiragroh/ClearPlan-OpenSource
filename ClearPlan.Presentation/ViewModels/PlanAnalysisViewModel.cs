@@ -65,8 +65,11 @@ namespace ClearPlan.Presentation.ViewModels
             ? "Profil: " + selectedBeam.DoseRateEstimateProfile + " · Gantry-Annahme " +
                 Number(selectedBeam.DoseRateEstimateMaxGantrySpeedDegreesPerSecond, "0.##") + " °/s"
             : "Schätzprofil unter Einstellungen prüfen; Details im Tooltip."; } }
-        public string NominalDoseRateText { get { return "Nominale Einstellung: " +
-            Number(selectedBeam == null ? null : selectedBeam.NominalDoseRateMuPerMin, "0.##") + " MU/min"; } }
+        public string NominalDoseRateText { get {
+            var rate = ClearPlan.Core.PlanAnalysis.FieldDoseRate.From(selectedBeam);
+            string setting = ClearPlan.Core.Localization.ReviewLanguage.Label("Einstellung ", "Setting ") + Number(rate.Setting, "0.##") + " MU/min";
+            return !rate.Available ? setting : ClearPlan.Core.Localization.ReviewLanguage.Label("Mittel ", "Mean ") + Number(rate.Mean, "0") + " · Min. " + Number(rate.Minimum, "0") +
+                " · Max. " + Number(rate.Maximum, "0") + " · " + setting; } }
         public string BeamText { get { return selectedBeam == null ? "Kein auswertbares Behandlungsfeld" : selectedBeam.MachineId + " · " + selectedBeam.MlcModel + " · " + selectedBeam.MlcLayerCount + " MLC-Lage(n) · " + (selectedBeam.HasJaws == true ? "mit Blenden" : selectedBeam.HasJaws == false ? "ohne Blenden" : "Blendenstatus unbekannt"); } }
         public ReviewBeamAnalysis SelectedBeam
         {

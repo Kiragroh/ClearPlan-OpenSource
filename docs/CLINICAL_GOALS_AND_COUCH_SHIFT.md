@@ -28,6 +28,28 @@ changed at once (Ctrl or Shift), narrowed by search or status, and ignored with 
   stores the source switches only, per user.
 - Chapters of a plan sum follow the source switches, not single decisions made for the sum.
 
+### Completing a prescription
+
+**Complete prescription …** on the PQM page lists limits that were quoted and lets you enter the goal by hand, or
+add a limit that is missing. Such goals are marked as added by hand. They apply until ClearPlan is closed and are
+not written to Eclipse or ARIA.
+
+### Target goals
+
+Target coverage needs the dose of that target. ClearPlan takes it only from the prescription linked to the plan.
+With several dose levels each target keeps its own dose. The report writes the dose into the goal, for example
+`V57Gy` instead of "95%". A target without a dose in the prescription is named and not evaluated.
+
+### Goal tables in Excel
+
+One sheet is one goal table. **Settings > Goal tables > Template …** saves an empty example with a guide sheet. The top
+of each sheet says for which plans it holds; below are structure, goal, limit, tolerated limit, priority, and comment.
+
+The clinic chooses under **Settings > General** what decides about the table: prescription name, number of
+fractions, or CT protocol (the description of the CT series in Eclipse). If no table or more than one fits, ClearPlan
+asks. A table applies without asking only if **Released** is set to "yes". The supplied examples are not released.
+On import ClearPlan names unclear cells with sheet and cell and keeps the former file.
+
 ### What Eclipse returns for a prescription
 
 ESAPI provides `PlanSetup.RTPrescription` with `Targets`, `TargetConstraintsWithoutTargetLevel`
@@ -49,7 +71,7 @@ Rules for reading:
 ### Local wording
 
 `PrescriptionSyntax.json` (key `PrescriptionSyntaxJsonPath` in `settings.ini`) holds the local
-wording. It can be edited under **Settings > Prescription**, which has a test field.
+wording. It can be edited under **Settings > Prescription · wording**, which has a test field.
 
 | Key | Meaning |
 |---|---|
@@ -70,7 +92,7 @@ seen from the foot end of the couch towards the gantry. It is calculated from th
 isocenter, and the treatment orientation. Eight orientations are supported: head or feet first, each
 supine, prone, or on either side. Other orientations give no shift.
 
-`CouchShiftReference` in `settings.ini` (**Settings > Paths & sources**) sets the starting point:
+`CouchShiftReference` in `settings.ini` (**Settings > General**) sets the starting point:
 
 | Value | Behavior |
 |---|---|
@@ -116,6 +138,19 @@ Every setup field in these runs had a collimator angle of 0°. Prone and lateral
 compared. Check the images against your own Eclipse prints before use.
 
 ## Report layout
+
+The page **Fields** lists for each treatment field the smallest modeled distance, the beam aperture modulation (BAM), the
+mean opening, and the dose rate as mean and range. A plan with static fields prints two fields per page. Long
+structure names wrap. Fields are listed by name.
+
+Pictures use these standards, which can be changed under **Settings > Display** and **Settings > Colors**:
+
+| Setting | Standard |
+|---|---|
+| CT planes | 30% isodose plus 1 cm |
+| Field pictures | Largest MLC opening plus 3 cm |
+| DRR brightness | 75%, so that lines stay visible on bone |
+| Colors | One for each marking; structure contours keep the color of Eclipse |
 
 Text pages are portrait and image pages landscape. **Report landscape** prints every page wide.
 PDF and HTML are available in German and English.

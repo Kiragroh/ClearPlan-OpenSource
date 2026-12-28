@@ -5,13 +5,13 @@
 Use a reviewed local copy. Public defaults show formats and workflows; they are
 not prescriptions, commissioned constraints, or authorization for clinical use.
 
-The [actual Settings gallery](settings-gallery.md) shows these controls with
-public, patient-free configuration and clearly identified demo history.
+The [Settings gallery](settings-gallery.md) shows these windows without patient data.
 
 ## Sources and paths
 
-Open **Settings** and its paths/source page. File-system paths belong in
-`settings.ini`; other options belong in `settings.json`. Relative paths resolve
+Open **Settings**. Every area has its own window with import, export, and history, so
+files need not be edited by hand. In the background, file-system paths are kept in
+`settings.ini` and other options in `settings.json`. Relative paths resolve
 from the loaded settings directory, not the terminal directory. Distribution
 templates are not automatically activated in an already running deployment.
 
@@ -22,7 +22,8 @@ templates are not automatically activated in an already running deployment.
 | `Excel` | Require the workbook; no silent RefDB substitution |
 
 Test the source before saving. Inspect resolved path, catalog, errors, and fallback.
-Excel uses `Structures`, `Tables`, and `Constraints`; keep IDs unique, relationships
+A new workbook uses [one sheet per goal table](CLINICAL_GOALS_AND_COUCH_SHIFT.md#goal-tables-in-excel).
+The older format with `Structures`, `Tables`, and `Constraints` is still read; keep IDs unique, relationships
 explicit, and units valid. Do not merge cells in data ranges. Stock tables require
 confirmation; `ReviewRows` is not executable policy. See [stock maintenance](../tools/stock-catalog/README.md).
 
@@ -70,11 +71,10 @@ conformance are separate. [Field naming](DEFAULT_FIELD_NAMING.md) never changes 
 
 ## Controlled changes and rollback
 
-1. Select the document in **Configurations and versions**.
-2. Import a source copy or edit a separate draft; external originals are preserved.
-3. Enter a reason, validate, and save a revision. Save/close Excel drafts before importing changes.
-4. Review revision, UTC time, actor, and hash.
-5. Save Settings to activate the immutable revision path; rebuild the review and verify results.
+1. Choose the area in the settings overview and open **Edit** or **Import**.
+2. Change the values, add a note, and save. ClearPlan checks the entries first.
+3. The new version applies at once. Rebuild the review and verify the result.
+4. **History** shows time, user, note, and content of each version and restores a former one.
 
 Restore appends earlier bytes as a new revision, preserving later history. Back up
 the complete managed directory. On integrity failure, preserve and investigate the
@@ -87,6 +87,9 @@ Language affects presentation only. Structure visibility is shared across DVH/CT
 tabs and followed by reports. Unmatched goals are hidden by default with a disclosed
 count; mapping remains available. Optional field-start BEV/DRR and geometry panels
 can be omitted. Hiding a row or image never makes its evidence pass.
+
+**Settings > Colors** sets the color of every marking in the pictures and the DRR brightness;
+**Settings > Display** sets the picture frame. Both can be saved for one user or for everyone.
 
 Isodose editing adds/removes levels and changes colors or visibility. Current
 display choices affect exports; versioned defaults support future use. This is

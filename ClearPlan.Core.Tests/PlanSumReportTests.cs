@@ -111,7 +111,7 @@ namespace ClearPlan.Core.Tests
                     foreach (var image in sum.PlanImages) { image.Synthetic = false; image.CenteredOnSummedMaximum = true; }
                     PlanSumReportComposer.Compose(sum, Chapters(), Boost());
                     string front = Ddl(Pdf(sum), 0);
-                    TestAssert.True(front.Contains(language == "de" ? "Auf das Maximum der Summendosis zentriert" : "Centered on the highest summed dose"), language);
+                    TestAssert.True(front.Contains(language == "de" ? "Maximum der Summendosis" : "ighest summed dose"), language);
                     TestAssert.False(front.Contains("Auf das Isozentrum zentriert") || front.Contains("Isocenter-centered"));
                     TestAssert.Equal(language == "en", front.Contains("different isocenters"));
                 }

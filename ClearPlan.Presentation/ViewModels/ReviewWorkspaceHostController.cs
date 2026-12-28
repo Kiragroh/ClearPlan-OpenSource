@@ -149,6 +149,7 @@ namespace ClearPlan.Presentation.ViewModels
             viewModel.ConstraintTableRequested +=
                 bindings.SelectConstraintTable;
             viewModel.SettingsRequested += bindings.OpenSettings;
+            viewModel.SupplementGoalsRequested += bindings.SupplementGoals;
             viewModel.ScenarioSelectionRequested +=
                 bindings.SelectScenario;
         }
@@ -174,6 +175,7 @@ namespace ClearPlan.Presentation.ViewModels
             viewModel.ConstraintTableRequested -=
                 bindings.SelectConstraintTable;
             viewModel.SettingsRequested -= bindings.OpenSettings;
+            viewModel.SupplementGoalsRequested -= bindings.SupplementGoals;
             viewModel.ScenarioSelectionRequested -=
                 bindings.SelectScenario;
         }
@@ -207,6 +209,7 @@ namespace ClearPlan.Presentation.ViewModels
             ApplyStructureMapping = Ignore;
             SelectConstraintTable = Ignore;
             OpenSettings = Ignore;
+            SupplementGoals = Ignore;
             SelectScenario = Ignore;
             ImportPlanData = Ignore;
             CalculateTarget = Ignore;
@@ -242,6 +245,8 @@ namespace ClearPlan.Presentation.ViewModels
 
         public EventHandler<ReviewWorkspaceActionEventArgs>
             OpenSettings { get; set; }
+
+        public EventHandler<ReviewWorkspaceActionEventArgs> SupplementGoals { get; set; }
 
         public EventHandler<ReviewWorkspaceActionEventArgs>
             SelectScenario { get; set; }

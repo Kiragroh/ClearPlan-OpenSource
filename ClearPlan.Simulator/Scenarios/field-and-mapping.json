@@ -2846,7 +2846,7 @@
         "Note": ""
       }
     ],
-    "TargetQualityNote": "Paddick CI = TV_Rx² / (TV × V_Rx); 1 / Paddick CI = (TV × V_Rx) / TV_Rx². GI = V_50%Rx / V_Rx in the existing EXTERNAL (whole plan, not lesion-specific). HI (PlanCheck) = (D2% - D98%) / Rx, not the D50-normalized variant. Rx is the displayed plan prescription, not an inferred SIB target dose. Values are descriptive, not approval criteria. Synthetic: calculated from the displayed analytical target and External curves, not a physical dose calculation.",
+    "TargetQualityNote": "Paddick CI = TV_Rx² / (TV × V_Rx); 1 / Paddick CI = (TV × V_Rx) / TV_Rx². GI = V_50%Rx / V_Rx in the existing EXTERNAL (whole plan, not lesion-specific). HI (PlanCheck) = (D2% - D98%) / Rx, not the D50-normalized variant. Rx is the dose of the target in the prescription; the plan dose is used only for a single PTV without a linked prescription. Values are descriptive, not approval criteria. Synthetic: calculated from the displayed analytical target and External curves, not a physical dose calculation.",
     "Warnings": []
   },
   "planImages": [],

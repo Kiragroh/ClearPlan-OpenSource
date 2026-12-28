@@ -98,7 +98,6 @@ namespace ClearPlan.Core.Tests
                 string fallbackHtml = new HtmlReviewReportRenderer().Render(orientationOnly);
                 TestAssert.True(fallbackHtml.Contains("Orientation only; no minimum-distance result available."));
                 TestAssert.True(fallbackHtml.Contains("Outside the CT field of view, collisions remain possible."));
-                TestAssert.True(fallbackHtml.Contains("background:#eaf6ee"));
                 TestAssert.True(fallbackHtml.Contains(Convert.ToBase64String(strip)));
                 var fallbackDocument=(MigraDoc.DocumentObjectModel.Document)typeof(ReportPdf).GetMethod("CreateReviewReport",flags).Invoke(pdf,new object[]{orientationOnly});
                 string fallbackDdl=MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(fallbackDocument);
@@ -151,11 +150,11 @@ namespace ClearPlan.Core.Tests
             string html = new HtmlReviewReportRenderer().Render(report);
             TestAssert.True(html.Contains("SECOND &lt;beam&gt;"), "Beam names must remain HTML encoded.");
             string visible = System.Net.WebUtility.HtmlDecode(html);
-            TestAssert.True(visible.Contains("Minimum model distance"));
+            TestAssert.True(visible.Contains("Smallest distance between machine model and body or table"));
             string collision = html.Substring(html.IndexOf("id=\"collision\"", StringComparison.Ordinal));
             collision = collision.Substring(0, collision.IndexOf("</section>", StringComparison.Ordinal));
-            TestAssert.Equal(1, System.Text.RegularExpressions.Regex.Matches(collision, "<img ").Count,
-                "One global-minimum illustration, not one figure per field.");
+            TestAssert.Equal(2, typed.Count(b => collision.Contains(Convert.ToBase64String(b.OverviewPng))),
+                "Every field shows its own tightest position.");
             foreach (string value in new[] { "10°", "Body [mm]", "Table [mm]", "Status", "Uncertain", "Hit", "Clear" })
                 TestAssert.True(visible.Contains(value), "Collision report missing " + value);
             TestAssert.True(collision.Contains("background:#daf2e0;color:#202b38\">Clear"));

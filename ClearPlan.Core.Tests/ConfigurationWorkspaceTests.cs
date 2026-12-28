@@ -44,21 +44,16 @@ namespace ClearPlan.Core.Tests
                 Check(!Directory.Exists(Path.Combine(root, "managed")), "Opening settings must not create a repository or import external files.");
                 Check((string)vm.ConfiguredPath == source, "Configured external source must stay visible.");
                 Check(!(bool)vm.IsManaged, "External source must not be silently managed.");
-                Check(!vm.ImportFile(source), "Import requires an explicit change reason.");
                 vm.ChangeReason = "Original reviewed";
                 Check(vm.ImportFile(source), "Validated explicit import must succeed.");
                 Check(File.ReadAllText(source) == "{\"value\":1}", "Import must leave the external original unchanged.");
                 Check(candidate != source && File.Exists(candidate), "Activation candidate must point to a managed copy.");
                 string originallyPublished = candidate;
                 Check((int)vm.CurrentRevisionNumber == 1, "Import must record the original revision.");
-                vm.EditorText = "invalid"; vm.ChangeReason = "Reject invalid JSON";
-                Check(!vm.SaveJson(), "Invalid edits must be rejected before committing.");
+                Check(!vm.SaveText("invalid", "Reject invalid JSON"), "Invalid edits must be rejected before committing.");
                 Check((int)vm.CurrentRevisionNumber == 1, "Validation failure must not create a revision.");
                 Check(File.ReadAllText(candidate) == "{\"value\":1}", "Validation failure must not overwrite managed content.");
-                vm.CancelEdit();
-                Check((string)vm.EditorText == "{\"value\":1}", "Cancel must restore persisted JSON.");
-                vm.EditorText = "{\"value\":2}"; vm.ChangeReason = "Change reviewed";
-                Check(vm.SaveJson(), "Valid JSON edit must commit.");
+                Check(vm.SaveText("{\"value\":2}", "Change reviewed"), "Valid JSON edit must commit.");
                 Check((int)vm.CurrentRevisionNumber == 2, "Edit must append a revision.");
                 Check(candidate != originallyPublished && File.ReadAllText(originallyPublished) == "{\"value\":1}",
                     "Saving a new revision must not mutate the previously activated immutable version.");
@@ -76,11 +71,8 @@ namespace ClearPlan.Core.Tests
 
                 dynamic parallel = Activator.CreateInstance(workspaceType, Path.Combine(root, "managed"), entries,
                     new Action<string, string>((key, path) => { }));
-                parallel.EditorText = "{\"value\":4}"; parallel.ChangeReason = "Other reviewer";
-                Check(parallel.SaveJson(), "A second reviewer may save a fresh edit.");
-                vm.EditorText = "{\"value\":5}"; vm.ChangeReason = "Stale editor";
-                Check(!vm.SaveJson(), "A stale JSON editor must not silently overwrite another reviewer's revision.");
-                Check((string)vm.EditorText == "{\"value\":5}", "A conflict must preserve the unsaved JSON for review.");
+                Check(parallel.SaveText("{\"value\":4}", "Other reviewer"), "A second reviewer may save a fresh edit.");
+                Check(!vm.SaveText("{\"value\":5}", "Stale editor"), "A stale JSON editor must not silently overwrite another reviewer's revision.");
 
                 string excelSource = Path.Combine(root, "external.xlsx");
                 File.WriteAllText(excelSource, "version-one", new UTF8Encoding(false));

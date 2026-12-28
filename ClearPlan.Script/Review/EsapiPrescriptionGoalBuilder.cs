@@ -16,6 +16,10 @@ namespace ClearPlan.Review
     {
         public const string SourceStableId = "source-prescription-goals";
 
+        // Entries made by hand live in memory only, per plan, until ClearPlan is closed.
+        private static readonly Dictionary<string, IDictionary<string, PrescriptionGoalSupplement>> supplements = new Dictionary<string, IDictionary<string, PrescriptionGoalSupplement>>(StringComparer.Ordinal);
+        public static void Supplement(PlanSetup plan, IDictionary<string, PrescriptionGoalSupplement> entries) { supplements[plan.UID] = entries; }
+
         public static List<ReviewPqmRow> Build(PlanningItem item, IEnumerable<StructureDefinition> definitions, PrescriptionSyntax syntax,
             string syntaxMessage, out ReviewSourceStatus source)
         {
@@ -34,23 +38,26 @@ namespace ClearPlan.Review
                     return new List<ReviewPqmRow>();
                 }
                 List<RTPrescriptionTarget> targets = (prescription.Targets ?? Enumerable.Empty<RTPrescriptionTarget>()).Where(target => target != null).ToList();
+                var levels = targets.Select(Level).ToList();
                 var limits = new List<PrescriptionLimit>();
                 foreach (RTPrescriptionTarget target in targets)
-                    limits.AddRange(Limits(target.TargetId, true, TotalDoseGy(target), target.Constraints));
+                    limits.AddRange(Limits(target.TargetId, true, TargetDoseAssignment.ForLimit(new[] { Level(target) }, target.TargetId), target.Constraints));
                 foreach (RTPrescriptionTargetConstraints extra in prescription.TargetConstraintsWithoutTargetLevel ?? Enumerable.Empty<RTPrescriptionTargetConstraints>())
-                    if (extra != null) limits.AddRange(Limits(extra.TargetId, true, null, extra.Constraints));
+                    if (extra != null) limits.AddRange(Limits(extra.TargetId, true, TargetDoseAssignment.ForLimit(levels, extra.TargetId), extra.Constraints));
                 foreach (RTPrescriptionOrganAtRisk organ in prescription.OrgansAtRisk ?? Enumerable.Empty<RTPrescriptionOrganAtRisk>())
                     if (organ != null) limits.AddRange(Limits(organ.OrganAtRiskId, false, null, organ.Constraints));
 
                 List<Structure> structures = plan.StructureSet == null ? new List<Structure>() : plan.StructureSet.Structures.Where(entry => entry != null && !entry.IsEmpty).ToList();
                 List<int> fractions = targets.Select(target => target.NumberOfFractions).Distinct().ToList();
+                IDictionary<string, PrescriptionGoalSupplement> entries; supplements.TryGetValue(plan.UID, out entries);
                 var rows = PrescriptionGoalRows.Create(PrescriptionGoalReader.Read(limits, syntax), new PrescriptionGoalContext
                 {
                     PlanFractions = plan.NumberOfFractions, PrescriptionFractions = fractions.Count == 1 ? fractions[0] : (int?)null,
                     DoseValid = plan.IsDoseValid && plan.Dose != null,
                     ResolveStructure = name => Resolve(name, definitions, structures),
+                    StructureOptions = structures.Select(entry => entry.Id).OrderBy(id => id, StringComparer.CurrentCultureIgnoreCase).ToList(),
                     Measure = (id, goal) => Measure(plan, structures.Single(entry => entry.Id == id), goal)
-                });
+                }, entries, syntax);
                 source = syntaxMessage != null
                     ? Source(ReviewStatusCodes.Fallback, syntaxMessage + " Es gilt die mitgelieferte Schreibweise.")
                     : Source(ReviewStatusCodes.Available, rows.Count == 0 ? "Die verknüpfte Verschreibung enthält keine Grenzwerte." : "Grenzwerte der verknüpften Verschreibung gelesen.");
@@ -116,10 +123,17 @@ namespace ClearPlan.Review
             return plan.TotalDose.Unit == DoseValue.DoseUnit.cGy ? new DoseValue(gray * 100.0, DoseValue.DoseUnit.cGy) : new DoseValue(gray, DoseValue.DoseUnit.Gy);
         }
 
-        private static double? TotalDoseGy(RTPrescriptionTarget target)
+        internal static TargetPrescriptionDose Level(RTPrescriptionTarget target)
         {
-            double? fraction = Gray(target.DosePerFraction);
-            return fraction.HasValue && target.NumberOfFractions > 0 ? fraction * target.NumberOfFractions : null;
+            return new TargetPrescriptionDose { TargetId = target.TargetId, TargetType = target.Type.ToString(),
+                DosePerFractionGy = Gray(target.DosePerFraction), FractionCount = target.NumberOfFractions };
+        }
+
+        /// <summary>Targets the prescription names in limits that carry no dose level of their own.</summary>
+        internal static List<string> LimitTargetNames(RTPrescription prescription)
+        {
+            return ((prescription == null ? null : prescription.TargetConstraintsWithoutTargetLevel) ?? Enumerable.Empty<RTPrescriptionTargetConstraints>())
+                .Where(extra => extra != null && !string.IsNullOrWhiteSpace(extra.TargetId)).Select(extra => extra.TargetId).ToList();
         }
 
         private static double? Gray(DoseValue dose)

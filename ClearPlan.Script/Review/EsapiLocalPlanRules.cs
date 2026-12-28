@@ -23,6 +23,7 @@ namespace ClearPlan
                 // Older local calculators report the scanner through code 19. Do not list the same check twice.
                 if (ct.Status == ReviewStatusCodes.Available && !ctAlreadyEvaluated) rows.Add(EvaluateCt(plan, ct));
             }
+            foreach (var row in rows) row.CheckId = row.CheckCode;
             foreach (var row in rows)
                 row.CheckCode = ClinicalReviewValueMapper.CreateUniqueStableId(row.CheckCode, "local-rule", usedIds);
             return rows;

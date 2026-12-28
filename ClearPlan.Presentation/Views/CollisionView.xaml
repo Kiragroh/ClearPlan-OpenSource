@@ -89,7 +89,7 @@
      <Grid Margin="0,0,0,14">
       <Grid.ColumnDefinitions><ColumnDefinition Width="174"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border Background="#17212B" BorderBrush="{StaticResource ClinicalBlueprintBorder}" BorderThickness="1" Width="166" Height="166" HorizontalAlignment="Left">
-       <Image x:Name="MlcInset" Stretch="Uniform" AutomationProperties.Name="{lang:Translate Value='MLC-Apertur des beschrifteten erfassten Kontrollpunkts in BLD-Koordinaten'}" ToolTip="{lang:Translate Value='Himmelblau: MLC / effektive Öffnung · Blau gestrichelt: zweite Lage · Gelb: bewegliche Blenden · Weiß gestrichelt: feste Feldgrenze · Kreuz: Isozentrum'}"/>
+       <Image x:Name="MlcInset" Stretch="Uniform" AutomationProperties.Name="{lang:Translate Value='MLC-Apertur des beschrifteten erfassten Kontrollpunkts in BLD-Koordinaten'}" ToolTip="{lang:Translate Value='Stufenlinie: MLC-Öffnung · Gestrichelte Lamellen: zweite Lage · Rechteck: bewegliche Blenden · Gestricheltes Rechteck: feste Feldgrenze · Kreuz: Isozentrum'}"/>
       </Border>
       <StackPanel Grid.Column="1" Margin="8,0,0,0">
        <TextBlock Text="{lang:Translate Value='MLC / Kontrollpunkt'}" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>

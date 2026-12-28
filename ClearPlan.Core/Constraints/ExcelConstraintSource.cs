@@ -69,6 +69,12 @@ namespace ClearPlan.Core.Constraints
                 return catalog;
             }
 
+            if (GoalTableWorkbook.IsMatch(workbook))
+            {
+                GoalTableWorkbook.Read(workbook, catalog);
+                return catalog;
+            }
+
             XlsxWorksheetData tablesSheet;
             XlsxWorksheetData constraintsSheet;
             XlsxWorksheetData structuresSheet;
@@ -395,7 +401,7 @@ namespace ClearPlan.Core.Constraints
             return ConstraintDirection.Unknown;
         }
 
-        private static string BuildDvhObjective(string metric, string unit)
+        internal static string BuildDvhObjective(string metric, string unit)
         {
             string objective = DvhMetricName(metric);
             return string.IsNullOrWhiteSpace(unit)
@@ -423,7 +429,7 @@ namespace ClearPlan.Core.Constraints
             return metric;
         }
 
-        private static string BuildEvaluationPoint(string comparator, decimal? goal)
+        internal static string BuildEvaluationPoint(string comparator, decimal? goal)
         {
             return goal.HasValue
                 ? string.Format(

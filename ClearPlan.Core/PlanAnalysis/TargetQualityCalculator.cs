@@ -8,6 +8,9 @@ namespace ClearPlan.Core.PlanAnalysis
         public string StructureId { get; set; }
         public string BodyStructureId { get; set; }
         public double? ReferenceDoseGy { get; set; }
+        /// <summary>"prescription" = dose level of this target, "plan" = plan dose of a single PTV without prescription.</summary>
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ReferenceDoseSource { get; set; }
         public double? TargetVolumeCm3 { get; set; }
         public double? CoveredTargetVolumeCm3 { get; set; }
         public double? BodyV100Cm3 { get; set; }
@@ -41,7 +44,7 @@ namespace ClearPlan.Core.PlanAnalysis
         public const string Definition = "Paddick CI = TV_Rx² / (TV × V_Rx); 1 / Paddick CI = (TV × V_Rx) / TV_Rx². " +
             "GI = V_50%Rx / V_Rx in the existing EXTERNAL (whole plan, not lesion-specific). " +
             "HI (PlanCheck) = (D2% - D98%) / Rx, not the D50-normalized variant. " +
-            "Rx is the displayed plan prescription, not an inferred SIB target dose. Values are descriptive, not approval criteria.";
+            "Rx is the dose of the target in the prescription; the plan dose is used only for a single PTV without a linked prescription. Values are descriptive, not approval criteria.";
 
         public static ReviewTargetQuality Calculate(string structureId, double? referenceDoseGy, double? targetVolumeCm3,
             double? coveredTargetVolumeCm3, double? bodyV100Cm3, double? bodyV50Cm3, double? d2Gy, double? d98Gy)
@@ -50,7 +53,7 @@ namespace ClearPlan.Core.PlanAnalysis
                 TargetVolumeCm3 = Valid(targetVolumeCm3), CoveredTargetVolumeCm3 = Valid(coveredTargetVolumeCm3),
                 BodyV100Cm3 = Valid(bodyV100Cm3), BodyV50Cm3 = Valid(bodyV50Cm3), D2Gy = Valid(d2Gy), D98Gy = Valid(d98Gy) };
             var notes = new List<string>();
-            if (row.BodyV100Cm3 == 0) notes.Add("V100 = 0: no EXTERNAL volume receives the reference dose; CI/GI are undefined.");
+            if (row.BodyV100Cm3 == 0) notes.Add("No EXTERNAL volume receives the reference dose; CI/GI are undefined.");
             if (!(row.ReferenceDoseGy > 0))
             { row.Note = "Reference prescription dose unavailable; indices not evaluated."; return row; }
             if (row.TargetVolumeCm3 > 0 && row.BodyV100Cm3 > 0 && row.CoveredTargetVolumeCm3.HasValue &&
@@ -64,7 +67,7 @@ namespace ClearPlan.Core.PlanAnalysis
             else notes.Add("CI unavailable: target overlap/body DVH missing or inconsistent.");
             if (row.BodyV100Cm3 > 0 && row.BodyV50Cm3 >= row.BodyV100Cm3)
                 row.GradientIndex = Valid(row.BodyV50Cm3 / row.BodyV100Cm3);
-            else notes.Add("GI unavailable: body V50/V100 missing, zero or inconsistent.");
+            else notes.Add("GI unavailable: body volumes at the full or half reference dose missing, zero or inconsistent.");
             if (row.D2Gy.HasValue && row.D98Gy.HasValue && row.D2Gy >= row.D98Gy)
                 row.HomogeneityIndex = Valid((row.D2Gy - row.D98Gy) / row.ReferenceDoseGy);
             else notes.Add("HI unavailable: target D2/D98 missing or inconsistent.");

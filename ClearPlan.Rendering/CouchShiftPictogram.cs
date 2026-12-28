@@ -14,7 +14,8 @@ namespace ClearPlan.Rendering
     public static class CouchShiftPictogram
     {
         public const int Width = 320, Height = 200;
-        private static readonly Color Outline = Color.FromArgb(110, 110, 110), Couch = Color.FromArgb(64, 64, 64), Arrow = Color.FromArgb(179, 107, 0);
+        private static readonly Color Outline = Color.FromArgb(110, 110, 110), Couch = Color.FromArgb(64, 64, 64);
+        private static Color Arrow { get { return ColorTranslator.FromHtml(ClearPlan.Core.Settings.ImageColors.Hex("shift-arrow")); } }
 
         public static byte[] Render(CouchShiftAxis axis, int sign)
         {

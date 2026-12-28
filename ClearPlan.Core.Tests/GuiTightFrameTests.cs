@@ -56,7 +56,58 @@ namespace ClearPlan.Core.Tests
             try
             {
                 ClearPlan.Core.Settings.DisplayPreferences.Current = new ClearPlan.Core.Settings.DisplayPreferences();
-                Close(50, PlanImageRenderer.CalculateGuiViewport(image, true).HalfExtentMillimeters);
+                Close(30, PlanImageRenderer.CalculateGuiViewport(image, true).HalfExtentMillimeters);
+            }
+            finally { ClearPlan.Core.Settings.DisplayPreferences.Current = previous; }
+        }
+
+        public static void ReferenceLevelComesFromTheDosePlane()
+        {
+            // 101 x 101 samples of 1 mm; dose falls linearly with the distance to the centre: 30 % lies at 35 mm, though only 50 % is drawn.
+            var plane = new ReviewImageDosePlane { Columns = 101, Rows = 101, PrescriptionGy = 60, SamplesGy = new double[101 * 101], Source = "test" };
+            for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++)
+                plane.SamplesGy[y * 101 + x] = Math.Max(0, 60 * (1 - Math.Sqrt((x - 50) * (x - 50) + (y - 50) * (y - 50)) / 50));
+            var image = new ReviewPlanImage { Kind = "axial", WidthPixels = 101, HeightPixels = 101, GrayscalePixels = new byte[101 * 101], PixelSpacingXMillimeters = 1, PixelSpacingYMillimeters = 1,
+                IsocenterPixelX = 50, IsocenterPixelY = 50, DosePlane = plane };
+            var path = new ReviewImagePath { Closed = true };
+            foreach (var p in new[] { new[] { 25.0, 25.0 }, new[] { 75.0, 25.0 }, new[] { 75.0, 75.0 } }) path.Points.Add(new ReviewImagePoint { X = p[0], Y = p[1] });
+            image.Overlays.Add(new ReviewImageOverlay { Kind = "isodose", SourceStatus = ReviewStatusCodes.Available, PrescriptionPercent = 50, DoseGy = 30, Paths = new List<ReviewImagePath> { path } });
+            var fit = PlanImageViewport.CalculateIsodoseFit(image, 10, 30);
+            TestAssert.Equal(30.0, fit.ZoomIsodosePercent.Value); TestAssert.True(Math.Abs(fit.HalfExtentMillimeters - 45) <= 1, "Half extent " + fit.HalfExtentMillimeters);
+            var previous = ClearPlan.Core.Settings.DisplayPreferences.Current;
+            try
+            {
+                ClearPlan.Core.Settings.DisplayPreferences.Current = new ClearPlan.Core.Settings.DisplayPreferences();
+                foreach (string code in new[] { "de", "en" }) using (ClearPlan.Core.Localization.ReviewLanguage.Scope(code))
+                {
+                    string caption = (string)typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).Assembly.GetType("ClearPlan.Reporting.MigraDoc.Internal.ReviewImageRenderer").GetMethod("CtSummary").Invoke(null, new object[] { image });
+                    TestAssert.True(caption.Contains("18") && caption.Contains("30") && caption.Contains("10 mm") && caption.Contains("FOV " + (fit.HalfExtentMillimeters * 2).ToString("0") + " mm"), caption);
+                    // The report works on its own copy of the images; the frame must not change on the way there.
+                    var report = new ClearPlan.Reporting.ReviewReportDocument { ActivePlanKey = "p", PlanImages = new List<ReviewPlanImage> { image } }; image.PlanKey = "p";
+                    var renderer = typeof(ClearPlan.Reporting.MigraDoc.ReportPdf).Assembly.GetType("ClearPlan.Reporting.MigraDoc.Internal.ReviewImageRenderer");
+                    var shown = (List<ReviewPlanImage>)renderer.GetMethod("VisiblePlanImages").Invoke(null, new object[] { report });
+                    TestAssert.Equal(caption, (string)renderer.GetMethod("CtSummary").Invoke(null, new object[] { shown[0] }));
+                }
+            }
+            finally { ClearPlan.Core.Settings.DisplayPreferences.Current = previous; }
+        }
+
+        public static void ReportFieldFrameFollowsTheOpening()
+        {
+            var cp = new ReviewControlPointSample { Aperture = new ApertureGeometry { Jaws = new ApertureRectangle(-150, -150, 150, 150),
+                EffectiveOpenings = new List<ApertureRectangle> { new ApertureRectangle(-20, -10, 20, 10) } } };
+            cp.Aperture.Layers = new List<ApertureLayer> { new ApertureLayer { Label = "MLC", LeafTravelAxis = "X", LeafBoundariesMm = new[] { -10d, 10d }, Bank1PositionsMm = new[] { -20d }, Bank2PositionsMm = new[] { 20d } } };
+            var beam = new ReviewBeamAnalysis { BeamId = "1", HasJaws = true, MlcLayerCount = 1 }; beam.ControlPoints.Add(cp);
+            TestAssert.Equal(50.0, BeamEyeViewRenderer.ApertureFitExtentMm(beam, cp, 30).Value, "The opening counts, not the wide jaws.");
+            var previous = ClearPlan.Core.Settings.DisplayPreferences.Current;
+            try
+            {
+                TestAssert.Equal(30.0, new ClearPlan.Core.Settings.DisplayPreferences().ApertureMarginMillimeters);
+                TestAssert.Equal(100.0, new ClearPlan.Core.Settings.DisplayPreferences { ApertureMarginMillimeters = 900 }.Normalized().ApertureMarginMillimeters);
+                ClearPlan.Core.Settings.DisplayPreferences.Current = new ClearPlan.Core.Settings.DisplayPreferences { ApertureMarginMillimeters = 30 };
+                string near = Convert.ToBase64String(BeamEyeViewRenderer.RenderReport(beam, cp, null, false));
+                ClearPlan.Core.Settings.DisplayPreferences.Current = new ClearPlan.Core.Settings.DisplayPreferences { ApertureMarginMillimeters = 80 };
+                TestAssert.False(near == Convert.ToBase64String(BeamEyeViewRenderer.RenderReport(beam, cp, null, false)), "The report picture follows the margin setting.");
             }
             finally { ClearPlan.Core.Settings.DisplayPreferences.Current = previous; }
         }
@@ -68,7 +119,7 @@ namespace ClearPlan.Core.Tests
             {
                 var store = new ClearPlan.Core.Settings.DisplayPreferencesStore(System.IO.Path.Combine(dir, "DisplayDefaults.json"),
                     System.IO.Path.Combine(dir, "State", "Benutzer", ClearPlan.Core.Settings.DisplayPreferencesStore.UserFileName(@"UKL\Max Muster")));
-                TestAssert.Equal(20.0, store.Load().ZoomIsodosePercent); TestAssert.Equal("default", store.LastSource);
+                TestAssert.Equal(30.0, store.Load().ZoomIsodosePercent); TestAssert.Equal("default", store.LastSource);
                 store.SaveGlobal(new ClearPlan.Core.Settings.DisplayPreferences { ZoomIsodosePercent = 30, BevMode = "mlc" });
                 TestAssert.Equal(30.0, store.Load().ZoomIsodosePercent); TestAssert.Equal("global", store.LastSource);
                 store.SaveUser(new ClearPlan.Core.Settings.DisplayPreferences { ZoomIsodosePercent = 50, BevMode = "ptv" });

@@ -69,6 +69,8 @@
     <Reference Include="System.Xaml" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Core" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Drawing" />
@@ -151,6 +153,15 @@
     <Compile Include="SandboxSnapshotTests.cs" />
     <Compile Include="ReportPresentationTests.cs" />
     <Compile Include="GoalPresentationTests.cs" />
+    <Compile Include="ImageColorTests.cs" />
+    <Compile Include="SyntheticThoraxTests.cs" />
+    <Compile Include="LargePlanReportTests.cs" />
+    <Compile Include="GoalTableWorkbookTests.cs" />
+    <Compile Include="SettingsHistoryTests.cs" />
+    <Compile Include="GoalSupplementTests.cs" />
+    <Compile Include="FieldSummaryTests.cs" />
+    <Compile Include="CheckPresentationTests.cs" />
+    <Compile Include="TargetDoseAssignmentTests.cs" />
     <Compile Include="SetupFieldTests.cs" />
     <Compile Include="GoalSourceScenarioTests.cs" />
     <Compile Include="GoalSelectionGuiTests.cs" />

@@ -115,7 +115,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.NotNull(method, "The PDF needs its target quality section.");
             method.Invoke(new ClearPlan.Reporting.MigraDoc.ReportPdf(), new object[] { section, report.PlanAnalysis });
             var ddl = MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(document);
-            TestAssert.True(ddl.Contains("Paddick CI") && ddl.Contains("HI (PlanCheck)") && ddl.Contains("PTV_60"));
+            TestAssert.True(ddl.Contains("Paddick CI") && ddl.Contains("HI (D2%") && ddl.Contains("PTV_60"));
             var native = System.IO.File.ReadAllText("ClearPlan.Script/Review/EsapiTargetQualityBuilder.cs");
             foreach (var mutation in new[] { "BeginModifications(", "SaveModifications(", "AddStructure(", "ConvertDoseLevelToStructure(", "SegmentVolume =" })
                 TestAssert.False(native.Contains(mutation), "Target quality must not request or mutate TPS write state.");
@@ -143,7 +143,7 @@ namespace ClearPlan.Core.Tests
             Near(0.1, Value(row, "HomogeneityIndex"));
             row = calc(60, 100, 0, 0, 360, 63, 57);
             TestAssert.Equal(null, Value(row, "GradientIndex"));
-            TestAssert.True(((string)row.GetType().GetProperty("Note").GetValue(row, null)).Contains("V100 = 0"),
+            TestAssert.True(((string)row.GetType().GetProperty("Note").GetValue(row, null)).Contains("No EXTERNAL volume receives the reference dose"),
                 "Undefined indices at zero prescription-isodose volume need a specific explanation.");
             row = calc(60, 100, 110, 120, 60, 57, 63);
             TestAssert.Equal(null, Value(row, "PaddickCi"));

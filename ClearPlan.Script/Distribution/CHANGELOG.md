@@ -6,6 +6,14 @@
 - Added the couch shift from the user origin to each isocenter, with drawings, and two setup checks. ClearPlan cannot check whether the user origin lies on the CT markers. Without a user origin, a site setting (`CouchShiftReference`) can allow the DICOM origin or a named marker structure as reference; a missing or ambiguous marker gives no shift.
 - Setup fields for isocenter verification: listed in the field table with field size and SSD; stored DRRs are shown in the report and the interface with jaws, scale, isocenter and the reference point of the shift. ClearPlan does not calculate these images.
 - New report layout: plain tables, setup and fields on the first page, text pages portrait and image pages landscape. A landscape option remains.
+- Settings: each area has its own window with import, export and history. Saving creates a new version; a former one can be restored. Files are kept in the background.
+- Goal tables: one Excel sheet per table, with templates in German and English. The clinic chooses whether prescription name, number of fractions or CT protocol selects the table. A table applies without asking only when it is released.
+- Target goals use the dose of each target from the linked prescription and are written with the dose. Missing or unreadable limits can be completed by hand until ClearPlan is closed.
+- Plan checks show a priority (minor, major) and a fixed check ID instead of a category. Folder and key of the review log can be set in the settings.
+- New page per field: smallest modeled distance, BAM, mean opening, and mean and range of the dose rate. CT planes zoom to the 30% isodose plus 1 cm, field pictures to the largest MLC opening plus 3 cm; both can be changed.
+- Colors of all markings in the pictures and the DRR brightness can be changed. Jaws are now orange with a dark edge instead of yellow, and DRRs are drawn at 75% brightness. A dose level has the same color in all CT planes.
+- The report is now called Plan Report. Long structure names wrap, fields are listed by name, and static fields share a page in pairs.
+- New synthetic chest phantom for demonstration and tests, with two dose levels.
 - The review pages are fully available in English. Added an interface gallery (docs/gui-gallery.md).
 - Run read-only in Eclipse. The shift agreed with Eclipse for 16 isocenters in three orientations, with the DICOM origin as reference. The position of 45 stored DRRs was compared with the planning CT (head first and feet first, supine). Not yet tested in Eclipse: a plan with a user origin, the marker setting, and a plan with Eclipse Clinical Goals.
 

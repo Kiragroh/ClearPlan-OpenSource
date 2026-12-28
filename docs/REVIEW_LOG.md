@@ -47,6 +47,9 @@ The log does not establish review effectiveness by itself; it makes it measurabl
 
 ## 4. Configuration
 
+In the application: **Settings → General → Evaluation log**. There the log is switched on, the folder and the
+key file are set, the full path of the active folder is shown and the folder can be opened. The same values in the files:
+
 `settings.json` (options):
 
 ```json
@@ -171,7 +174,7 @@ Values are descriptive; no threshold is implied.
 |---|---|---|---|
 | review_id | TEXT | – | → `review.review_id`. |
 | row_no | INTEGER | – | 1-based row order. |
-| check_code | TEXT | – | Stable check identifier (legacy PlanCheck ID or ClearPlan check code; duplicates within a review receive a numeric suffix). |
+| check_code | TEXT | – | Stable check identifier (the check ID shown in the report, e.g. `PLAN-020`, `REF-POINT` or a local PlanCheck number). It contains no plan or point name and is the same for every plan, so findings can be grouped over time; repeated findings of one review share it and differ by `row_no`. |
 | category | TEXT | – | Check family used by the check selection. |
 | severity | TEXT | – | `none`, `info`, `warning`, `error`. |
 | status | TEXT | – | `ok`, `variation`, `fail`, `info`, `not_evaluated`. OK rows are logged so that rates have denominators. |

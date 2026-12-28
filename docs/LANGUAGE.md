@@ -10,7 +10,7 @@ under local application data in `ClearPlan/review-language.txt`; optional
 
 PDF and HTML capture the display-language code when the detached report document
 is created. Rendering temporarily uses that captured language and restores the
-current GUI language afterward. The stable title remains **Plan Quality Report**.
+current GUI language afterward. The stable title remains **Plan Report**.
 
 This is presentation localization, not translation of clinical records. Patient,
 plan, field and structure identifiers, numeric measurements, stored status codes,

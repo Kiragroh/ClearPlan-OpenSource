@@ -25,6 +25,12 @@ namespace ClearPlan.Review
             if (plan == null) return rows;
             try
             {
+                if (!NativeValidationPolicy.Applies(plan.ApprovalStatus.ToString()))
+                {
+                    source.Status = ReviewStatusCodes.NotEvaluated;
+                    source.Message = "Eclipse's pre-approval validation was not queried because the plan is already approved or closed. ClearPlan never changes an approval status.";
+                    return rows;
+                }
                 List<PlanValidationResultEsapiDetail> details;
                 bool validationResult = plan.IsValidForPlanApproval(out details);
                 if (details == null) return rows;
@@ -33,7 +39,7 @@ namespace ClearPlan.Review
                     var detail = details[index];
                     rows.Add(new ReviewCheckRow {
                         CheckCode = "eclipse-warning-" + (index + 1).ToString(CultureInfo.InvariantCulture),
-                        Category = "Eclipse warnings", Unit = ReviewUnitCodes.Text,
+                        CheckId = "ECLIPSE-WARNING", Category = "Eclipse warnings", Unit = ReviewUnitCodes.Text,
                         Status = detail.IsError ? ReviewStatusCodes.Fail : ReviewStatusCodes.Variation,
                         Severity = detail.IsError ? ReviewSeverityCodes.Error : ReviewSeverityCodes.Warning,
                         ObservedValue = ClinicalReviewValueMapper.SanitizeClinicalLabel(detail.Code, "Native validation"),

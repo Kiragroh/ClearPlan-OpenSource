@@ -45,6 +45,19 @@ namespace ClearPlan.Core.Review
             return kind == EclipseKind ? 0 : kind == PrescriptionKind ? 1 : kind == ConfiguredKind ? 2 : 3;
         }
 
+        /// <summary>Says why a plan shows no Eclipse Clinical Goals; null when Eclipse delivered some.</summary>
+        public static string NoEclipseGoals(string sourceStatus)
+        {
+            if (sourceStatus == ReviewStatusCodes.Available) return null;
+            if (sourceStatus == ReviewStatusCodes.NotConfigured)
+                return ReviewLanguage.Label("In Eclipse sind für diesen Plan keine Clinical Goals hinterlegt.", "No Eclipse Clinical Goals are assigned to this plan.");
+            // The interface returned nothing (null): no goals delivered, which is not a read error.
+            if (sourceStatus == ReviewStatusCodes.NotEvaluated)
+                return ReviewLanguage.Label("Eclipse hat für diesen Plan keine Clinical Goals geliefert.", "Eclipse returned no Clinical Goals for this plan.");
+            return ReviewLanguage.Label("Eclipse Clinical Goals konnten nicht gelesen werden; es wurde kein Ergebnis übernommen.",
+                "Eclipse Clinical Goals could not be read; no result was taken over.");
+        }
+
         /// <summary>Group caption. Names the kind of source only, never the configured free text (it may cite literature).</summary>
         public static string SourceCaption(string kind)
         {

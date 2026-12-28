@@ -52,8 +52,11 @@ namespace ClearPlan.Rendering
         private static readonly Color Canvas = Color.FromArgb(23, 33, 43);
         private static readonly Color Teal = Color.FromArgb(25, 104, 151);
         private static readonly Color Amber = Color.FromArgb(255, 196, 93);
-        private static readonly Color ApertureGreen = Color.FromArgb(110, 205, 255);
-        private static readonly Color JawColor = Color.FromArgb(255, 230, 96);
+        private static Color OpeningColor { get { return Chosen("opening"); } }
+        private static Color JawColor { get { return Chosen("jaws"); } }
+        private static Color Chosen(string key) { return ColorTranslator.FromHtml(ClearPlan.Core.Settings.ImageColors.Hex(key)); }
+        /// <summary>Dark edge below a marking, so that it stays visible on white bone.</summary>
+        private static Pen Halo(float width) { return new Pen(Color.FromArgb(202, 9, 20, 33), width + 2.8f) { LineJoin = LineJoin.Round }; }
         private static readonly Color SimulationRed = Color.FromArgb(180, 35, 24);
         private const float LogicalWidth = 1500;
         private const float LogicalHeight = 1000;
@@ -92,7 +95,7 @@ namespace ClearPlan.Rendering
                 double insetExtent = available ? GeometryExtent(cp, true) : 200;
                 if (available)
                 {
-                    double? fit = ApertureFitExtentMm(beam, cp, GuiApertureMarginMillimeters);
+                    double? fit = ApertureFitExtentMm(beam, cp, ApertureMarginMillimeters(beam));
                     double radians = rotation * Math.PI / 180;
                     if (fit.HasValue) insetExtent = fit.Value * (Math.Abs(Math.Cos(radians)) + Math.Abs(Math.Sin(radians)));
                 }
@@ -115,39 +118,41 @@ namespace ClearPlan.Rendering
             }
         }
 
-        /// <summary>Margin beyond the outermost opening or jaw for the GUI's tight BEV frame.</summary>
-        public const double GuiApertureMarginMillimeters = 10;
+        /// <summary>Margin beyond the largest opening (display preference); setup fields have only jaws and keep 1 cm.</summary>
+        public static double ApertureMarginMillimeters(ReviewBeamAnalysis beam)
+        { return beam != null && beam.IsSetupField ? 10 : ClearPlan.Core.Settings.DisplayPreferences.Current.ApertureMarginMillimeters; }
 
-        /// <summary>GUI-only tight frame (2026-11-20): half-width around the isocentre that reaches the
-        /// outermost effective opening or physical jaw over all control points of the beam, plus a margin.
+        /// <summary>Tight frame: half-width around the isocentre that reaches the outermost MLC opening over all
+        /// control points of the beam, plus a margin; the jaws count only when no opening is known.
         /// Using every control point keeps the frame stable while stepping through a VMAT arc. The fixed
         /// maximum-field envelope is ignored. Returns null when no opening or jaw is known.</summary>
         public static double? ApertureFitExtentMm(ReviewBeamAnalysis beam, ReviewControlPointSample cp, double marginMillimeters)
         {
             var samples = beam != null && beam.ControlPoints != null && beam.ControlPoints.Count > 0
                 ? (IEnumerable<ReviewControlPointSample>)beam.ControlPoints : new[] { cp };
-            double reach = -1;
+            double reach = -1, jawReach = -1;
             foreach (var sample in samples)
             {
                 if (sample == null || sample.Aperture == null) continue;
-                var rectangles = new List<ApertureRectangle>();
-                if (sample.Aperture.EffectiveOpenings != null) rectangles.AddRange(sample.Aperture.EffectiveOpenings);
-                if (sample.Aperture.Jaws != null) rectangles.Add(sample.Aperture.Jaws);
-                foreach (var r in rectangles)
-                {
-                    if (r == null || !Physical(r.X1) || !Physical(r.X2) || !Physical(r.Y1) || !Physical(r.Y2)) continue;
-                    reach = Math.Max(reach, Math.Max(Math.Max(Math.Abs(r.X1), Math.Abs(r.X2)), Math.Max(Math.Abs(r.Y1), Math.Abs(r.Y2))));
-                }
+                foreach (var r in sample.Aperture.EffectiveOpenings ?? new List<ApertureRectangle>()) reach = Math.Max(reach, Reach(r));
+                jawReach = Math.Max(jawReach, Reach(sample.Aperture.Jaws));
             }
+            if (reach < 0) reach = jawReach;
             if (reach < 0) return null;
             return Math.Max(30, Math.Ceiling((reach + marginMillimeters) / 5) * 5);
+        }
+
+        private static double Reach(ApertureRectangle r)
+        {
+            return r == null || !Physical(r.X1) || !Physical(r.X2) || !Physical(r.Y1) || !Physical(r.Y2) ? -1 :
+                Math.Max(Math.Max(Math.Abs(r.X1), Math.Abs(r.X2)), Math.Max(Math.Abs(r.Y1), Math.Abs(r.Y2)));
         }
 
         public static byte[] Render(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width = 1500, int height = 1000, bool compactStatus = false)
         { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false); }
 
         public static byte[] RenderReport(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width = 1500, int height = 1000, bool compactStatus = false, string displayMode = "drr", string[] targetIds = null)
-        { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false, displayMode, targetIds); }
+        { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false, displayMode, targetIds, true); }
 
         /// <summary>Square picture of a setup field for the report: stored DRR, jaws, isocenter and user origin, without the information rail.</summary>
         public static byte[] RenderSetupField(ReviewBeamAnalysis field, bool synthetic)
@@ -163,15 +168,14 @@ namespace ClearPlan.Rendering
             }
         }
 
-        /// <summary>Native GUI BEV: compact status and the tight opening/jaw frame. Reports use Render.</summary>
+        /// <summary>Native GUI BEV: compact status and the same tight opening frame as the report.</summary>
         /// <param name="displayMode">GUI layer mode: "drr+ptv" (both), "drr" (DRR + MLC), "ptv" (PTV projection + MLC) or "mlc" (MLC only).</param>
         public static byte[] RenderGui(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, bool compactStatus, string displayMode = "drr", string[] targetIds = null)
         { return RenderCore(beam, cp, image, synthetic, 1500, 1000, compactStatus, true, displayMode, targetIds); }
 
         public static bool ShowsImage(string mode) { return mode == "drr" || mode == "drr+ptv" || mode == null; }
 
-        private static readonly Color[] TargetColors = { Color.White, Color.FromArgb(230, 73, 255), Color.FromArgb(255, 119, 17),
-            Color.FromArgb(24,225,171), Color.FromArgb(254,220,63), Color.FromArgb(252,98,132) };
+        private const int TargetColorCount = 6;
 
         // Display in table order, not objective order per row, and never project CP 0 on a later CP.
         private static List<ProjectedTarget> ResolveTargets(ReviewControlPointSample cp, string[] ids)
@@ -193,7 +197,7 @@ namespace ClearPlan.Rendering
         private static int ColorIndex(ProjectedTarget target, string[] ids, int index)
         {
             int n = ids == null ? index : Array.FindIndex(ids, id => string.Equals(id, target.Id, StringComparison.OrdinalIgnoreCase));
-            return Math.Max(0, n) % TargetColors.Length;
+            return Math.Max(0, n) % TargetColorCount;
         }
 
         private static void DrawOutlines(Graphics g, List<ProjectedTarget> targets, double extent, string[] ids)
@@ -201,8 +205,8 @@ namespace ClearPlan.Rendering
             for (int i = targets.Count - 1; i >= 0; i--)
             {
                 var t = targets[i];
-                using (var halo = new Pen(Color.FromArgb(202, 9, 20, 33), 6.0f) { LineJoin = LineJoin.Round })
-                using (var stroke = new Pen(TargetColors[ColorIndex(t, ids, i)], 3.2f) { LineJoin = LineJoin.Round })
+                using (var halo = Halo(3.2f))
+                using (var stroke = new Pen(Chosen("target-" + (ColorIndex(t, ids, i) + 1)), 3.2f) { LineJoin = LineJoin.Round })
                     foreach (var path in t.Outlines)
                     {
                         PointF[] points = path.Select(p => Map(p.X,p.Y,extent)).ToArray();
@@ -219,16 +223,16 @@ namespace ClearPlan.Rendering
             {
                 var t = targets[i];
                 OverlayLabel(g, Clean(t.Id, "PTV", 19), new RectangleF(676, 110 + 32*i, 252, 31),
-                    TargetColors[ColorIndex(t, ids, i)], 21);
+                    Chosen("target-" + (ColorIndex(t, ids, i) + 1)), 21);
             }
             if (shown < targets.Count || (ids != null && ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() > targets.Count))
                 OverlayLabel(g, targets.Count > shown ? "+ " + (targets.Count-shown) + " other outlines" : "Some PTVs unavailable",
                     new RectangleF(660, 110 + 32*shown, 270, 31), Amber, 19);
         }
 
-        private static readonly Color TargetProjectionColor = Color.FromArgb(206, 168, 232);
+        private static Color TargetProjectionColor { get { return Chosen("target-1"); } }
 
-        private static byte[] RenderCore(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width, int height, bool compactStatus, bool fitToAperture, string displayMode = "drr", string[] targetIds = null)
+        private static byte[] RenderCore(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width, int height, bool compactStatus, bool fitToAperture, string displayMode = "drr", string[] targetIds = null, bool openingFrame = false)
         {
             bool drawImage = ShowsImage(displayMode);
             bool setup = beam != null && beam.IsSetupField, drawTarget = !setup && (displayMode == "ptv" || displayMode == "drr+ptv");
@@ -236,9 +240,9 @@ namespace ClearPlan.Rendering
             if (width < 640 || height < 400 || width > 6000 || height > 4000 || (long)width * height > 18000000)
                 throw new ArgumentOutOfRangeException("width", "BEV output must be 640..6000 by 400..4000 pixels, at most 18 megapixels.");
             var state = InspectStateCore(beam, cp, image, synthetic, fitToAperture || !drawImage);
-            if (fitToAperture && state.GeometryAvailable)
+            if ((fitToAperture || openingFrame) && state.GeometryAvailable)
             {
-                double? fit = ApertureFitExtentMm(beam, cp, GuiApertureMarginMillimeters);
+                double? fit = ApertureFitExtentMm(beam, cp, ApertureMarginMillimeters(beam));
                 if (fit.HasValue)
                 {
                     double radians = state.DisplayRotationDegrees * Math.PI / 180;
@@ -290,7 +294,7 @@ namespace ClearPlan.Rendering
                 graphics.Restore(bldTransform);
                 if (projections.Count > 0) DrawTargetLegend(graphics, projections, targetIds);
                 else if (drawTarget)
-                    OverlayLabel(graphics, targetDrawn ? "Lilac: PTV projection (display only)" : "PTV projection unavailable for this control point",
+                    OverlayLabel(graphics, targetDrawn ? "PTV projection (display only)" : "PTV projection unavailable for this control point",
                         new RectangleF(436, 73, 500, 34), TargetProjectionColor, 21);
                 DrawRuler(graphics, extent);
                 if (cp != null) DrawReferencePoint(graphics, cp.ReferencePointMm, cp.ReferencePointName, extent, state.DisplayRotationDegrees);
@@ -300,7 +304,7 @@ namespace ClearPlan.Rendering
                 // The native viewer exposes diagnostics in its accessible status control.
                 // Reports keep the full in-image notice by default.
                 if (drawImage && !state.ImageAvailable && !compactStatus) DrawUnavailable(graphics, state.ImageMessage);
-                if (setup) { if (state.PhysicalJawsVisible) OverlayLabel(graphics, "Solid yellow: jaws", new RectangleF(68, 874, 680, 34), JawColor, 22); }
+                if (setup) { if (state.PhysicalJawsVisible) OverlayLabel(graphics, "Rectangle: jaws", new RectangleF(68, 874, 680, 34), JawColor, 22); }
                 else if (state.GeometryAvailable) DrawApertureLegend(graphics, cp.Aperture, state);
                 if (state.PhysicalJawsVisible) DrawJawLabelsWithReserve(graphics, cp.Aperture.Jaws, extent, state.DisplayRotationDegrees, fitToAperture ? 182f : 80f);
                 if (!state.GeometryAvailable)
@@ -445,12 +449,14 @@ namespace ClearPlan.Rendering
             var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
             try
             {
+                double brightness = ClearPlan.Core.Settings.DisplayPreferences.Current.DrrBrightnessPercent / 100;
+                var shown = Enumerable.Range(0, 256).Select(value => (byte)Math.Round(value * brightness)).ToArray();
                 var row = new byte[data.Stride];
                 for (int y = 0; y < image.HeightPixels; y++)
                 {
                     for (int x = 0; x < image.WidthPixels; x++)
                     {
-                        byte value = image.GrayscalePixels[y * image.WidthPixels + x];
+                        byte value = shown[image.GrayscalePixels[y * image.WidthPixels + x]];
                         row[x * 3] = row[x * 3 + 1] = row[x * 3 + 2] = value;
                     }
                     Marshal.Copy(row, 0, IntPtr.Add(data.Scan0, y * data.Stride), row.Length);
@@ -484,13 +490,13 @@ namespace ClearPlan.Rendering
             // Only outlines: an opaque effective-opening fill would obscure the radiograph.
             DrawEffectiveBoundary(g, aperture.EffectiveOpenings, extent);
             if (aperture.FixedBoundingBox != null)
-                using (var pen = new Pen(Color.FromArgb(224, 230, 235), 2))
+                using (var pen = new Pen(Chosen("field-boundary"), 2))
                 {
                     pen.DashStyle = DashStyle.Dash;
                     DrawRectangle(g, pen, Map(aperture.FixedBoundingBox, extent));
                 }
             if (aperture.Jaws != null)
-                using (var pen = new Pen(JawColor, 2.6f)) DrawRectangle(g, pen, Map(aperture.Jaws, extent));
+                using (var halo = Halo(2.8f)) using (var pen = new Pen(JawColor, 2.8f)) { DrawRectangle(g, halo, Map(aperture.Jaws, extent)); DrawRectangle(g, pen, Map(aperture.Jaws, extent)); }
         }
 
         private static void DrawLeaf(Graphics g, ApertureRectangle leaf, double extent, Brush tint, Pen outline)
@@ -514,8 +520,11 @@ namespace ClearPlan.Rendering
                 AddBoundaryEdge(vertical, rectangle.X1, rectangle.Y1, rectangle.Y2, 1);
                 AddBoundaryEdge(vertical, rectangle.X2, rectangle.Y1, rectangle.Y2, -1);
             }
-            using (var pen = new Pen(ApertureGreen, 2.8f))
+            using (var halo = Halo(2.8f))
+            using (var pen = new Pen(OpeningColor, 2.8f))
             {
+                DrawBoundaryEdges(g, horizontal, extent, halo, true);
+                DrawBoundaryEdges(g, vertical, extent, halo, false);
                 DrawBoundaryEdges(g, horizontal, extent, pen, true);
                 DrawBoundaryEdges(g, vertical, extent, pen, false);
             }
@@ -548,7 +557,7 @@ namespace ClearPlan.Rendering
         private static void DrawRuler(Graphics g, double extent)
         {
             PointF centre = Map(0, 0, extent);
-            using (var pen = new Pen(Color.FromArgb(172, 235, 230, 185), 1.2f))
+            using (var pen = new Pen(Color.FromArgb(172, Chosen("axes")), 1.2f))
             {
                 pen.DashPattern = new float[] { 7, 5 };
                 g.DrawLine(pen, Viewport.Left, centre.Y, Viewport.Right, centre.Y);
@@ -565,25 +574,27 @@ namespace ClearPlan.Rendering
                 }
                 g.DrawEllipse(pen, centre.X - 7, centre.Y - 7, 14, 14);
             }
-            OverlayLabel(g, "+Y", new RectangleF(centre.X + 12, Viewport.Top + 8, 60, 30), Color.FromArgb(244, 241, 214), 21);
-            OverlayLabel(g, "+X", new RectangleF(Viewport.Right - 67, centre.Y - 49, 60, 30), Color.FromArgb(244, 241, 214), 21);
+            OverlayLabel(g, "+Y", new RectangleF(centre.X + 12, Viewport.Top + 8, 60, 30), Chosen("axes"), 21);
+            OverlayLabel(g, "+X", new RectangleF(Viewport.Right - 67, centre.Y - 49, 60, 30), Chosen("axes"), 21);
             OverlayLabel(g, "ISO", new RectangleF(centre.X+14,centre.Y-44,60,30),Color.White,21);
             OverlayLabel(g, "Ticks: 1 cm", new RectangleF(Viewport.Right-175,Viewport.Top+16,157,30),Color.White,20);
         }
 
-        private static readonly Color OriginColor = Color.FromArgb(64, 240, 255);
         /// <summary>Reference point of the couch shift; outside the picture it is left out.</summary>
         private static void DrawReferencePoint(Graphics g, BeamPoint origin, string name, double extent, double rotationDegrees)
         {
             if (origin == null || !Physical(origin.X) || !Physical(origin.Y)) return;
             PointF point = RotatePoint(Map(origin.X, origin.Y, extent), rotationDegrees);
             if (!Viewport.Contains(point)) return;
-            using (var pen = new Pen(OriginColor, 3f))
+            using (var halo = Halo(3f))
+            using (var pen = new Pen(Chosen("origin"), 3f))
             {
+                g.DrawLine(halo, point.X - 16, point.Y - 16, point.X + 16, point.Y + 16);
+                g.DrawLine(halo, point.X - 16, point.Y + 16, point.X + 16, point.Y - 16);
                 g.DrawLine(pen, point.X - 15, point.Y - 15, point.X + 15, point.Y + 15);
                 g.DrawLine(pen, point.X - 15, point.Y + 15, point.X + 15, point.Y - 15);
             }
-            OverlayLabel(g, name ?? "User origin", new RectangleF(Math.Min(point.X + 18, Viewport.Right - 132), Math.Max(Viewport.Top + 4, Math.Min(point.Y + 6, Viewport.Bottom - 34)), 128, 30), OriginColor, 21);
+            OverlayLabel(g, name ?? "User origin", new RectangleF(Math.Min(point.X + 18, Viewport.Right - 132), Math.Max(Viewport.Top + 4, Math.Min(point.Y + 6, Viewport.Bottom - 34)), 128, 30), Chosen("origin"), 21);
         }
 
         private static void DrawJawLabels(Graphics g, ApertureRectangle jaws, double extent, double rotationDegrees)
@@ -624,9 +635,9 @@ namespace ClearPlan.Rendering
                 OverlayLabel(g, LeafWidthLabel(aperture.Layers[i]),new RectangleF(68,y+33,438,30),LayerColor(i),20);
                 y += 68;
             }
-            OverlayLabel(g, "Sky blue: effective aperture", new RectangleF(68, 836, 680, 32), ApertureGreen, 21);
-            string boundary = state.PhysicalJawsVisible ? "Solid yellow: physical jaws" : (state.FixedBoundsVisible ? "Dashed white: maximum field " + FieldSize(aperture.FixedBoundingBox) + " · fixed" : "Jawless · maximum field not supplied");
-            OverlayLabel(g, boundary, new RectangleF(68, 874, 680, 34), state.PhysicalJawsVisible ? JawColor : Color.White, 22);
+            OverlayLabel(g, "Stepped line: effective aperture", new RectangleF(68, 836, 680, 32), OpeningColor, 21);
+            string boundary = state.PhysicalJawsVisible ? "Rectangle: physical jaws" : (state.FixedBoundsVisible ? "Dashed: maximum field " + FieldSize(aperture.FixedBoundingBox) + " · fixed" : "Jawless · maximum field not supplied");
+            OverlayLabel(g, boundary, new RectangleF(68, 874, 680, 34), state.PhysicalJawsVisible ? JawColor : Chosen("field-boundary"), 22);
         }
 
         private static void DrawUnavailable(Graphics g, string reason)
@@ -1043,7 +1054,7 @@ namespace ClearPlan.Rendering
 
         private static Color LayerColor(int index)
         {
-            return index % 2 == 0 ? Color.FromArgb(110, 205, 255) : Color.FromArgb(78, 130, 255);
+            return Chosen(index % 2 == 0 ? "mlc-1" : "mlc-2");
         }
 
         private static string FieldSize(ApertureRectangle field)

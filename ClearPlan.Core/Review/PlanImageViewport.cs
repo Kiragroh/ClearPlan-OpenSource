@@ -55,16 +55,16 @@ namespace ClearPlan.Core.Review
             return result;
         }
 
-        /// <summary>GUI-only tight frame (2026-11-20): square viewport around the shown isodose paths
+        /// <summary>Tight frame of the GUI and the report: square viewport around the shown isodose paths
         /// plus a margin. The isocentre stays inside the frame. Returns null when no isodose path is
-        /// available, so callers keep the default frame. Reports keep <see cref="Calculate"/>; this
+        /// available, so callers keep the default frame <see cref="Calculate"/>; this
         /// changes no dose value.</summary>
         public static PlanImageViewport CalculateIsodoseFit(ReviewPlanImage image, double marginMillimeters)
         { return CalculateIsodoseFit(image, marginMillimeters, null); }
 
-        /// <summary>With a reference level (percent of prescription) the frame follows the lowest shown
-        /// isodose at or above it, e.g. 20 % instead of a displayed 2 % line. Without such a level all
-        /// shown isodoses are used.</summary>
+        /// <summary>With a reference level (percent of prescription) the frame follows exactly this level, taken from the
+        /// drawn line or, if it is not drawn, from the dose plane. Without a dose plane the lowest drawn level above it counts,
+        /// and without such a level all shown isodoses.</summary>
         public static PlanImageViewport CalculateIsodoseFit(ReviewPlanImage image, double marginMillimeters, double? referencePercent)
         {
             if (image == null || image.WidthPixels < 2 || image.HeightPixels < 2 ||
@@ -79,7 +79,21 @@ namespace ClearPlan.Core.Review
                 if (levels.Count > 0) chosenPercent = levels.Min();
             }
             double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            foreach (var overlay in isodoses)
+            bool fromPlane = referencePercent.HasValue && Finite(referencePercent.Value) && image.DosePlane != null && image.DosePlane.IsValid &&
+                !(chosenPercent.HasValue && Math.Abs(chosenPercent.Value - referencePercent.Value) < 1e-6);
+            if (fromPlane)
+            {
+                var plane = image.DosePlane;
+                double threshold = plane.PrescriptionGy * referencePercent.Value / 100, dx = (image.WidthPixels - 1.0) / (plane.Columns - 1), dy = (image.HeightPixels - 1.0) / (plane.Rows - 1);
+                for (int y = 0; y < plane.Rows; y++) for (int x = 0; x < plane.Columns; x++)
+                {
+                    if (!(plane.SamplesGy[y * plane.Columns + x] >= threshold)) continue;
+                    minX = Math.Min(minX, x * dx); maxX = Math.Max(maxX, x * dx); minY = Math.Min(minY, y * dy); maxY = Math.Max(maxY, y * dy);
+                }
+                fromPlane = maxX >= minX;
+                if (fromPlane) chosenPercent = referencePercent;
+            }
+            if (!fromPlane) foreach (var overlay in isodoses)
             {
                 if (chosenPercent.HasValue && (!overlay.PrescriptionPercent.HasValue || Math.Abs(overlay.PrescriptionPercent.Value - chosenPercent.Value) > 1e-6)) continue;
                 foreach (var path in overlay.Paths)

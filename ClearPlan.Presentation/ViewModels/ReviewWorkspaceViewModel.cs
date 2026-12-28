@@ -55,6 +55,7 @@ namespace ClearPlan.Presentation.ViewModels
             Func<ReviewBeamAnalysis, ReviewControlPointSample, BeamEyeViewImage> syntheticDrrProvider = null;
             if (snapshot.Synthetic && SyntheticPublicationScenarioFactory.ScenarioIds.Contains(snapshot.ScenarioId, StringComparer.Ordinal))
                 syntheticDrrProvider = SyntheticPublicationScenarioFactory.CreateDrr;
+            if (snapshot.Synthetic && snapshot.ScenarioId == SyntheticGoalSourceScenario.Id) syntheticDrrProvider = SyntheticThoraxPhantom.CreateDrr;
             if (snapshot.Synthetic && snapshot.ScenarioId == ClearPlan.Core.Simulation.SandboxSnapshotFile.ScenarioIdValue)
                 syntheticDrrProvider = (beam, cp) => new BeamEyeViewImage
                 {
@@ -101,6 +102,9 @@ namespace ClearPlan.Presentation.ViewModels
             VisiblePqmRows = CollectionViewSource.GetDefaultView(PqmRows);
             Func<ReviewPqmRowViewModel, bool> listed = row => !HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId);
             var goalPlan = (snapshot.Plans ?? new List<ReviewPlanRow>()).FirstOrDefault(row => row != null && row.PlanKey == snapshot.ActivePlanKey);
+            HasGoalsToSupplement = new PrescriptionSupplementViewModel(snapshot.PqmRows, null).HasLines;
+            var eclipseGoalSource = (snapshot.Sources ?? new List<ReviewSourceStatus>()).FirstOrDefault(item => item != null && item.StableId == "source-eclipse-goals");
+            EclipseGoalText = eclipseGoalSource == null || PqmRows.Any(row => row.SourceKind == ReviewGoalPresentation.EclipseKind) ? null : ReviewGoalPresentation.NoEclipseGoals(eclipseGoalSource.Status);
             Goals = new GoalSelectionViewModel(PqmRows, goalPlan == null ? null : goalPlan.TotalDoseGy, listed, OnGoalSelectionChanged);
             VisiblePqmRows.Filter = row => listed((ReviewPqmRowViewModel)row) && ((ReviewPqmRowViewModel)row).IsTaken;
             CouchShift = new CouchShiftViewModel(snapshot.TreatmentSetup);
@@ -235,6 +239,7 @@ namespace ClearPlan.Presentation.ViewModels
                     ConstraintTableRequested,
                     ReviewWorkspaceActionCodes.SelectConstraintTable,
                     parameter));
+            SupplementGoalsCommand = new RelayCommand(parameter => Raise(SupplementGoalsRequested, ReviewWorkspaceActionCodes.SupplementGoals, parameter), parameter => HasGoalsToSupplement);
             OpenSettingsCommand = new RelayCommand(
                 parameter => Raise(
                     SettingsRequested,
@@ -280,6 +285,8 @@ namespace ClearPlan.Presentation.ViewModels
         public event EventHandler<ReviewWorkspaceActionEventArgs>
             ConstraintTableRequested;
 
+        public event EventHandler<ReviewWorkspaceActionEventArgs> SupplementGoalsRequested;
+
         public event EventHandler<ReviewWorkspaceActionEventArgs>
             SettingsRequested;
 
@@ -316,6 +323,8 @@ namespace ClearPlan.Presentation.ViewModels
         public string ActivePlanKey { get; private set; }
 
         public PlanAnalysisViewModel Analysis { get; private set; }
+        /// <summary>Draws the open pictures again, for example after colors or frames were changed in the settings.</summary>
+        public void RedrawImages() { PlanImages.Redraw(); Analysis.RedrawBev(); }
         public PlanImagesViewModel PlanImages { get; private set; }
         public CollisionViewModel Collision { get; private set; }
 
@@ -550,6 +559,10 @@ namespace ClearPlan.Presentation.ViewModels
         public ICommand SelectConstraintTableCommand { get; private set; }
 
         public ICommand OpenSettingsCommand { get; private set; }
+        public ICommand SupplementGoalsCommand { get; private set; }
+        /// <summary>The prescription holds lines ClearPlan could not assess, or lines already completed by hand.</summary>
+        public bool HasGoalsToSupplement { get; private set; }
+        public string EclipseGoalText { get; private set; }
 
         public ICommand SelectScenarioCommand { get; private set; }
 
@@ -761,6 +774,7 @@ namespace ClearPlan.Presentation.ViewModels
         public const string ApplyStructureMapping = "apply-structure-mapping";
         public const string SelectConstraintTable = "select-constraint-table";
         public const string OpenSettings = "open-settings";
+        public const string SupplementGoals = "supplement-goals";
         public const string SelectScenario = "select-scenario";
     }
 
@@ -870,6 +884,8 @@ namespace ClearPlan.Presentation.ViewModels
         public ReviewCheckRowViewModel(ReviewCheckRow row)
         {
             CheckCode = row.CheckCode;
+            CheckId = PlanCheckText.Id(row.CheckId, row.CheckCode);
+            GradeText = ReviewGrade.Text(row.Status, row.Severity);
             Category = row.Category;
             ObservedValue = ReviewDisplayText.ValueOrDash(
                 row.ObservedValue);
@@ -884,6 +900,10 @@ namespace ClearPlan.Presentation.ViewModels
         }
 
         public string CheckCode { get; private set; }
+
+        public string CheckId { get; private set; }
+
+        public string GradeText { get; private set; }
 
         public string Category { get; private set; }
 
@@ -902,7 +922,7 @@ namespace ClearPlan.Presentation.ViewModels
         public string SeverityText { get; private set; }
 
         public string Message { get; private set; }
-        public string DetailsText { get { return "Code " + CheckCode + " · " + Category + "\nBeobachtet: " + ObservedValue + "\nErwartet: " + ExpectedValue; } }
+        public string DetailsText { get { return "Kennung " + CheckId + "\nBeobachtet: " + ObservedValue + "\nErwartet: " + ExpectedValue; } }
     }
 
     public sealed class ReviewFieldRowViewModel

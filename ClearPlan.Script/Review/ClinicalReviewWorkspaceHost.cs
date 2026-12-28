@@ -6,6 +6,7 @@ using Microsoft.Win32;
 using VMS.TPS.Common.Model.API;
 using ClearPlan.Dicom;
 using ClearPlan.Helpers;
+using ClearPlan.Core.Review;
 using ClearPlan.Core.Simulation;
 using ClearPlan.Presentation.ViewModels;
 using ClearPlan.Presentation.Views;
@@ -70,6 +71,7 @@ namespace ClearPlan.Review
                 ApplyStructureMapping = OnStructureMappingRequested,
                 SelectConstraintTable = OnConstraintTableRequested,
                 OpenSettings = OnSettingsRequested,
+                SupplementGoals = OnSupplementGoalsRequested,
                 SelectScenario = OnScenarioSelectionRequested,
                 ImportPlanData = OnNativePlanDataRequested,
                 CalculateTarget = OnCalculateTargetRequested,
@@ -601,6 +603,7 @@ namespace ClearPlan.Review
                 // field-start DRRs are acquired, never goals/DVH/PAM recalculated.
                 if (!IsSyntheticDemo && workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer)
                     await PrepareReportBevsAsync(snapshot);
+                await PrepareReportCollisionAsync(snapshot);
                 await PreparePlanSumAsync(snapshot, workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer);
                 if (disposed || !ReferenceEquals(workspace, CurrentViewModel)) return;
                 owner.HandleSharedHtmlReport(snapshot, workspace);
@@ -879,6 +882,21 @@ namespace ClearPlan.Review
             }
 
             owner.HandleSharedConstraintSelection();
+        }
+
+        /// <summary>Lets the user complete prescription lines and assesses them on the plan dose. Nothing is written to Eclipse or ARIA.</summary>
+        private void OnSupplementGoalsRequested(object sender, ReviewWorkspaceActionEventArgs eventArgs)
+        {
+            if (IsSyntheticDemo) { owner.ShowSyntheticDemoActionNotice("Im Demomodus sind die Vorgaben fest vorgegeben."); return; }
+            var plan = source.ActivePlanningItem == null ? null : source.ActivePlanningItem.PlanningItemObject as PlanSetup;
+            if (plan == null || controller.CurrentSnapshot == null) return;
+            var settings = settingsProvider(); string message;
+            var syntax = PrescriptionSyntax.Load(string.IsNullOrWhiteSpace(settings.Paths.PrescriptionSyntaxJsonPath) ? null : settings.ResolvePath(settings.Paths.PrescriptionSyntaxJsonPath), out message);
+            var form = new PrescriptionSupplementViewModel(controller.CurrentSnapshot.PqmRows, syntax);
+            var window = new ClearPlan.Presentation.Views.PrescriptionSupplementWindow(form) { Owner = System.Windows.Window.GetWindow(owner) };
+            if (window.ShowDialog() != true) return;
+            EsapiPrescriptionGoalBuilder.Supplement(plan, form.Entries());
+            TryRefresh();
         }
 
         private void OnSettingsRequested(

@@ -1,0 +1,33 @@
+<Window x:Class="ClearPlan.Presentation.Views.PrescriptionSupplementWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:lang="clr-namespace:ClearPlan.Presentation.Localization" FontFamily="Segoe UI" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+ Width="1120" Height="560" MinWidth="760" MinHeight="360" Background="{DynamicResource ClinicalBlueprintCanvas}" Title="{lang:Translate Value='ClearPlan · Vorgaben der Verschreibung nachtragen'}">
+ <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="../Styles/ClinicalBlueprint.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary></Window.Resources>
+ <DockPanel Margin="24">
+  <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+   <TextBlock Text="{lang:Translate Value='Vorgaben der Verschreibung nachtragen'}" Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
+   <TextBlock TextWrapping="Wrap" Style="{StaticResource ClinicalBlueprintPageSubtitle}" Text="{lang:Translate Value='Diese Zeilen konnte ClearPlan nicht bewerten. Struktur wählen und Ziel eintragen, z. B. D0.1cc &lt; 45 Gy oder V20Gy &lt; 30 %. Die Verschreibung in ARIA bleibt unverändert; im Bericht steht der Wortlaut daneben. Die Eingaben gelten, bis ClearPlan geschlossen wird.'}"/>
+  </StackPanel>
+  <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+   <Button Content="{lang:Translate Value='Abbrechen'}" IsCancel="True" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="16,7" Margin="0,0,8,0"/>
+   <Button x:Name="ApplyButton" Content="{lang:Translate Value='Übernehmen und bewerten'}" Click="ApplyClicked" Style="{StaticResource ClinicalBlueprintPrimaryButton}" Padding="16,7"/>
+  </StackPanel>
+  <DataGrid x:Name="LineGrid" ItemsSource="{Binding Lines}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" SelectionUnit="Cell">
+   <DataGrid.Columns>
+    <DataGridTemplateColumn Header="{lang:Translate Value='Verschreibung (Wortlaut)'}" Width="1.5*" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+     <StackPanel Margin="0,6"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Wording}" TextWrapping="Wrap"/></StackPanel>
+    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{lang:Translate Value='Struktur im Plan'}" Width="1*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+     <ComboBox ItemsSource="{Binding Structures}" SelectedItem="{Binding Structure, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="0,4" AutomationProperties.Name="{lang:Translate Value='Struktur im Plan'}"/>
+    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{lang:Translate Value='Ziel'}" Width="1*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+     <TextBox Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" VerticalContentAlignment="Center" MinHeight="30" Margin="0,4" AutomationProperties.Name="{lang:Translate Value='Ziel'}"/>
+    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{lang:Translate Value='Wird gelesen als'}" Width="1.3*" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+     <TextBlock Text="{Binding Reading, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,6"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#5B6472"/><Style.Triggers>
+      <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="#1F6B3A"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+   </DataGrid.Columns>
+  </DataGrid>
+ </DockPanel>
+</Window>

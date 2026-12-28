@@ -651,7 +651,7 @@ namespace ClearPlan
                     SettingsView_SettingsChanged;
             settingsWindow.ShowDialog();
             var active = _clinicalReviewHost == null ? null : _clinicalReviewHost.CurrentViewModel;
-            if (active != null) active.Analysis.BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode;
+            if (active != null) { active.Analysis.BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode; active.RedrawImages(); }
         }
 
         internal void HandleSharedConstraintSelection()
@@ -803,6 +803,7 @@ namespace ClearPlan
                 await _clinicalReviewHost.PreparePlanImagesAsync(snapshot);
                 if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
                     throw new InvalidOperationException("Plan context changed while capturing CT images.");
+                await _clinicalReviewHost.PrepareReportCollisionAsync(snapshot);
                 var planSum = await _clinicalReviewHost.PreparePlanSumAsync(snapshot, workspace.IncludeBeamEyeViews && workspace.Analysis.ShowDrrLayer);
                 if (!_clinicalReviewHost.CanExportCurrentSnapshot(snapshot))
                     throw new InvalidOperationException("Plan context changed while reading the plans of the sum.");
@@ -813,7 +814,7 @@ namespace ClearPlan
                 }
                 ClearPlan.Presentation.Views.CollisionView.CaptureReportSweep(workspace.Collision);
                 var document = new ReviewSnapshotReportMapper().Map(snapshot);
-                document.PlanAnalysis = reportAnalysis;
+                document.PlanAnalysis = ReviewSnapshotReportMapper.InNameOrder(reportAnalysis);
                 ApplyReportOptions(document, workspace);
                 document.PatientDisplayLabel = Anonymize_CheckBox.IsChecked == true
                     ? "Pseudonym: " + NewID_TextBox.Text

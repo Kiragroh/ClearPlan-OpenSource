@@ -1,64 +1,55 @@
 # Settings gallery
 
-[Documentation](index.md) · [Configuration guide](configuration-guide.md) · [Configuration history](CONFIGURATION_HISTORY_STORE.md)
+[Documentation](index.md) · [Configuration guide](configuration-guide.md) · [Interface gallery](gui-gallery.md)
 
-These are **actual English-language WPF views**, rendered at 288 DPI from the
-[documented code snapshot](https://github.com/Kiragroh/ClearPlan-OpenSource/tree/98aed7bc2fb3ecbced7cc2a520f691da36c53bfa).
-They use public configuration files, generated `DEMO` accounts/history, and generic
-example check descriptions. No patient, anatomy, clinical report, private check
-matrix, or institutional network path is included. The images are not retouched
-and are not evidence of clinical validation.
+These are the actual English windows with the supplied example files and a demo user. No patient data
+are included. The images are no evidence of clinical validation. See [provenance](images/settings/provenance.json).
 
-## Versioned defaults
+## Overview
 
-The configuration workspace displays editable target rules alongside revision
-history, comparison, and restore controls. This example loads the public
-[default-rule file](../ClearPlan.Script/Distribution/DefaultReviewRules.json).
-The displayed actors and history entries are generated examples, not an audit of
-clinical changes. Local target rules require independent review and acceptance.
+Each area has its own window. **Import** and **Export** carry a setting to another computer.
+**History** shows earlier states and restores them. Files are kept in the background; nobody needs to edit
+them by hand.
 
-![Actual configuration workspace showing public target rules and generated demo history](images/settings/settings-configuration-editor.png)
+![Overview with edit, import, export, and history for each area](images/settings/settings-overview.png)
 
-## Constraint workbook history
+## Edit and save
 
-The same workspace manages revisions of the public
-[stock workbook](../ClearPlan.Script/Distribution/ConstraintTemplates/ClearPlan_StockConstraints2024.xlsx).
-The demonstration illustrates file-level history and change notes; it does not
-establish that a table is appropriate for a particular prescription or patient.
+A window shows fields instead of file text. **Show as JSON** opens the file text for experts. ClearPlan
+checks the entries on saving and creates a new version. An optional note says why.
 
-![Actual configuration workspace showing stock workbook version history with demo actors](images/settings/settings-constraints-history.png)
+![Window for local plan rules](images/settings/settings-local-plan-rules.png)
 
-## Explicit structure aliases
+![Window for isodose levels and colors](images/settings/settings-isodoses.png)
 
-The alias editor separates canonical names from accepted local synonyms. It uses
-the public [TG-263 alias example](../ClearPlan.Script/Distribution/ConstraintTemplates/TG263_StructureAliases.example.json).
-German organ aliases remain unchanged source data even when the interface is in
-English; presentation translation must not rewrite structure identifiers.
+## Go back to an earlier state
 
-![Actual structure-alias editor with canonical names and public example synonyms](images/settings/settings-structure-aliases.png)
+Every version keeps time, user, and note. Restoring saves the chosen state as a new version, so nothing is
+lost. [How versions are stored](CONFIGURATION_HISTORY_STORE.md).
 
-[Open the original grid-detail capture](images/settings/settings-alias-grid-detail.png)
-for a closer view of the editable columns.
+![History of the isodose settings with two versions](images/settings/settings-history.png)
 
-## Check selection
+## Prescription wording
 
-The inclusion editor controls which check families are shown in review/report
-scope. The six descriptions here are constructed generic examples, **not** the
-private legacy PlanCheck matrix. Disabling display is not the same as preventing
-the underlying legacy check engine from executing.
+These words define how free text in the prescription is read. The field at the top shows the result for a
+sample text at once. Ambiguous text is quoted and not evaluated.
+[All keys](CLINICAL_GOALS_AND_COUCH_SHIFT.md#local-wording).
 
-![Actual check-selection view showing six generic example check families](images/settings/settings-check-selection.png)
+![Window with test field, local words, and metric names](images/settings/settings-prescription-wording.png)
 
-## Provenance and reproduction
+## Structure names
 
-[The provenance manifest](images/settings/provenance.json) records SHA-256 hashes,
-pixel dimensions, capture DPI, source files, and public input files. Captures use
-the real [Settings view](../ClearPlan.Script/Views/SettingsView.xaml) and
-[configuration workspace](../ClearPlan.Script/Views/ConfigurationWorkspaceView.xaml),
-not a drawn mock-up. The generic Windows Public Documents demo folder shown in
-some views is not a suggested production deployment path.
+Local names are assigned to a standard name. No structure is renamed in the planning system. German names
+in this example belong to the supplied file. [Aliases](STRUCTURE_ALIASES.md).
 
-To inspect the current controls interactively, follow the
-[patient-free build guide](developer-handoff.md#patient-free-build-and-test).
-The specific history rows and six check descriptions shown above are presentation
-fixtures, not records created automatically by a fresh installation.
+![Window with standard names and local names](images/settings/settings-structure-aliases.png)
+
+## Display and colors
+
+**Display** sets the picture frame for CT planes and field pictures. **Colors** sets the color of every marking
+in the pictures and the brightness of the DRR; the example picture follows at once. Both can be saved for
+one user or as default for everyone.
+
+![Display page with picture frame](images/settings/settings-display.png)
+
+![Colors page with example picture](images/settings/settings-colors.png)

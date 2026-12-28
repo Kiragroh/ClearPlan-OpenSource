@@ -178,7 +178,7 @@ namespace ClearPlan.Core.ReviewLog
             double observed, expected;
             return new[]
             {
-                id, rowNo.ToString(CultureInfo.InvariantCulture), row.CheckCode ?? string.Empty, row.Category ?? string.Empty,
+                id, rowNo.ToString(CultureInfo.InvariantCulture), PlanCheckText.Id(row.CheckId, row.CheckCode), row.Category ?? string.Empty,
                 row.Severity ?? string.Empty, status, included ? "1" : "0",
                 text(row.ObservedValue), text(row.ExpectedValue),
                 numeric && ReviewLogCsv.TryParseInvariantNumber(row.ObservedValue, out observed) ? ReviewLogCsv.Number(observed) : string.Empty,

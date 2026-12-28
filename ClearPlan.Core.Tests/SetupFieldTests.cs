@@ -94,12 +94,12 @@ namespace ClearPlan.Core.Tests
         {
             var data = Create("de");
             var rows = Lines(data);
-            TestAssert.Equal("Setup AP,Setup LAT,CBCT", string.Join(",", rows.Take(3).Select(row => row[0])));
+            TestAssert.Equal("CBCT,Setup AP,Setup LAT", string.Join(",", rows.Take(3).Select(row => row[0])));
             var headings = Headings();
             TestAssert.Equal("Setup-Feld", rows[0][headings.IndexOf("MU")]);
             TestAssert.Equal("15.0 × 15.0", rows[0][headings.IndexOf("X × Y [cm]")]);
-            TestAssert.Equal("91.8", rows[1][headings.IndexOf("SSD [cm]")]); TestAssert.Equal("–", rows[2][headings.IndexOf("SSD [cm]")]);
-            TestAssert.Equal("90°", rows[1][headings.IndexOf("Gantry")]); TestAssert.Equal("1", rows[0][headings.IndexOf("Iso")]);
+            TestAssert.Equal("91.8", rows[2][headings.IndexOf("SSD [cm]")]); TestAssert.Equal("–", rows[0][headings.IndexOf("SSD [cm]")]);
+            TestAssert.Equal("90°", rows[2][headings.IndexOf("Gantry")]); TestAssert.Equal("1", rows[0][headings.IndexOf("Iso")]);
             TestAssert.True(rows.Count > 3 && rows.Skip(3).All(row => row[headings.IndexOf("MU")] != "Setup-Feld"));
             using (ReviewLanguage.Scope("en")) TestAssert.Equal("Setup field", Lines(data)[0][headings.IndexOf("MU")]);
         }
@@ -115,7 +115,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal("X −2.00 · Y 5.00 · Z 3.00 cm", CouchShiftText.UserCoordinates(setup.Shifts[0]));
             string ddl = Ddl(Create("de"));
             TestAssert.True(ddl.Contains("Isozentrum in Benutzerkoordinaten") && ddl.Contains("X 2.00 · Y −5.00 · Z 3.00 cm"));
-            TestAssert.True(ddl.Contains("Setup AP, Setup LAT, CBCT"), "The setup fields of the isocenter are named at the shift.");
+            TestAssert.True(ddl.Contains("CBCT, Setup AP, Setup LAT"), "The setup fields of the isocenter are named at the shift.");
         }
 
         public static void ReportShowsOneImagePerSetupFieldAndNamesTheMissing()
@@ -153,7 +153,7 @@ namespace ClearPlan.Core.Tests
             using (var stream = new MemoryStream(with)) using (var bitmap = new System.Drawing.Bitmap(stream))
             {
                 TestAssert.Equal(bitmap.Width, bitmap.Height, "Square picture without the information rail.");
-                TestAssert.True(Count(bitmap, c => c.R > 230 && c.G > 200 && c.B < 140) > 400, "Yellow jaw frame.");
+                TestAssert.True(Count(bitmap, c => c.R > 245 && Math.Abs(c.G - 149) < 12 && c.B < 20) > 400, "Jaw frame in its standard color.");
                 TestAssert.True(Count(bitmap, IsOriginColour) > 60, "User origin cross.");
             }
             cp.ReferencePointMm = null;
@@ -214,7 +214,7 @@ namespace ClearPlan.Core.Tests
             var snapshot = SyntheticGoalSourceScenario.Create();
             TestAssert.Equal(3, snapshot.PlanAnalysis.SetupFields.Count);
             TestAssert.Equal(2, snapshot.PlanAnalysis.SetupFields.Count(field => field.ControlPoints[0].BevImage != null));
-            TestAssert.True(snapshot.TreatmentSetup.Shifts.Single().FieldIds.Take(3).SequenceEqual(snapshot.PlanAnalysis.SetupFields.Select(field => field.BeamId)));
+            TestAssert.True(snapshot.TreatmentSetup.Shifts.Single().FieldIds.Take(3).SequenceEqual(snapshot.PlanAnalysis.SetupFields.Select(field => field.BeamId).OrderBy(id => id, NaturalOrder.Instance)));
             TestAssert.True(ReviewSnapshotValidator.Validate(snapshot).IsValid);
         }
 

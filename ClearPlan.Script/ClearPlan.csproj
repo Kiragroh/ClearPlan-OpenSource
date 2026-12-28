@@ -238,7 +238,10 @@
     <Compile Include="ViewModels\SettingsViewModel.cs" />
     <Compile Include="ViewModels\ConfigurationWorkspaceViewModel.cs" />
     <Compile Include="ViewModels\ConfigurationContentValidator.cs" />
-    <Compile Include="Views\ConfigurationWorkspaceView.xaml.cs"><DependentUpon>ConfigurationWorkspaceView.xaml</DependentUpon></Compile>
+    <Compile Include="ViewModels\SettingsSnapshot.cs" />
+    <Compile Include="Views\ConfigurationOverviewView.xaml.cs"><DependentUpon>ConfigurationOverviewView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\ConfigurationEditWindow.xaml.cs"><DependentUpon>ConfigurationEditWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\ConfigurationHistoryWindow.xaml.cs"><DependentUpon>ConfigurationHistoryWindow.xaml</DependentUpon></Compile>
     <Compile Include="ViewModels\OverviewViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Review\ClinicalReviewWorkspaceHost.cs" />
@@ -307,7 +310,9 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Views\ConfigurationWorkspaceView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
+    <Page Include="Views\ConfigurationOverviewView.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
+    <Page Include="Views\ConfigurationEditWindow.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
+    <Page Include="Views\ConfigurationHistoryWindow.xaml"><SubType>Designer</SubType><Generator>MSBuild:Compile</Generator></Page>
     <Page Include="Styles\ClinicalBlueprint.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -351,6 +356,14 @@
     </Content>
     <Content Include="Distribution\ConstraintTemplates\ClearPlan_StockConstraints2024.xlsx">
       <TargetPath>ConstraintTemplates\ClearPlan_StockConstraints2024.xlsx</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Distribution\ConstraintTemplates\ClearPlan_GoalTables_Template.xlsx">
+      <TargetPath>ConstraintTemplates\ClearPlan_GoalTables_Template.xlsx</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Distribution\ConstraintTemplates\ClearPlan_Zieltabellen_Vorlage.xlsx">
+      <TargetPath>ConstraintTemplates\ClearPlan_Zieltabellen_Vorlage.xlsx</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Distribution\ConstraintTemplates\TG263_StructureAliases.example.json">

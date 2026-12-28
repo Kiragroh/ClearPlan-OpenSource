@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using ClearPlan.Core.Settings;
 using ClearPlan.Core.Constraints;
 using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
@@ -23,6 +25,18 @@ namespace ClearPlan
             PlanCheckSelectionRows = new ObservableCollection<PlanCheckSelectionRowViewModel>();
         }
 
+        public List<KeyValuePair<ConstraintSourceMode, string>> SourceModeNames
+        {
+            get
+            {
+                return new List<KeyValuePair<ConstraintSourceMode, string>>
+                {
+                    new KeyValuePair<ConstraintSourceMode, string>(ConstraintSourceMode.Excel, ReviewLanguage.Label("Excel mit Zieltabellen", "Excel workbook with goal tables")),
+                    new KeyValuePair<ConstraintSourceMode, string>(ConstraintSourceMode.RefDb, "RefDB"),
+                    new KeyValuePair<ConstraintSourceMode, string>(ConstraintSourceMode.Automatic, ReviewLanguage.Label("RefDB, ersatzweise Excel", "RefDB, otherwise Excel"))
+                };
+            }
+        }
         public IEnumerable<ConstraintSourceMode> SourceModes { get; private set; }
         public ConstraintSourceMode SourceMode { get; set; }
         public string RefDbJsonPath { get; set; }
@@ -38,6 +52,20 @@ namespace ClearPlan
         public string CtCompatibilityJsonPath { get; set; }
         public string LocalPlanRulesJsonPath { get; set; }
         public string PrescriptionSyntaxJsonPath { get; set; }
+        public ConstraintTableAssignment TableAssignment { get; set; }
+        public List<KeyValuePair<ConstraintTableAssignment, string>> TableAssignments
+        {
+            get
+            {
+                return new List<KeyValuePair<ConstraintTableAssignment, string>>
+                {
+                    new KeyValuePair<ConstraintTableAssignment, string>(ConstraintTableAssignment.Prescription, ReviewLanguage.Label("Name der Verschreibung", "prescription name")),
+                    new KeyValuePair<ConstraintTableAssignment, string>(ConstraintTableAssignment.Fractions, ReviewLanguage.Label("Zahl der Fraktionen", "number of fractions")),
+                    new KeyValuePair<ConstraintTableAssignment, string>(ConstraintTableAssignment.CtProtocol, ReviewLanguage.Label("CT-Protokoll (Beschreibung der CT-Serie)", "CT protocol (description of the CT series)")),
+                    new KeyValuePair<ConstraintTableAssignment, string>(ConstraintTableAssignment.Automatic, ReviewLanguage.Label("alle Angaben zusammen, ClearPlan schlägt vor", "all details together, ClearPlan suggests"))
+                };
+            }
+        }
         public string CouchShiftReference { get; set; }
         public string CouchShiftMarker { get; set; }
         public List<KeyValuePair<string, string>> CouchShiftReferences
@@ -74,6 +102,13 @@ namespace ClearPlan
         public string FeedbackFile { get; set; }
         public string PrescriptionSettingsPath { get; set; }
         public string PlanCheckResourcesPath { get; set; }
+        /// <summary>Evaluation log (docs/REVIEW_LOG.md): on or off, folder and pseudonym key.</summary>
+        public bool ReviewLogEnabled { get; set; }
+        public bool ReviewLogMessages { get; set; }
+        public string ReviewLogDirectory { get; set; }
+        public string ReviewLogKeyFile { get; set; }
+        /// <summary>Full path of the active setting, so that a relative entry leaves no doubt.</summary>
+        public string ReviewLogLocation { get; private set; }
         public bool LogPatientIdentifiers { get; set; }
         public bool LogUserIdentifiers { get; set; }
         public bool UsePatientIdentifiersInFilenames { get; set; }
@@ -109,15 +144,10 @@ namespace ClearPlan
             NotifyPropertyChanged("PlanCheckSelectionDirty");
         }
 
-        public void StageCheckSelection()
+        public string CheckSelectionJson()
         {
-            if (Configuration == null) throw new InvalidOperationException("Versionsablage nicht zugänglich.");
             // Never serialize the row view models: descriptions can contain current clinical context.
-            string json = PlanCheckSelectionConfiguration.Serialize(PlanCheckSelectionRows.Select(row =>
-                new PlanCheckSelectionEntry { Code = row.Code, Enabled = row.Enabled }));
-            Configuration.StageJson("plancheck-selection", json);
-            PlanCheckSelectionDirty = false;
-            NotifyPropertyChanged("PlanCheckSelectionDirty");
+            return PlanCheckSelectionConfiguration.Serialize(PlanCheckSelectionRows.Select(row => new PlanCheckSelectionEntry { Code = row.Code, Enabled = row.Enabled }));
         }
 
         public void ShowPrescriptionSyntaxDefaults()
@@ -172,6 +202,7 @@ namespace ClearPlan
                 IsodoseDisplayJsonPath = settings.Paths.IsodoseDisplayJsonPath,
                 ConfigurationDirectory = settings.Paths.ConfigurationDirectory,
                 IncludeInactiveTables = settings.ConstraintSource.IncludeInactiveTables,
+                TableAssignment = settings.ConstraintSource.TableAssignment,
                 ConstraintTemplatesDirectory =
                     settings.Paths.ConstraintTemplatesDirectory,
                 DefaultConventionalTemplate =
@@ -193,6 +224,12 @@ namespace ClearPlan
                     settings.ClinicalPaths.PrescriptionSettingsPath,
                 PlanCheckResourcesPath =
                     settings.ClinicalPaths.PlanCheckResourcesPath,
+                ReviewLogEnabled = settings.ReviewLog.Enabled,
+                ReviewLogMessages = settings.ReviewLog.LogMessages,
+                ReviewLogDirectory = settings.Paths.ReviewLogDirectory,
+                ReviewLogKeyFile = settings.Paths.ReviewLogKeyFile,
+                ReviewLogLocation = ReviewLanguage.Label(settings.ReviewLog.Enabled ? "Aktiv, schreibt nach: " : "Derzeit aus. Ordner wäre: ",
+                    settings.ReviewLog.Enabled ? "Active, writes to: " : "Currently off. Folder would be: ") + settings.ResolvePath(settings.Paths.ReviewLogDirectory),
                 LogPatientIdentifiers =
                     settings.Privacy.LogPatientIdentifiers,
                 LogUserIdentifiers =
@@ -209,6 +246,7 @@ namespace ClearPlan
         public void ApplyTo(ClearPlanSettings settings)
         {
             settings.ConstraintSource.Mode = SourceMode;
+            settings.ConstraintSource.TableAssignment = TableAssignment;
             settings.Paths.MlcGeometryProfilesJsonPath = MlcGeometryProfilesJsonPath ?? string.Empty;
             settings.Paths.DoseRateProfilesJsonPath = DoseRateProfilesJsonPath ?? string.Empty;
             settings.Paths.CollisionProfilesJsonPath = CollisionProfilesJsonPath ?? string.Empty;
@@ -254,33 +292,37 @@ namespace ClearPlan
                 PrescriptionSettingsPath ?? string.Empty;
             settings.ClinicalPaths.PlanCheckResourcesPath =
                 PlanCheckResourcesPath ?? string.Empty;
+            settings.ReviewLog.Enabled = ReviewLogEnabled;
+            settings.ReviewLog.LogMessages = ReviewLogMessages;
+            settings.Paths.ReviewLogDirectory = ReviewLogDirectory ?? string.Empty;
+            settings.Paths.ReviewLogKeyFile = ReviewLogKeyFile ?? string.Empty;
             settings.Privacy.LogPatientIdentifiers = LogPatientIdentifiers;
             settings.Privacy.LogUserIdentifiers = LogUserIdentifiers;
             settings.Privacy.UsePatientIdentifiersInFilenames =
                 UsePatientIdentifiersInFilenames;
         }
 
-        public void InitializeConfiguration(ClearPlanSettings settings)
+        public void InitializeConfiguration(ClearPlanSettings settings, Action<string, string> activate)
         {
             _configurationSettings = settings;
             string root = settings.ResolvePath(string.IsNullOrWhiteSpace(ConfigurationDirectory) ? "Configuration" : ConfigurationDirectory);
             var entries = new[]
             {
-                Entry("default-rules", "Default-Zielregeln", "Zieltypen, DVH-Metriken und Verordnungsanteile. Deaktivierte oder entfernte Regeln werden nicht ersetzt.", ".json", () => DefaultReviewRulesJsonPath),
-                Entry("isodose-display", "Default · Isodosen", "Anzeige in Schnittbildern und Reports: Prozent der Plan-Gesamtverordnung, Farbe #RRGGBB und Aktivierung. Nur Darstellung, keine Änderung der Plandosis oder Goals. Änderungen und Rückkehr zu älteren Versionen werden protokolliert.", ".json", () => IsodoseDisplayJsonPath),
-                Entry("plancheck-selection", "PlanCheck · Review-Auswahl", "Einbeziehen bestehender PlanCheck-Befunde in Review und Bericht. Die externe Berechnung läuft weiterhin; native Eclipse-Warnungen bleiben sichtbar. Nur Check-Codes und Aktivierung werden gespeichert.", ".json", () => PlanCheckSelectionJsonPath),
+                Entry("default-rules", "Abdeckung der Zielvolumen", "Zieltypen, DVH-Metriken und Verordnungsanteile. Deaktivierte oder entfernte Regeln werden nicht ersetzt.", ".json", () => DefaultReviewRulesJsonPath),
+                Entry("isodose-display", "Isodosen", "Anzeige in Schnittbildern und Reports: Prozent der Plan-Gesamtverordnung, Farbe #RRGGBB und Aktivierung. Nur Darstellung, keine Änderung der Plandosis oder Goals. Änderungen und Rückkehr zu älteren Versionen werden protokolliert.", ".json", () => IsodoseDisplayJsonPath),
+                Entry("plancheck-selection", "PlanCheck · Auswahl der Prüfungen", "Einbeziehen bestehender PlanCheck-Befunde in Review und Bericht. Die externe Berechnung läuft weiterhin; native Eclipse-Warnungen bleiben sichtbar. Nur Check-Codes und Aktivierung werden gespeichert.", ".json", () => PlanCheckSelectionJsonPath),
                 Entry("ct-compatibility", "CT · freigegebene Kombinationen", "Exakte lokale Freigaben für Hersteller, Modell, Seriennummer und HU-Kalibrierung. Alle vier Werte und enabled sind Pflicht; keine Platzhalter. Nur Rand-Leerzeichen und Groß-/Kleinschreibung werden normalisiert. Leere, deaktivierte oder ungültige Freigaben ergeben kein Grün. Derzeit wird ausschließlich der vollständige Legacy-CT-Befund 19 neu bewertet; andere Checks bleiben unverändert. Änderungen und Wiederherstellungen werden versioniert; keine Änderung an CT, Kalibrierung oder Plan im TPS.", ".json", () => CtCompatibilityJsonPath),
                 Entry("local-plan-rules", "Lokale Planregeln", "Termin auf anderem Gerät, Gating, Herzimplantat und Tischstruktur. Jede Regel wird einzeln eingeschaltet; Namen, Grenzen und Terminexport sind lokal. Fehlende Daten ergeben nie ein bestandenes Ergebnis.", ".json", () => LocalPlanRulesJsonPath),
-                Entry("prescription-syntax", "Verschreibung · Schreibweise", "Wörter für Zielwert und zulässige Variation, eigene Namen für Messgrößen und fehlende Einheiten in Freitextgrenzen der ARIA-Verschreibung. Was die Regeln nicht eindeutig lesen, wird nur zitiert und nie bewertet. Bequemer im Reiter Verschreibung zu bearbeiten.", ".json", () => PrescriptionSyntaxJsonPath),
-                Entry("constraints", "Constraints · Excel", "ClearPlan-Katalog mit Tables, Constraints und Structures. Excel-Entwürfe werden erst nach ausdrücklicher Prüfung übernommen.", ".xlsx", () => ExcelWorkbookPath),
+                Entry("prescription-syntax", "Verschreibung · Schreibweise", "Wörter für Zielwert und zulässige Variation, eigene Namen für Messgrößen und fehlende Einheiten in Freitextgrenzen der ARIA-Verschreibung. Was die Regeln nicht eindeutig lesen, wird nur zitiert und nie bewertet.", ".json", () => PrescriptionSyntaxJsonPath),
+                Entry("constraints", "Zieltabellen · Excel", "Excel mit einem Blatt je Zieltabelle. Im Kopf jedes Blatts steht, für welche Verschreibung, Fraktionszahl oder welches CT-Protokoll sie gilt. Über „Vorlage …“ speichern, ausfüllen und importieren. ClearPlan nennt unklare Zellen und übernimmt die Datei erst, wenn alles lesbar ist.", ".xlsx", () => ExcelWorkbookPath),
                 Entry("aliases", "Strukturnamen & Aliase", "Explizite alternative Strukturnamen. Keine Umbenennung von Strukturen im Planungssystem.", ".json", () => StructureAliasesJsonPath),
-                Entry("field-naming", "Default · Feldnamen", "Nomenklatur, z. B. 120-30 T300 GUZ: Tisch vorletzter Bestandteil, Richtung letzter. Reihenfolge, Trennzeichen und Richtungstoken sind konfigurierbar. Nur Namensvorschau; keine Änderung an Bestrahlungsfeldern.", ".json", () => FieldNamingRulesJsonPath),
+                Entry("field-naming", "Feldnamen", "Nomenklatur, z. B. 120-30 T300 GUZ: Tisch vorletzter Bestandteil, Richtung letzter. Reihenfolge, Trennzeichen und Richtungstoken sind konfigurierbar. Nur Namensvorschau; keine Änderung an Bestrahlungsfeldern.", ".json", () => FieldNamingRulesJsonPath),
                 Entry("mlc-profiles", "MLC-Geometrieprofile", "Exakte Modellnamen, Blattgrenzen und bestätigte Lagenzuordnung. Keine klinische Kommissionierung durch die Dateiprüfung.", ".json", () => MlcGeometryProfilesJsonPath),
                 Entry("collision-profiles", "Kollision · Gerätehüllen", "Vermessene Kopf-/Bore-Hüllen mit exakter Geräte-ID, Revision und Kommissionierungsnachweis. Keine Geräteabmessungen aus MLC-Typen ableiten. Fehlende Profile bleiben nicht bewertbar; Versionen sind wiederherstellbar.", ".json", () => CollisionProfilesJsonPath),
                 Entry("collision-source-models", "Kollision · Quellmodelle", "Analytische Quellmodelle und exakte lokale Gerätezuordnungen für ein Punkt-Screening. Herkunft und Messangaben werden dokumentiert; keine klinische Freigabe, keine kommissionierte Abstandsberechnung.", ".json", () => SourceCollisionModelsJsonPath),
                 Entry("dose-rate-profiles", "Dosisrate · Schätzmodell", "PlanCheck-Schätzung mit expliziten Maschinenzuordnungen und angenommener Gantry-Geschwindigkeit. Keine gemessene Abgabe; Beschleunigung, MLC-/Blendenbewegung und Beam-Holds sind nicht modelliert. Versionen können geprüft und wiederhergestellt werden.", ".json", () => DoseRateProfilesJsonPath),
                 Entry("aria-upload", "ARIA · Berichtversand", "Lokale HTTPS-Endpunkte, Dokumenttyp und Verweis auf externe Zugangsdaten. Keine Secrets im JSON. Jeder Upload wird bestätigt; kein Schreiben am Bestrahlungsplan.", ".json", () => AriaUploadConfigJsonPath),
-                Entry("refdb", "RefDB · optionale Kopie", "Externe RefDB bleibt unverändert. Ein ausdrücklicher Import erzeugt eine getrennte Momentaufnahme; spätere RefDB-Aktualisierungen werden nicht automatisch übernommen.", ".json", () => RefDbJsonPath)
+                Entry("refdb", "RefDB · eigene Kopie", "Externe RefDB bleibt unverändert. Ein ausdrücklicher Import erzeugt eine getrennte Momentaufnahme; spätere RefDB-Aktualisierungen werden nicht automatisch übernommen.", ".json", () => RefDbJsonPath)
             };
             foreach (var entry in entries)
             {
@@ -293,26 +335,86 @@ namespace ClearPlan
                 };
                 captured.Validate = bytes => ConfigurationContentValidator.Validate(captured.Key, bytes, root);
             }
-            Configuration = new ConfigurationWorkspaceViewModel(root, entries, (key, path) =>
+            var general = Entry(SettingsSnapshot.Key, "Allgemeine Einstellungen", "Ordner, Quelle der Ziele, Tischverschiebung, Protokolle und Datenschutz.", ".json", null);
+            general.CurrentText = () => SettingsSnapshot.Write(ClearPlanSettings.Load());
+            general.Validate = bytes => SettingsSnapshot.Read(ConfigurationWorkspaceViewModel.Decode(bytes), ClearPlanSettings.Load());
+            var display = Entry(SettingsSnapshot.DisplayKey, "Anzeige · Standard für alle", "Bildausschnitt, BEV-Ebenen und Zielquellen, solange niemand eigene Werte gespeichert hat.", ".json", null);
+            display.CurrentText = () => Newtonsoft.Json.JsonConvert.SerializeObject((DisplayPreferences.Store == null ? new DisplayPreferences() : DisplayPreferences.Store.LoadGlobalOrDefault()), Newtonsoft.Json.Formatting.Indented);
+            display.Validate = bytes => { try { if (Newtonsoft.Json.JsonConvert.DeserializeObject<DisplayPreferences>(ConfigurationWorkspaceViewModel.Decode(bytes)) == null) throw new FormatException("Leere Datei."); }
+                catch (Newtonsoft.Json.JsonException exception) { throw new FormatException("Kein gültiges JSON: " + exception.Message); } };
+            general.Group = "Allgemein und Anzeige"; display.Group = general.Group;
+            foreach (var entry in entries)
             {
-                if (key == "default-rules") DefaultReviewRulesJsonPath = path;
-                else if (key == "isodose-display") IsodoseDisplayJsonPath = path;
-                else if (key == "plancheck-selection") PlanCheckSelectionJsonPath = path;
-                else if (key == "ct-compatibility") CtCompatibilityJsonPath = path;
-                else if (key == "local-plan-rules") LocalPlanRulesJsonPath = path;
-                else if (key == "prescription-syntax") PrescriptionSyntaxJsonPath = path;
-                else if (key == "constraints") ExcelWorkbookPath = path;
-                else if (key == "aliases") StructureAliasesJsonPath = path;
-                else if (key == "field-naming") FieldNamingRulesJsonPath = path;
-                else if (key == "mlc-profiles") MlcGeometryProfilesJsonPath = path;
-                else if (key == "collision-profiles") CollisionProfilesJsonPath = path;
-                else if (key == "collision-source-models") SourceCollisionModelsJsonPath = path;
-                else if (key == "dose-rate-profiles") DoseRateProfilesJsonPath = path;
-                else if (key == "aria-upload") AriaUploadConfigJsonPath = path;
-                else if (key == "refdb") RefDbJsonPath = path;
+                entry.Group = GroupOf(entry.Key); string example = ExampleFile(entry.Key);
+                if (example != null) entry.Example = () => { string file = settings.ResolvePath(example); return File.Exists(file) ? File.ReadAllText(file) : "{}"; };
+            }
+            entries.Single(entry => entry.Key == "constraints").TemplateFile = () => settings.ResolvePath(Path.Combine("ConstraintTemplates", ReviewLanguage.Label("ClearPlan_Zieltabellen_Vorlage.xlsx", "ClearPlan_GoalTables_Template.xlsx")));
+            entries.Single(entry => entry.Key == "ct-compatibility").Template = "{\"combinations\":[{\"id\":\"\",\"enabled\":true,\"manufacturer\":\"\",\"model\":\"\",\"serialNumber\":\"\",\"calibration\":\"\"}]}";
+            Configuration = new ConfigurationWorkspaceViewModel(root, new[] { general, display }.Concat(entries).OrderBy(entry => Array.IndexOf(Groups, entry.Group)), (key, path) =>
+            {
+                if (activate != null) activate(key, path);
+                var saved = ClearPlanSettings.Load();
+                if (key == "default-rules") DefaultReviewRulesJsonPath = saved.Paths.DefaultReviewRulesJsonPath;
+                else if (key == "isodose-display") IsodoseDisplayJsonPath = saved.Paths.IsodoseDisplayJsonPath;
+                else if (key == "plancheck-selection") PlanCheckSelectionJsonPath = saved.Paths.PlanCheckSelectionJsonPath;
+                else if (key == "ct-compatibility") CtCompatibilityJsonPath = saved.Paths.CtCompatibilityJsonPath;
+                else if (key == "local-plan-rules") LocalPlanRulesJsonPath = saved.Paths.LocalPlanRulesJsonPath;
+                else if (key == "prescription-syntax") PrescriptionSyntaxJsonPath = saved.Paths.PrescriptionSyntaxJsonPath;
+                else if (key == "constraints") ExcelWorkbookPath = saved.ConstraintSource.ExcelWorkbookPath;
+                else if (key == "aliases") StructureAliasesJsonPath = saved.ConstraintSource.StructureAliasesJsonPath;
+                else if (key == "field-naming") FieldNamingRulesJsonPath = saved.Paths.FieldNamingRulesJsonPath;
+                else if (key == "mlc-profiles") MlcGeometryProfilesJsonPath = saved.Paths.MlcGeometryProfilesJsonPath;
+                else if (key == "collision-profiles") CollisionProfilesJsonPath = saved.Paths.CollisionProfilesJsonPath;
+                else if (key == "collision-source-models") SourceCollisionModelsJsonPath = saved.Paths.SourceCollisionModelsJsonPath;
+                else if (key == "dose-rate-profiles") DoseRateProfilesJsonPath = saved.Paths.DoseRateProfilesJsonPath;
+                else if (key == "aria-upload") AriaUploadConfigJsonPath = saved.Paths.AriaUploadConfigJsonPath;
+                else if (key == "refdb") RefDbJsonPath = saved.ConstraintSource.RefDbJsonPath;
                 NotifyPropertyChanged(string.Empty);
             });
             NotifyPropertyChanged("Configuration");
+        }
+
+        private static readonly string[] Groups = { "Allgemein und Anzeige", "Ziele und Verschreibung", "Prüfungen", "Maschine und Kollision", "Anbindung" };
+
+        private static string GroupOf(string key)
+        {
+            if (new[] { "default-rules", "prescription-syntax", "constraints", "aliases", "refdb" }.Contains(key)) return Groups[1];
+            if (new[] { "plancheck-selection", "ct-compatibility", "local-plan-rules", "field-naming" }.Contains(key)) return Groups[2];
+            return key == "aria-upload" ? Groups[4] : key == "isodose-display" ? Groups[0] : Groups[3];
+        }
+
+        private static string ExampleFile(string key)
+        {
+            switch (key)
+            {
+                case "default-rules": return "DefaultReviewRules.json"; case "isodose-display": return "IsodoseDisplay.json"; case "ct-compatibility": return "CtCompatibility.json";
+                case "local-plan-rules": return "LocalPlanRules.json"; case "prescription-syntax": return "PrescriptionSyntax.json"; case "field-naming": return "FieldNamingRules.json";
+                case "aria-upload": return "AriaUpload.WebService.example.json"; case "mlc-profiles": return @"MachineGeometry\MlcGeometryProfiles.example.json";
+                case "collision-profiles": return @"MachineGeometry\CollisionProfiles.example.json"; case "collision-source-models": return @"MachineGeometry\SourceCollisionModels.example.json";
+                case "dose-rate-profiles": return @"MachineGeometry\DoseRateProfiles.example.json"; default: return null;
+            }
+        }
+
+        /// <summary>Points one area to its saved version; a version below the ClearPlan folder is stored as relative path, so that the folder can be copied.</summary>
+        internal static void SetPath(ClearPlanSettings settings, string key, string path)
+        {
+            string folder = settings.BaseDirectory.TrimEnd('\\') + "\\";
+            if (path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) path = path.Substring(folder.Length);
+            if (key == "default-rules") settings.Paths.DefaultReviewRulesJsonPath = path;
+            else if (key == "isodose-display") settings.Paths.IsodoseDisplayJsonPath = path;
+            else if (key == "plancheck-selection") settings.Paths.PlanCheckSelectionJsonPath = path;
+            else if (key == "ct-compatibility") settings.Paths.CtCompatibilityJsonPath = path;
+            else if (key == "local-plan-rules") settings.Paths.LocalPlanRulesJsonPath = path;
+            else if (key == "prescription-syntax") settings.Paths.PrescriptionSyntaxJsonPath = path;
+            else if (key == "constraints") settings.ConstraintSource.ExcelWorkbookPath = path;
+            else if (key == "aliases") settings.ConstraintSource.StructureAliasesJsonPath = path;
+            else if (key == "field-naming") settings.Paths.FieldNamingRulesJsonPath = path;
+            else if (key == "mlc-profiles") settings.Paths.MlcGeometryProfilesJsonPath = path;
+            else if (key == "collision-profiles") settings.Paths.CollisionProfilesJsonPath = path;
+            else if (key == "collision-source-models") settings.Paths.SourceCollisionModelsJsonPath = path;
+            else if (key == "dose-rate-profiles") settings.Paths.DoseRateProfilesJsonPath = path;
+            else if (key == "aria-upload") settings.Paths.AriaUploadConfigJsonPath = path;
+            else if (key == "refdb") settings.ConstraintSource.RefDbJsonPath = path;
         }
 
         private static ConfigurationEntryViewModel Entry(string key, string title, string description,

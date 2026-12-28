@@ -21,12 +21,12 @@ namespace ClearPlan.Core.Tests
             {
                 var document = Fixture();
                 string html = WebUtility.HtmlDecode(Render(document));
-                foreach (string label in new[] { "Clinical goals", "PlanCheck", "Structure mapping", "DVH", "Plan parameters", "Target quality", "CT overview", "Beam's-eye views", "Volume [cm³]", "Dmin [Gy]", "D98 [Gy]", "Dmean [Gy]", "D50 [Gy]", "Dmax [Gy]", "D2 [Gy]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "MU", "PAM", "Current snapshot", new DateTimeOffset(2026, 9, 8, 10, 0, 0, TimeSpan.Zero).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), "SYNTHETIC", "NOT FOR CLINICAL USE" })
+                foreach (string label in new[] { "Clinical goals", "PlanCheck", "Structure mapping", "DVH", "Plan parameters", "Target quality", "CT overview", "Beam's-eye views", "Volume [cm³]", "Dmin [Gy]", "D98%[Gy]", "Dmean [Gy]", "D50%[Gy]", "Dmax [Gy]", "D2%[Gy]", "Paddick CI", "1 / Paddick CI", "GI", "HI", "MU", "PAM", "Current snapshot", new DateTimeOffset(2026, 9, 8, 10, 0, 0, TimeSpan.Zero).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), "SYNTHETIC", "NOT FOR CLINICAL USE" })
                     TestAssert.True(html.Contains(label), "Missing HTML report content: " + label);
                 TestAssert.True(html.Contains("12.345") && html.Contains("51.25") && html.Contains("59.75"));
                 TestAssert.False(html.Contains("Unit range") || html.Contains(">Samples<"));
                 TestAssert.True(html.Contains("Control-point trajectories"), "HTML quicklook must include the same rate/aperture plots as PDF.");
-                TestAssert.True(html.Contains("Estimated plan trajectory"), "The report must qualify estimated rather than measured delivery.");
+                TestAssert.True(html.Contains("Dose rate dashed = estimated"), "The report must qualify estimated rather than measured delivery.");
                 document.PlanAnalysis.Beams[0].DoseRateEstimateReason = "Synthetic assumption <not approved>";
                 string withAssumptions = Render(document);
                 TestAssert.True(withAssumptions.Contains("Model assumptions / availability") && withAssumptions.Contains("Synthetic assumption &lt;not approved&gt;"));
@@ -183,7 +183,7 @@ namespace ClearPlan.Core.Tests
             document.PlanImages[0].Overlays[0].Paths.Add(legendPath);
             foreach (var overlay in new[] {
                 new ReviewImageOverlay { Kind = "structure", Label = "Cord <critical> & left", ColorHex = "#123456", SourceStatus = ReviewStatusCodes.Available },
-                new ReviewImageOverlay { Kind = "isodose", Label = "95% Rx / 57 Gy", ColorHex = "#D75055", SourceStatus = ReviewStatusCodes.Available },
+                new ReviewImageOverlay { Kind = "isodose", Label = "57 Gy (95%)", ColorHex = "#D75055", SourceStatus = ReviewStatusCodes.Available },
                 new ReviewImageOverlay { Kind = "structure", Label = "LEGEND_CAN_HIDE", ColorHex = "#ABCDEF", SourceStatus = ReviewStatusCodes.Available },
                 new ReviewImageOverlay { Kind = "structure", Label = "SAFE_COLOR_FALLBACK", ColorHex = "#fff\" onmouseover=\"unsafe", SourceStatus = ReviewStatusCodes.Available } })
             { overlay.Paths.Add(legendPath); document.PlanImages[0].Overlays.Add(overlay); }
@@ -202,7 +202,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.False(html.Contains("CAPTURE_ALGORITHM_PROSE_MUST_NOT_PRINT") || html.Contains("OVERLAY_TECHNICAL_PROSE_MUST_NOT_PRINT"));
             TestAssert.True(html.Contains("1 contour unavailable") && html.Contains("1 isodose unavailable"));
             TestAssert.True(html.Contains("class=\"ct-legend\"") && html.Contains("Contours") && html.Contains("Isodoses"), "Available CT overlays need a compact typed color legend.");
-            TestAssert.True(html.Contains("Cord &lt;critical&gt; &amp; left") && html.Contains("95% Rx / 57 Gy"));
+            TestAssert.True(html.Contains("Cord &lt;critical&gt; &amp; left") && html.Contains("57 Gy (95%)"));
             TestAssert.True(html.Contains("border-top-color:#123456") && html.Contains("border-top-color:#D75055"));
             TestAssert.True(html.Contains("LEGEND_CAN_HIDE") && html.Contains("SAFE_COLOR_FALLBACK") && html.Contains("border-top-color:#0F766E"));
             TestAssert.False(html.Contains("Cord <critical>") || html.Contains("onmouseover=") || html.Contains("NO_PATH_MUST_NOT_APPEAR") || html.Contains("EMPTY_PATH_MUST_NOT_APPEAR") || html.Contains("UNAVAILABLE_CONTOUR_MUST_NOT_APPEAR"));
@@ -216,7 +216,7 @@ namespace ClearPlan.Core.Tests
             cp.BevImage.GrayscalePixels = null;
             string invalidImages = Render(document);
             TestAssert.Equal(0, ImageCount(invalidImages, "ct-raster") + ImageCount(invalidImages, "bev-raster"));
-            TestAssert.False(invalidImages.Contains("class=\"ct-legend\"") || invalidImages.Contains("95% Rx / 57 Gy"), "Unavailable images must not display a misleading overlay legend.");
+            TestAssert.False(invalidImages.Contains("class=\"ct-legend\"") || invalidImages.Contains("57 Gy (95%)"), "Unavailable images must not display a misleading overlay legend.");
         }
 
         public static void NullInputAndUtf8ExportAreExplicit()

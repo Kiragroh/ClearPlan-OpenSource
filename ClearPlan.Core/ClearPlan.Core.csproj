@@ -62,6 +62,7 @@
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Review\NaturalOrder.cs" />
     <Compile Include="Integration\AriaReportDocumentBuilder.cs" />
     <Compile Include="Integration\AriaUploadConfiguration.cs" />
     <Compile Include="Integration\AriaCertificatePolicy.cs" />
@@ -74,6 +75,7 @@
     <Compile Include="Integration\AriaUploadJournal.cs" />
     <Compile Include="Integration\AriaFileWork.cs" />
     <Compile Include="Configuration\ConfigurationRevision.cs" />
+    <Compile Include="Configuration\JsonForm.cs" />
     <Compile Include="Configuration\ConfigurationHistoryStore.cs" />
     <Compile Include="ReviewLog\ReviewLogSchema.cs" />
     <Compile Include="ReviewLog\ReviewLogCsv.cs" />
@@ -90,6 +92,8 @@
     <Compile Include="Constraints\ConstraintCatalogValidator.cs" />
     <Compile Include="Constraints\ConstraintDefinition.cs" />
     <Compile Include="Constraints\ConstraintSourceMode.cs" />
+    <Compile Include="Constraints\ConstraintTableAssignment.cs" />
+    <Compile Include="Constraints\GoalTableWorkbook.cs" />
     <Compile Include="Constraints\ConstraintTableDefinition.cs" />
     <Compile Include="Constraints\ConstraintTableSelection.cs" />
     <Compile Include="Constraints\ConstraintTableSelector.cs" />
@@ -124,6 +128,7 @@
     <Compile Include="Collision\CollisionProfileFileSource.cs" />
     <Compile Include="Collision\SyntheticCollisionFactory.cs" />
     <Compile Include="PlanAnalysis\DoseRateEstimator.cs" />
+    <Compile Include="PlanAnalysis\FieldDoseRate.cs" />
     <Compile Include="PlanAnalysis\DoseRateEstimationProfiles.cs" />
     <Compile Include="PlanAnalysis\DoseRateProfileFileSource.cs" />
     <Compile Include="PlanAnalysis\TargetQualityCalculator.cs" />
@@ -142,6 +147,7 @@
     <Compile Include="PlanAnalysis\SyntheticPlanAnalysisFactory.cs" />
     <Compile Include="Review\DvhSelectionPolicy.cs" />
     <Compile Include="Review\UserTargetCoverageRule.cs" />
+    <Compile Include="Review\TargetDoseAssignment.cs" />
     <Compile Include="Review\DefaultReviewRuleConfiguration.cs" />
     <Compile Include="Review\PlanCheckSelectionConfiguration.cs" />
     <Compile Include="Review\CtCompatibilityConfiguration.cs" />
@@ -149,6 +155,7 @@
     <Compile Include="Review\ClinicalReviewValueMapper.cs" />
     <Compile Include="Review\PqmDefaultReviewPolicy.cs" />
     <Compile Include="Review\ReviewCheckRow.cs" />
+    <Compile Include="Review\CheckPresentation.cs" />
     <Compile Include="Review\ReviewDvhPoint.cs" />
     <Compile Include="Review\ReviewDvhSeries.cs" />
     <Compile Include="Review\ReviewDvhStatisticsCalculator.cs" />
@@ -184,9 +191,13 @@
     <Compile Include="Simulation\SyntheticScenarioFactory.cs" />
     <Compile Include="Simulation\SyntheticPublicationScenarioFactory.cs" />
     <Compile Include="Simulation\SyntheticGoalSourceScenario.cs" />
+    <Compile Include="Simulation\SyntheticThoraxPhantom.cs" />
+    <Compile Include="Simulation\SyntheticThoraxPlan.cs" />
     <Compile Include="Simulation\SyntheticSetupFieldFactory.cs" />
     <Compile Include="Settings\ClearPlanSettingsModel.cs" />
     <Compile Include="Settings\DisplayPreferences.cs" />
+    <Compile Include="Settings\ImageColors.cs" />
+    <Compile Include="Simulation\SyntheticImagePreview.cs" />
     <Compile Include="Settings\PathSettingsIni.cs" />
     <Compile Include="Settings\PathFailureClassifier.cs" />
     <Compile Include="Settings\SettingsPathResolver.cs" />

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -28,40 +29,55 @@ namespace ClearPlan.Core.Settings
         public DisplayPreferences()
         {
             SchemaVersion = 1;
-            ZoomIsodosePercent = 20;
+            ZoomIsodosePercent = 30;
             ZoomMarginMillimeters = 10;
+            ApertureMarginMillimeters = 30;
             BevMode = BevModeBoth;
             CollisionFollowMlc = true;
+            DrrBrightnessPercent = 75;
+            ImageColors = new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
         [JsonProperty] public int SchemaVersion { get; set; }
         /// <summary>CT planes zoom to this isodose level (percent of the prescription) plus the margin.</summary>
         [JsonProperty] public double ZoomIsodosePercent { get; set; }
         [JsonProperty] public double ZoomMarginMillimeters { get; set; }
+        /// <summary>Field pictures reach this far beyond the largest MLC opening of the field.</summary>
+        [JsonProperty] public double ApertureMarginMillimeters { get; set; }
         /// <summary>drr+ptv = both overlays with MLC, drr = DRR + MLC, ptv = PTV projection + MLC, mlc = MLC only.</summary>
         [JsonProperty] public string BevMode { get; set; }
         /// <summary>Collision playback: the MLC inset follows the control point nearest to the arc angle.</summary>
         [JsonProperty] public bool CollisionFollowMlc { get; set; }
         /// <summary>Goal sources switched on for every plan; null keeps the automatic rule. Never single goals.</summary>
         [JsonProperty] public ReviewGoalSourceDefaults GoalSources { get; set; }
+        /// <summary>Gray value of the densest bone in projections, percent of white. Below 100 the markings stay visible.</summary>
+        [JsonProperty] public double DrrBrightnessPercent { get; set; }
+        /// <summary>Changed colors of the markings in pictures ("jaws": "#FF9500"); elements left out keep their standard.</summary>
+        [JsonProperty] public Dictionary<string, string> ImageColors { get; set; }
         /// <summary>Every report page wide instead of upright text pages with wide image pages.</summary>
         [JsonProperty] public bool ReportLandscape { get; set; }
 
         public DisplayPreferences Copy()
         {
             return new DisplayPreferences { SchemaVersion = SchemaVersion, ZoomIsodosePercent = ZoomIsodosePercent,
-                ZoomMarginMillimeters = ZoomMarginMillimeters, BevMode = BevMode, CollisionFollowMlc = CollisionFollowMlc,
-                GoalSources = GoalSources == null ? null : new ReviewGoalSelection(GoalSources).ToDefaults(), ReportLandscape = ReportLandscape };
+                ZoomMarginMillimeters = ZoomMarginMillimeters, ApertureMarginMillimeters = ApertureMarginMillimeters, BevMode = BevMode, CollisionFollowMlc = CollisionFollowMlc,
+                GoalSources = GoalSources == null ? null : new ReviewGoalSelection(GoalSources).ToDefaults(), ReportLandscape = ReportLandscape,
+                DrrBrightnessPercent = DrrBrightnessPercent, ImageColors = new Dictionary<string, string>(ImageColors ?? new Dictionary<string, string>(), StringComparer.Ordinal) };
         }
 
         /// <summary>Clamps to safe display ranges; unknown modes fall back to DRR + MLC.</summary>
         public DisplayPreferences Normalized()
         {
             var copy = Copy();
-            if (double.IsNaN(copy.ZoomIsodosePercent) || double.IsInfinity(copy.ZoomIsodosePercent)) copy.ZoomIsodosePercent = 20;
+            if (double.IsNaN(copy.ZoomIsodosePercent) || double.IsInfinity(copy.ZoomIsodosePercent)) copy.ZoomIsodosePercent = 30;
             copy.ZoomIsodosePercent = Math.Max(1, Math.Min(100, copy.ZoomIsodosePercent));
             if (double.IsNaN(copy.ZoomMarginMillimeters) || double.IsInfinity(copy.ZoomMarginMillimeters)) copy.ZoomMarginMillimeters = 10;
             copy.ZoomMarginMillimeters = Math.Max(0, Math.Min(50, copy.ZoomMarginMillimeters));
+            if (double.IsNaN(copy.ApertureMarginMillimeters) || double.IsInfinity(copy.ApertureMarginMillimeters)) copy.ApertureMarginMillimeters = 30;
+            copy.ApertureMarginMillimeters = Math.Max(0, Math.Min(100, copy.ApertureMarginMillimeters));
+            if (double.IsNaN(copy.DrrBrightnessPercent) || double.IsInfinity(copy.DrrBrightnessPercent)) copy.DrrBrightnessPercent = 75;
+            copy.DrrBrightnessPercent = Math.Max(30, Math.Min(100, copy.DrrBrightnessPercent));
+            copy.ImageColors = Settings.ImageColors.Deviations(copy.ImageColors);
             if (!new[] { BevModeBoth, BevModeDrr, BevModePtv, BevModeMlc }.Contains(copy.BevMode)) copy.BevMode = BevModeDrr;
             return copy;
         }

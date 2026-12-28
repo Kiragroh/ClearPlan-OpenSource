@@ -108,7 +108,7 @@ namespace ClearPlan.Core.Tests
             var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "en";
             foreach (var row in data.PqmRows) { row.Status = ReviewStatusCodes.NotEvaluated; row.Severity = "info"; row.Explanation = "Goal scope is not confirmed."; }
             var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new ReportPdf(), new object[] { data });
-            string ddl = DdlWriter.WriteToString(document); string reason = "Goal scope unconfirmed";
+            string ddl = DdlWriter.WriteToString(document); string reason = "Goal table not confirmed for this plan yet";
             TestAssert.Equal(2, ddl.Split(new[] { reason }, StringSplitOptions.None).Length, "The reason is printed once.");
             TestAssert.True(ddl.Contains("Not evaluated ¹") && ddl.Contains("¹ " + reason), "Rows point to the footnote.");
             var limit = data.PqmRows[0]; limit.StableId = "rx-goal-x"; limit.AchievedValue = null; limit.Explanation = "Vorgabe der Verschreibung: Dmax. Nicht bewertet: Keine gültige Dosis im Plan.";
@@ -117,14 +117,14 @@ namespace ClearPlan.Core.Tests
 
         public static void LongFieldNamesStayInsideTheirColumn()
         {
-            var table = Document(Create("de")).Sections[0].Elements.Cast<DocumentObject>().OfType<Table>().First(item => DdlWriter.WriteToString(item).Contains("SYNTHETIC_DUAL_LAYER"));
+            var table = Document(Create("de")).Sections[0].Elements.Cast<DocumentObject>().OfType<Table>().First(item => DdlWriter.WriteToString(item).Contains("SYNTHETIC_"));
             using (var bitmap = new System.Drawing.Bitmap(1, 1)) using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
                 foreach (Row row in table.Rows) for (int column = 0; column < table.Columns.Count; column++)
                 {
                     var paragraph = (Paragraph)row.Cells[column].Elements[0];
                     double size = paragraph.Format.Font.Size.Point > 0 ? paragraph.Format.Font.Size.Point : table.Format.Font.Size.Point;
-                    string text = string.Concat(paragraph.Elements.Cast<DocumentObject>().OfType<Text>().Select(item => item.Content));
-                    foreach (string word in text.Split(' ')) using (var font = new System.Drawing.Font("Arial", (float)size, System.Drawing.GraphicsUnit.Point))
+                    string text = string.Concat(paragraph.Elements.Cast<DocumentObject>().Select(item => item is Text ? ((Text)item).Content : item is Character ? "\n" : ""));
+                    foreach (string word in text.Split(' ', '\n')) using (var font = new System.Drawing.Font("Arial", (float)size, System.Drawing.GraphicsUnit.Point))
                     {
                         graphics.PageUnit = System.Drawing.GraphicsUnit.Point;
                         TestAssert.True(graphics.MeasureString(word, font, int.MaxValue, System.Drawing.StringFormat.GenericTypographic).Width <= table.Columns[column].Width.Point - 6.5, "Text runs into the next column: " + word);

@@ -78,6 +78,7 @@ namespace ClearPlan.Presentation.ViewModels
         public bool BevModeDrr { get { return BevDisplayMode == ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr; } set { if (value) BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.BevModeDrr; } }
         public bool BevModePtv { get { return BevDisplayMode == ClearPlan.Core.Settings.DisplayPreferences.BevModePtv; } set { if (value) BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.BevModePtv; } }
         public bool BevModeMlc { get { return BevDisplayMode == ClearPlan.Core.Settings.DisplayPreferences.BevModeMlc; } set { if (value) BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.BevModeMlc; } }
+        internal void RedrawBev() { if (bevActive) RenderBevPreview(); }
         public ICommand GenerateDrrCommand { get; internal set; }
         public ICommand PreviousControlPointCommand { get; private set; }
         public ICommand NextControlPointCommand { get; private set; }

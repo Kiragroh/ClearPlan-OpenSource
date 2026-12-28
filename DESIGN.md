@@ -92,7 +92,7 @@ a zero-angle reference. The numeric caption retains the native machine angle.
 This schematic is not a collision clearance result; gantry/couch remain separately
 labelled nominal room/top views. No image calibration is inferred from a number.
 
-September 14 native finish review: report title is always "Plan Quality Report";
+September 14 native finish review: report title is always "Plan Report";
 software/version and identity remain in the footer. Decorative red warnings are
 removed, while named clinical result states and missing-input disclosures remain.
 Physical MLC layers use green (single/distal) and blue (proximal), reinforced by

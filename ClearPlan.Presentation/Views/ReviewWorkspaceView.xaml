@@ -553,7 +553,8 @@
                                           IsReadOnly="True"
                                           MaxHeight="300">
                                     <DataGrid.Columns>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding Priority}" Width="52"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="58"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Ziel-Prio.'}" Binding="{Binding Priority}" Width="66"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -588,13 +589,12 @@
                                           IsReadOnly="True"
                                           MaxHeight="300">
                                     <DataGrid.Columns>
+                                <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="64"/>
                                 <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="*" MinWidth="300">
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{lang:Translate Path=SeverityText}" Width="110"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding CheckCode}" Width="170"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckCode}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
-                                <DataGridTextColumn Header="{lang:Translate Value='Kategorie'}" Binding="{Binding Category}" Width="130"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Kennung'}" Binding="{Binding CheckId}" Width="210"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckId}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
                             </DataGrid.Columns>
                                 </DataGrid>
                             </StackPanel>
@@ -780,16 +780,22 @@
                                 <Button Content="{lang:Translate Value='Nicht zugeordnete ignorieren'}" Command="{Binding Goals.IgnoreUnmatchedCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"
                                         ToolTip="{lang:Translate Value='Zielvolumen ohne Zuordnung bleiben sichtbar.'}"/>
                                 <Button Content="{lang:Translate Value='Zurücksetzen'}" Command="{Binding Goals.ResetCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,20,2"/>
+                                <Button x:Name="SupplementGoalsButton" Content="{lang:Translate Value='Verschreibung nachtragen …'}" Command="{Binding SupplementGoalsCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,20,2"
+                                        ToolTip="{lang:Translate Value='Zeilen der Verschreibung, die nicht gelesen oder keiner Struktur zugeordnet wurden, hier ergänzen.'}"/>
                                 <StackPanel Orientation="Horizontal"><TextBlock Text="{lang:Translate Value='Grund (optional):'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,8,0"/>
                                 <TextBox Text="{Binding Goals.Reason, UpdateSourceTrigger=PropertyChanged}" Width="170" MinHeight="28" Margin="0,2,0,2" VerticalContentAlignment="Center" AutomationProperties.Name="{lang:Translate Value='Grund für ignorierte Ziele'}"
                                          ToolTip="{lang:Translate Value='Steht im Bericht neben den ignorierten Zielen. Keine Patientendaten eintragen.'}"/></StackPanel>
                             </WrapPanel>
                             <TextBlock Text="{Binding Goals.SummaryText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="EclipseGoalState" Text="{Binding EclipseGoalText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                         <DataGrid x:Name="PqmDetailGrid"
                                   MaxHeight="560"
                                   ItemsSource="{Binding Goals.View}"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow">
+                            <DataGrid.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate>
+                                <TextBlock Text="{lang:Translate Path=Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ClinicalBlueprintCobaltDark}" Margin="4,12,0,6"/>
+                            </DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></DataGrid.GroupStyle>
                             <DataGrid.RowStyle><Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}"><Style.Triggers>
                                 <DataTrigger Binding="{Binding IsTaken}" Value="False"><Setter Property="Opacity" Value="0.55"/></DataTrigger>
                             </Style.Triggers></Style></DataGrid.RowStyle>
@@ -797,7 +803,8 @@
                                     <DataGridTemplateColumn Header="{lang:Translate Value='An'}" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                                         <CheckBox IsChecked="{Binding IsTaken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{lang:Translate Path=StateText}" AutomationProperties.Name="{lang:Translate Value='Ziel übernehmen'}"/>
                                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding Priority}" Width="52"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="58"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Ziel-Prio.'}" Binding="{Binding Priority}" Width="66"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource WorkspaceBodyText}"><Style.Triggers><DataTrigger Binding="{Binding State}" Value="ignored"><Setter Property="TextDecorations" Value="Strikethrough"/></DataTrigger></Style.Triggers></Style></TextBlock.Style><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
@@ -892,13 +899,12 @@
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True">
                             <DataGrid.Columns>
+                                <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="64"/>
                                 <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="*" MinWidth="300">
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{lang:Translate Path=SeverityText}" Width="110"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding CheckCode}" Width="170"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckCode}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
-                                <DataGridTextColumn Header="{lang:Translate Value='Kategorie'}" Binding="{Binding Category}" Width="130"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Kennung'}" Binding="{Binding CheckId}" Width="210"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckId}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                         </Border>
@@ -1101,7 +1107,7 @@
                         <StackPanel>
                             <DockPanel Margin="0,0,0,12">
                                 <TextBlock DockPanel.Dock="Right"
-                                           Text="{lang:Translate Value='Dosis in Gy · D98, D50, D2 aus der DVH-Kurve · ≈ geschätzt · — nicht verfügbar'}"
+                                           Text="{lang:Translate Value='Dosis in Gy · D98%, D50%, D2% aus der DVH-Kurve · ≈ geschätzt · — nicht verfügbar'}"
                                            Style="{StaticResource WorkspaceMutedText}"/>
                                 <TextBlock Text="{lang:Translate Value='Kennwerte der angezeigten Strukturen'}"
                                            Style="{StaticResource ClinicalBlueprintSubsectionTitle}"/>
@@ -1123,10 +1129,10 @@
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="{lang:Translate Value='Volumen [cm³]'}" Binding="{Binding VolumeCellText}" Width="110" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="Dmin" Binding="{Binding MinimumText}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
-                                    <DataGridTextColumn Header="D98" Binding="{Binding D98Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
-                                    <DataGridTextColumn Header="D50" Binding="{Binding D50Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
+                                    <DataGridTextColumn Header="D98%" Binding="{Binding D98Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
+                                    <DataGridTextColumn Header="D50%" Binding="{Binding D50Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="Dmean" Binding="{Binding MeanText}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
-                                    <DataGridTextColumn Header="D2" Binding="{Binding D2Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
+                                    <DataGridTextColumn Header="D2%" Binding="{Binding D2Text}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                     <DataGridTextColumn Header="Dmax" Binding="{Binding MaximumText}" Width="80" HeaderStyle="{StaticResource ClinicalBlueprintNumericHeader}" ElementStyle="{StaticResource ClinicalBlueprintNumericCell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>

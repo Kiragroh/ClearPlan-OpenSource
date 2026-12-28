@@ -32,6 +32,7 @@ namespace ClearPlan.Core.Review
         public bool ResultIsDose { get { return Kind != VolumeAtDose; } }
 
         public static GoalMetric Dose(double volume, string unit) { return new GoalMetric(DoseAtVolume, volume, unit); }
+        public static GoalMetric Volume(double gray) { return new GoalMetric(VolumeAtDose, gray, "Gy"); }
         public static GoalMetric Simple(string kind) { return new GoalMetric(kind, null, string.Empty); }
 
         public static bool TryParse(string text, out GoalMetric metric)

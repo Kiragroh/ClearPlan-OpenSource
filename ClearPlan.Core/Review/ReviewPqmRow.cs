@@ -59,6 +59,8 @@ namespace ClearPlan.Core.Review
         [JsonProperty("priority", NullValueHandling = NullValueHandling.Ignore)] public string Priority { get; set; }
         /// <summary>Prescribed dose that a percent limit of the prescription refers to; omitted otherwise.</summary>
         [JsonProperty("referenceDoseGy", NullValueHandling = NullValueHandling.Ignore)] public double? ReferenceDoseGy { get; set; }
+        /// <summary>Original wording of a prescription line whose structure or goal was entered by hand in ClearPlan; omitted otherwise.</summary>
+        [JsonProperty("supplementedWording", NullValueHandling = NullValueHandling.Ignore)] public string SupplementedWording { get; set; }
 
         [OnDeserialized]
         internal void RestoreOptionalCollections(StreamingContext context)

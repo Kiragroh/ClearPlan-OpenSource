@@ -21,17 +21,17 @@
    </DockPanel>
    <TextBlock Text="{lang:Translate Value='Modulation verstehen · Abgabeparameter prüfen · Werte nachvollziehen'}" Style="{StaticResource ClinicalBlueprintPageSubtitle}" Margin="0,2,0,24"/>
    <TextBlock Text="{lang:Translate Value='PTV-Qualität · Konformität, Gradient &amp; Homogenität'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}" Margin="0,0,0,12"/>
-   <TextBlock Text="{lang:Translate Value='Bezug: Planverschreibung, nicht automatisch die PTV-spezifische Dosis. GI umfasst das gesamte EXTERNAL.'}"
+   <TextBlock Text="{lang:Translate Value='Rx ist die Dosis des jeweiligen PTV laut Verschreibung. GI umfasst das gesamte EXTERNAL.'}"
               TextWrapping="Wrap" Foreground="{StaticResource ClinicalBlueprintTextMuted}" Margin="0,0,0,10"/>
    <DataGrid x:Name="TargetQualityTable" ItemsSource="{Binding TargetQuality}" AutoGenerateColumns="False" IsReadOnly="True"
              CanUserAddRows="False" MinHeight="72" MaxHeight="210" AutomationProperties.Name="{lang:Translate Value='PTV-Qualitätsmetriken, nur lesend'}">
     <DataGrid.Columns>
      <DataGridTextColumn Header="{lang:Translate Value='PTV'}" Binding="{Binding StructureId}" Width="*" MinWidth="130"/>
-     <DataGridTextColumn Header="{lang:Translate Value='Plan-Rx [Gy]'}" Binding="{Binding ReferenceDoseGy, StringFormat={}{0:0.##}, TargetNullValue=—}" Width="100"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Rx [Gy]'}" Binding="{Binding ReferenceDoseGy, StringFormat={}{0:0.##}, TargetNullValue=—}" Width="100"/>
      <DataGridTextColumn Header="{lang:Translate Value='Paddick CI'}" Binding="{Binding PaddickCi, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="95"/>
      <DataGridTextColumn Header="{lang:Translate Value='1 / Paddick CI'}" Binding="{Binding PlanCheckCi, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="115"/>
-     <DataGridTextColumn Header="{lang:Translate Value='GI · V50/V100'}" Binding="{Binding GradientIndex, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="105"/>
-     <DataGridTextColumn Header="{lang:Translate Value='HI · (D2−D98)/Rx'}" Binding="{Binding HomogeneityIndex, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="125"/>
+     <DataGridTextColumn Header="{lang:Translate Value='GI · V(½ Rx) / V(Rx)'}" Binding="{Binding GradientIndex, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="105"/>
+     <DataGridTextColumn Header="{lang:Translate Value='HI · (D2%−D98%)/Rx'}" Binding="{Binding HomogeneityIndex, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="125"/>
      <DataGridTextColumn Header="{lang:Translate Value='Verfügbarkeit'}" Binding="{Binding AvailabilityScope}" Width="*" MinWidth="110"/>
     </DataGrid.Columns>
    </DataGrid>
@@ -95,7 +95,10 @@
      <DataGridTextColumn Header="{lang:Translate Value='MLC'}" Binding="{Binding MlcModel}" Width="1.2*"/>
      <DataGridTextColumn Header="{lang:Translate Value='Lagen'}" Binding="{Binding MlcLayerCount}" Width="65"/>
      <DataGridTextColumn Header="{lang:Translate Value='MU'}" Binding="{Binding MetersetMu, StringFormat={}{0:0.0}, TargetNullValue=—}" Width="80"/>
-     <DataGridTextColumn Header="{lang:Translate Value='Nominal [MU/min]'}" Binding="{Binding NominalDoseRateMuPerMin, TargetNullValue=—}" Width="125"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Dosisrate Mittel'}" Binding="{Binding DoseRate.Mean, StringFormat={}{0:0}, TargetNullValue=—, Mode=OneWay}" Width="115"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Min.'}" Binding="{Binding DoseRate.Minimum, StringFormat={}{0:0}, TargetNullValue=—, Mode=OneWay}" Width="60"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Max.'}" Binding="{Binding DoseRate.Maximum, StringFormat={}{0:0}, TargetNullValue=—, Mode=OneWay}" Width="60"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Einstellung [MU/min]'}" Binding="{Binding NominalDoseRateMuPerMin, TargetNullValue=—}" Width="145"/>
      <DataGridTextColumn Header="{lang:Translate Value='BAM'}" Binding="{Binding Pam, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="70"/>
      <DataGridTextColumn Header="{lang:Translate Value='Fläche [cm²]'}" Binding="{Binding MeanApertureAreaCm2, StringFormat={}{0:0.00}, TargetNullValue=—}" Width="100"/>
      <DataGridTextColumn Header="{lang:Translate Value='Geometrie'}" Binding="{lang:Translate Path=GeometryReason}" Width="2*"/>

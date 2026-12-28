@@ -3,7 +3,8 @@
 [Documentation](index.md) · [Clinical goals and couch shift](CLINICAL_GOALS_AND_COUCH_SHIFT.md) · [Settings gallery](settings-gallery.md)
 
 These are unretouched captures of the English interface with the public synthetic scenario
-`goal-sources`. CT, structures, dose, and prescription are calculated from simple geometric shapes.
+`goal-sources`: a generated chest with a lung target and two dose levels. CT, structures, dose, and
+projections come from the same mathematical model.
 **No patient data are included.** The images illustrate the software and are no evidence of clinical
 validation. See [provenance](images/gui/provenance.json).
 
@@ -32,17 +33,13 @@ goals ignored by hand. [Rules in detail](CLINICAL_GOALS_AND_COUCH_SHIFT.md#choos
 
 ![Goal page with source switches, one ignored goal, and rows from a source that is off](images/gui/gui-goal-selection.png)
 
-## Prescription wording
-
-**Settings > Prescription** defines how free text in the prescription is read. The field at the top
-shows the result for a sample text at once. Ambiguous text is quoted and not evaluated.
-[All keys](CLINICAL_GOALS_AND_COUCH_SHIFT.md#local-wording).
-
-![Settings page with test field, local words, metric names, and organ names](images/gui/gui-prescription-wording.png)
+**Complete prescription …** adds limits that are missing in the prescription or that ClearPlan could not
+read. They are marked as added by hand and kept until ClearPlan is closed. Eclipse and ARIA stay unchanged.
 
 ## PlanCheck
 
-Findings are listed with status, severity, code, and category. The two setup findings cover the user
+Each finding has a priority (minor or major, only if it is not met), a message, a status, and a check ID. The
+ID stays the same over time, so the [review log](REVIEW_LOG.md) can count it. The two setup findings cover the user
 origin and the treatment orientation.
 
 ![PlanCheck page with four findings](images/gui/gui-plancheck.png)
@@ -52,6 +49,13 @@ origin and the treatment orientation.
 The table follows the structures selected on the right.
 
 ![Dose-volume histogram with structure list and statistics](images/gui/gui-dvh.png)
+
+## Treatment fields
+
+The BEV / MLC page shows the opening of each field over the DRR with the target outlines. The frame follows the
+largest MLC opening of the field plus a margin (standard: 3 cm). Colors and margin can be changed in the settings.
+
+![Treatment field with jaws, MLC opening, and two targets](images/gui/gui-beam.png)
 
 ## Setup fields
 
@@ -63,6 +67,6 @@ point of the couch shift. [What the report prints](CLINICAL_GOALS_AND_COUCH_SHIF
 ## CT views
 
 Three planes with contours and isodoses. The section shows the full CT, the isocenter, or a chosen
-isodose with a margin of 1 cm. Isodose levels and colors can be edited.
+isodose with a margin (standard: 30% isodose and 1 cm). Isodose levels and colors can be edited.
 
 ![Axial, coronal, and sagittal view of the synthetic phantom](images/gui/gui-ct-views.png)

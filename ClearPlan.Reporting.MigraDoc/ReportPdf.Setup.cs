@@ -56,7 +56,7 @@ namespace ClearPlan.Reporting.MigraDoc
             string missing = ReviewLanguage.Label("nicht verfügbar", "unavailable");
             Func<double?, string> dose = value => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) + " Gy" : missing;
             var pairs = new List<KeyValuePair<string, string>>();
-            Pair(pairs, ReviewLanguage.Label("Zielvolumen:", "Target:"), string.IsNullOrWhiteSpace(plan.TargetDisplayLabel) ? missing : plan.TargetDisplayLabel);
+            Pair(pairs, ReviewLanguage.Label("Zielvolumen:", "Target:"), string.IsNullOrWhiteSpace(plan.TargetDisplayLabel) ? missing : ReviewLanguage.Text(plan.TargetDisplayLabel));
             Pair(pairs, ReviewLanguage.Label("Gesamtdosis:", "Total dose:"), dose(plan.TotalDoseGy) +
                 (plan.DosePerFractionGy.HasValue ? " (" + dose(plan.DosePerFractionGy) + ReviewLanguage.Label(" / Fraktion)", " / fraction)") : ""));
             Pair(pairs, ReviewLanguage.Label("Verschreibung:", "Prescription:"), setup == null ? null : setup.PrescriptionName);
@@ -233,8 +233,8 @@ namespace ClearPlan.Reporting.MigraDoc
         internal static string SetupFieldHeading() { return ReviewLanguage.Label("Setup-Felder | Isozentrumsverifikation", "Setup fields | Isocenter verification"); }
         internal static string SetupFieldHint()
         {
-            return ReviewLanguage.Label("Am Setup-Feld in Eclipse hinterlegte DRR, Maßstab in der Isozentrumsebene. Gelb: Blenden. Kreis: Isozentrum. Türkises Kreuz: Bezugspunkt der Tischverschiebung. Teilung 1 cm.",
-                "DRR stored at the setup field in Eclipse, scale in the isocenter plane. Yellow: jaws. Circle: isocenter. Turquoise cross: reference point of the couch shift. Ticks 1 cm.");
+            return ReviewLanguage.Label("Am Setup-Feld in Eclipse hinterlegte DRR, Maßstab in der Isozentrumsebene. Rechteck: Blenden. Kreis: Isozentrum. Kreuz: Bezugspunkt der Tischverschiebung. Teilung 1 cm.",
+                "DRR stored at the setup field in Eclipse, scale in the isocenter plane. Rectangle: jaws. Circle: isocenter. Cross: reference point of the couch shift. Ticks 1 cm.");
         }
         internal static string SetupFieldsWithoutImage(ReviewPlanAnalysis analysis)
         {

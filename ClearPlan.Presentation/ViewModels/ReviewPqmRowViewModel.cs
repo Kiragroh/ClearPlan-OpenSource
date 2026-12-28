@@ -35,12 +35,14 @@ namespace ClearPlan.Presentation.ViewModels
             Explanation = row.Explanation;
             SourceLabel = row.SourceLabel;
             MappingDescription = row.MappingDescription;
-            Priority = row.Priority;
+            Priority = row.Priority; GradeText = ReviewGrade.Text(row.Status, row.Severity);
             SourceKind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
             SourceText = ReviewGoalPresentation.SourceShortName(SourceKind);
             Reference = ReviewGoalRef.From(row);
         }
 
+        /// <summary>Heading of the area this goal is listed in; German base text, translated in the view.</summary>
+        public string SourceAreaText { get { return SourceKind == ReviewGoalPresentation.EclipseKind ? "Eclipse Clinical Goals" : SourceKind == ReviewGoalPresentation.PrescriptionKind ? "Verschreibung" : "Konfiguration"; } }
         internal ReviewGoalRef Reference { get; private set; }
         internal Action<ReviewPqmRowViewModel, bool> TakenChanged { get; set; }
         internal string SearchText { get { return string.Join(" ", TemplateStructure, ResolvedStructureId, Objective, Priority, SourceText); } }
@@ -69,7 +71,8 @@ namespace ClearPlan.Presentation.ViewModels
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>P1 to P4 or R, as set in Eclipse or the RefDB; empty when the source has none.</summary>
-        public string Priority { get; private set; }
+        public string Priority { get; private set; }
+        public string GradeText { get; private set; }
         public string SourceKind { get; private set; }
         /// <summary>Kind of source (Eclipse, configuration, default rule); the configured free text stays in the tooltip.</summary>
         public string SourceText { get; private set; }

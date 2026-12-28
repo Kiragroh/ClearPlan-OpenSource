@@ -31,9 +31,30 @@ namespace ClearPlan.Core.Simulation
             "Volume sampling: 3 mm isotropic voxel centers; cumulative DVH bins: 0.1 Gy. " +
             "Analytical phantom dose is not dose calculated from apertures; this is a software demonstration, not physical dosimetric validation.";
 
+        /// <summary>CT planes, DVHs and field projections of these scenarios come from one phantom.</summary>
+        public static bool HasSharedPhantom(string scenarioId) { return ScenarioIds.Contains(scenarioId) || scenarioId == SyntheticGoalSourceScenario.Id; }
+
+        /// <summary>Labels, plan row and sources of a 60 Gy demonstration without any data of the ellipsoid phantom.</summary>
+        internal static ReviewSnapshot CreateFrame(string id, string provenance)
+        {
+            var snapshot = Header(true); snapshot.ScenarioId = snapshot.ActivePlanKey = snapshot.Plans[0].PlanKey = id; snapshot.ProvenanceText = provenance; snapshot.Report.OutputFileLabel = id + ".pdf";
+            snapshot.Report.Notes[0] = snapshot.Sources[0].Message = provenance; snapshot.Sources[0].SourceCode = "generated-chest-v1"; snapshot.Sources[0].PathDisplayLabel = "Generated chest phantom v1"; AddChecks(snapshot); return snapshot;
+        }
+
         public static ReviewSnapshot Create(bool dualLayer)
         {
-            var structures = Structures();
+            var snapshot = Header(dualLayer); var structures = Structures();
+            snapshot.DvhSeries = SampleDvh(structures);
+            AddGoals(snapshot);
+            snapshot.PlanImages = CreatePlanes(snapshot.ActivePlanKey, structures);
+            snapshot.PlanAnalysis = CreatePlanAnalysis(dualLayer, snapshot, structures);
+            AddFieldRows(snapshot);
+            AddChecks(snapshot);
+            return snapshot;
+        }
+
+        private static ReviewSnapshot Header(bool dualLayer)
+        {
             string id = PublicationIds[dualLayer ? 1 : 0];
             var snapshot = new ReviewSnapshot
             {
@@ -69,11 +90,11 @@ namespace ClearPlan.Core.Simulation
                 Status = ReviewStatusCodes.Available, PathDisplayLabel = "Illustrative defaults v1",
                 Message = "Synthetic example constraints; no institution-specific clinical database."
             });
-            snapshot.DvhSeries = SampleDvh(structures);
-            AddGoals(snapshot);
-            snapshot.PlanImages = CreatePlanes(snapshot.ActivePlanKey, structures);
-            snapshot.PlanAnalysis = CreatePlanAnalysis(dualLayer, snapshot, structures);
-            AddFieldRows(snapshot);
+            return snapshot;
+        }
+
+        private static void AddChecks(ReviewSnapshot snapshot)
+        {
             snapshot.PlanCheckRows.Add(new ReviewCheckRow
             {
                 CheckCode = "synthetic-fractionation", Category = "Default", Message = "Synthetic prescription: 30 fractions × 2 Gy = 60 Gy.",
@@ -86,7 +107,6 @@ namespace ClearPlan.Core.Simulation
                 ObservedValue = "Unapproved", ExpectedValue = "Approved", Unit = ReviewUnitCodes.Text,
                 Status = ReviewStatusCodes.Fail, Severity = ReviewSeverityCodes.Error
             });
-            return snapshot;
         }
 
         // Positions/radii are millimeters in the declared synthetic HFS coordinate system.
@@ -317,7 +337,7 @@ namespace ClearPlan.Core.Simulation
         private static double? VolumeAtDose(ReviewDvhSeries curve, double doseGy)
         { return curve.VolumeCc * SyntheticDvhMetrics.RelativeVolumePercentAtDoseGy(curve.Points, doseGy) / 100; }
 
-        private static void AddFieldRows(ReviewSnapshot snapshot)
+        internal static void AddFieldRows(ReviewSnapshot snapshot)
         {
             var suggestions = FieldNameSuggester.Suggest("SYN", snapshot.PlanAnalysis.Beams.Select((beam, index) => new BeamNamingInput
             {
@@ -385,7 +405,7 @@ namespace ClearPlan.Core.Simulation
                     double dose = percentages[i] * PrescriptionGy / 100;
                     image.Overlays.Add(new ReviewImageOverlay
                     {
-                        Kind = "isodose", Label = percentages[i].ToString(CultureInfo.InvariantCulture) + "% Rx / " + dose.ToString("0.##", CultureInfo.InvariantCulture) + " Gy",
+                        Kind = "isodose", Label = dose.ToString("0.##", CultureInfo.InvariantCulture) + " Gy (" + percentages[i].ToString(CultureInfo.InvariantCulture) + "%)",
                         ColorHex = colors[i], DoseGy = dose, Source = "Analytical phantom dose", SourceStatus = ReviewStatusCodes.Available,
                         // This phantom is analytically radial in PTV-normalized coordinates. Use the
                         // exact level-set ellipse, avoiding linear interpolation across its dose kink.

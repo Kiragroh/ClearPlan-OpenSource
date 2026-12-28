@@ -106,7 +106,7 @@ namespace ClearPlan
             ConstraintCatalogStatus = settings.LoadConstraintCatalog();
             ConstraintSourceStatus = BuildConstraintSourceStatus(ConstraintCatalogStatus);
             ConstraintComboBoxList = ConstraintListViewModel.GetConstraintList(ConstraintCatalogStatus);
-            ActiveConstraintPath = SelectConstraintTable(planningItem, ConstraintCatalogStatus, ConstraintComboBoxList);
+            ActiveConstraintPath = SelectConstraintTable(planningItem, ConstraintCatalogStatus, ConstraintComboBoxList, settings.ConstraintSource.TableAssignment);
             ConstraintSelectionRequiresConfirmation =
                 ActiveConstraintPath != null && ActiveConstraintPath.RequiresConfirmation;
             PlanningItemList = planningItemList;
@@ -148,7 +148,7 @@ namespace ClearPlan
             ActiveConstraintPath = SelectConstraintTable(
                 ActivePlanningItem,
                 ConstraintCatalogStatus,
-                ConstraintComboBoxList);
+                ConstraintComboBoxList, settings.ConstraintSource.TableAssignment);
             ConstraintSelectionRequiresConfirmation =
                 ActiveConstraintPath != null &&
                 ActiveConstraintPath.RequiresConfirmation;
@@ -162,7 +162,8 @@ namespace ClearPlan
         private static ConstraintViewModel SelectConstraintTable(
             PlanningItemViewModel planningItem,
             ConstraintCatalogLoadResult loadResult,
-            ObservableCollection<ConstraintViewModel> availableTables)
+            ObservableCollection<ConstraintViewModel> availableTables,
+            ConstraintTableAssignment assignment)
         {
             if (loadResult == null || !loadResult.IsUsable || availableTables.Count == 0)
             {
@@ -174,6 +175,7 @@ namespace ClearPlan
 
             var context = BuildConstraintContext(planningItem);
             context.StructureDefinitions = loadResult.Catalog.Structures;
+            context.Assignment = assignment;
             ConstraintTableSelection selection = ConstraintTableSelector.Select(loadResult.Catalog.Tables, context);
             ConstraintTableDefinition selectedTable = selection.SelectedTable ??
                                                       selection.Candidates
@@ -215,6 +217,12 @@ namespace ClearPlan
                         .Select(structure => structure.Id)
                         .ToList()
             };
+            try
+            {
+                string protocol = planningItem.PlanningItemStructureSet == null ? null : planningItem.PlanningItemStructureSet.Image.Series.Comment;
+                if (!string.IsNullOrWhiteSpace(protocol)) context.CtProtocols = new List<string> { protocol };
+            }
+            catch (Exception) { /* Without a series description no table is assigned by CT protocol. */ }
             var plan = planningItem.PlanningItemObject as PlanSetup;
             if (plan != null)
             {

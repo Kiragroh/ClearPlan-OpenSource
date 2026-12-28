@@ -35,6 +35,8 @@ namespace ClearPlan.Presentation.ViewModels
                 new GoalFilter("open", "Nicht bewertet"), new GoalFilter("ignored", "Ignoriert") };
             filter = Filters[0];
             View = new ListCollectionView((IList)rows) { Filter = item => Matches((ReviewPqmRowViewModel)item) };
+            // One area per source: Eclipse Clinical Goals first, then prescription and configuration.
+            View.GroupDescriptions.Add(new PropertyGroupDescription("SourceAreaText"));
             foreach (var row in rows) row.TakenChanged = SetSingle;
             IgnoreSelectedCommand = Selected(items => { foreach (var row in items) Ignore(row, Reason); });
             TakeSelectedCommand = Selected(items => { foreach (var row in items) Take(row); });

@@ -102,7 +102,7 @@ namespace ClearPlan.Core.Review
         [JsonIgnore] public Collision.CollisionScene CollisionScene { get; set; }
         [JsonIgnore] public byte[] CollisionPreviewPng { get; set; }
         [JsonIgnore] public string CollisionPreviewCaption { get; set; }
-        [JsonIgnore] public bool IncludeCollisionPreview { get; set; }
+        [JsonIgnore] public bool IncludeCollisionPreview { get; set; } = true;
         [JsonIgnore] public List<CollisionReportBeam> CollisionBeams { get; set; }
         /// <summary>Sandbox from a real test plan: stored collision surfaces shown instead of the synthetic room.</summary>
         [JsonIgnore] public Collision.CollisionScene SandboxCollisionScene { get; set; }

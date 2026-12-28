@@ -10,7 +10,7 @@ namespace ClearPlan.Reporting
     public sealed class ReviewReportDocument
     {
         public const string LocalBuildLabel = "3.6.0";
-        public const string ReportTitle = "Plan Quality Report";
+        public const string ReportTitle = "Plan Report";
         public ReviewReportDocument()
         {
             LanguageCode = ClearPlan.Core.Localization.ReviewLanguage.Code;
@@ -199,11 +199,22 @@ namespace ClearPlan.Reporting
                 .Any(id => string.Equals(id, structureId, StringComparison.OrdinalIgnoreCase));
         }
 
+        private static string PrescribedLimit(ReviewReportPqmRow row)
+        {
+            string limit = !row.Goal.HasValue ? string.Empty : " " + (row.Comparator == "<=" ? "≤" : row.Comparator == ">=" ? "≥" : row.Comparator) + " " +
+                row.Goal.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " " + (row.Unit == ReviewUnitCodes.Gray ? "Gy" : row.Unit == ReviewUnitCodes.Percent ? "%" : row.Unit == ReviewUnitCodes.CubicCentimeter ? "cm³" : row.Unit);
+            return row.TemplateStructure + " " + row.Objective + limit;
+        }
+
         public string VisibilityDisclosure()
         {
-            int hidden = HideUnmatched ? (PqmRows ?? new List<ReviewReportPqmRow>()).Count(row => row != null && string.IsNullOrWhiteSpace(row.ResolvedStructureId)) : 0;
+            var unmatched = HideUnmatched ? (PqmRows ?? new List<ReviewReportPqmRow>()).Where(row => row != null && string.IsNullOrWhiteSpace(row.ResolvedStructureId)).ToList() : new List<ReviewReportPqmRow>();
+            // Limits written for this patient are named, not only counted: the name in the prescription differs from the structure in the plan.
+            var prescribed = unmatched.Where(row => GoalKind(row) == ReviewGoalPresentation.PrescriptionKind).ToList();
+            int hidden = unmatched.Count - prescribed.Count;
             var parts = new List<string>();
             if (hidden > 0) parts.Add(hidden + (hidden == 1 ? ReviewLanguage.Label(" nicht zugeordnetes Ziel ausgeblendet", " unmatched goal hidden") : ReviewLanguage.Label(" nicht zugeordnete Ziele ausgeblendet", " unmatched goals hidden")));
+            if (prescribed.Count > 0) parts.Add(ReviewLanguage.Label("Vorgaben der Verschreibung ohne passende Struktur: ", "Prescription limits without a matching structure: ") + string.Join(", ", prescribed.Select(PrescribedLimit).Distinct()));
             int hiddenMappings = HideUnmatched ? (StructureMappings ?? new List<ReviewReportStructureMappingRow>())
                 .Count(row => row != null && string.IsNullOrWhiteSpace(row.SelectedStructureId)) : 0;
             if (hiddenMappings > 0) parts.Add(hiddenMappings + (hiddenMappings == 1 ? ReviewLanguage.Label(" offene Zuordnung ausgeblendet", " unmatched mapping hidden") : ReviewLanguage.Label(" offene Zuordnungen ausgeblendet", " unmatched mappings hidden")));
@@ -262,11 +273,15 @@ namespace ClearPlan.Reporting
         public string Priority { get; set; }
         /// <summary>Dose that 100 % means for a prescription limit; null uses the plan dose.</summary>
         public double? ReferenceDoseGy { get; set; }
+        /// <summary>Original wording of a prescription line completed by hand in ClearPlan; null otherwise.</summary>
+        public string SupplementedWording { get; set; }
     }
 
     public sealed class ReviewReportCheckRow
     {
         public string CheckCode { get; set; }
+        /// <summary>Lasting identifier shown in the report; repeated findings share it.</summary>
+        public string CheckId { get; set; }
         public string Category { get; set; }
         public string Status { get; set; }
         public string Severity { get; set; }

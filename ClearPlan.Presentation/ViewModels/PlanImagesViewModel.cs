@@ -85,6 +85,7 @@ namespace ClearPlan.Presentation.ViewModels
         }
         public string LegendSummary { get { return LegendItems.Count == 0 ? "Keine eingeblendeten Konturen verfügbar" : LegendItems.Count + " Konturen / Dosislinien · Legende und Quellen"; } }
         public string WindowLevelDescription { get { return "Festes CT-Fenster: Breite 400 HU / Lage 40 HU. Die Vorschau enthält bereits gefensterte 8-Bit-Pixel; Fenster und Lage sind hier nicht nachträglich einstellbar. Bei Simulation: HU-äquivalentes mathematisches Phantom."; } }
+        internal void Redraw() { if (sourceImages.Count != 0) RebuildPlanes(); }
         public bool ShowStructures { get { return showStructures; } set { if (showStructures == value) return; showStructures = value; RebuildPlanes(); Changed("ShowStructures"); } }
         public bool ShowDose { get { return showDose; } set { if (showDose == value) return; showDose = value; RebuildPlanes(); Changed("ShowDose"); } }
         public bool FocusIsocenter { get { return focusIsocenter; } set { if (focusIsocenter == value) return; focusIsocenter = value; RebuildPlanes(); Changed("FocusIsocenter"); Changed("ViewportModeText"); } }

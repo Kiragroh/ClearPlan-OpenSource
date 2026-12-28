@@ -22,6 +22,19 @@ namespace ClearPlan.Core.Review
         public const string SourceStableId = "source-user-target-coverage";
         public const string SourceLabel = "Default";
 
+        private const string WithoutPrescriptionPrefix = "default-no-rx-";
+
+        /// <summary>The prescription exists but gives this target no dose: no goal of this plan, only worth a note.</summary>
+        public static bool IsWithoutPrescription(string stableId)
+        { return stableId != null && stableId.StartsWith(WithoutPrescriptionPrefix, StringComparison.Ordinal); }
+
+        public static string WithoutPrescriptionNote(IEnumerable<string> structureIds)
+        {
+            var ids = (structureIds ?? Enumerable.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+            return ids.Count == 0 ? null : Localization.ReviewLanguage.Label("In der Verschreibung ohne eigene Dosis, Abdeckung daher nicht bewertet: ",
+                "Without a dose of their own in the prescription, so coverage was not evaluated: ") + string.Join(", ", ids).TrimEnd('.') + ".";
+        }
+
         public static ReviewPqmRow Evaluate(DefaultTargetReviewRule rule, string structureId,
             IEnumerable<TargetPrescriptionDose> prescriptionTargets, int? planFractionCount,
             double? d98Gy, bool? nativeDoseValid, string prescriptionUnavailableReason = null)
@@ -29,11 +42,13 @@ namespace ClearPlan.Core.Review
             if (rule == null) throw new ArgumentNullException("rule");
             string id = structureId ?? string.Empty;
             string reason = prescriptionUnavailableReason;
+            bool withoutPrescription = false;
             double? rxGy = null;
             var exact = (prescriptionTargets ?? Enumerable.Empty<TargetPrescriptionDose>())
                 .Where(item => item != null && string.Equals(item.TargetId, id, StringComparison.Ordinal)).ToList();
             if (string.IsNullOrWhiteSpace(reason))
             {
+                withoutPrescription = exact.Count == 0 && prescriptionTargets != null && prescriptionTargets.Any(item => item != null);
                 if (exact.Count != 1) reason = exact.Count == 0
                     ? "No exact native prescription target assignment; no plan-total or containing-PTV dose was substituted."
                     : "Multiple native prescription assignments for this target; dose assignment is ambiguous.";
@@ -65,7 +80,7 @@ namespace ClearPlan.Core.Review
             bool passed = evaluated && Compare(d98Gy.Value, thresholdGy.Value, rule.Comparator);
             return new ReviewPqmRow
             {
-                StableId = "default-" + rule.Id + "-" + id,
+                StableId = (withoutPrescription ? WithoutPrescriptionPrefix : "default-") + rule.Id + "-" + id,
                 TemplateCode = rule.Id,
                 TemplateStructure = id,
                 ResolvedStructureId = id,

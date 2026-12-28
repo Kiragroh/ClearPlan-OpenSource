@@ -17,14 +17,27 @@ namespace ClearPlan.Views
     public partial class SettingsView : UserControl
     {
         private SettingsViewModel _viewModel;
-        private bool _aliasesDirty;
         private List<ReviewCheckRow> _checkSelectionRows = new List<ReviewCheckRow>();
 
         public SettingsView()
         {
             InitializeComponent();
+            Overview.FormFor = FormFor; Overview.OpenElsewhere = OpenElsewhere;
             ReloadView();
             RefreshDisplayPreferencesSummary();
+            var rows = new System.Windows.Data.CollectionViewSource { Source = colors.Rows }; rows.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription("Group"));
+            ColorsTab.DataContext = colors; ColorRows.ItemsSource = rows.View;
+            // The example field is only calculated when the page is opened.
+            SettingsTabs.SelectionChanged += (sender, e) => { if (ReferenceEquals(e.OriginalSource, SettingsTabs) && ColorsTab.IsSelected && colors.Preview == null) { var ignored = colors.ShowPreviewAsync(); } };
+        }
+
+        private readonly ClearPlan.Presentation.ViewModels.ImageColorsViewModel colors = new ClearPlan.Presentation.ViewModels.ImageColorsViewModel();
+
+        private void ChooseColorClicked(object sender, RoutedEventArgs e)
+        {
+            var row = ((FrameworkElement)sender).DataContext as ClearPlan.Presentation.ViewModels.ImageColorRow; if (row == null) return;
+            using (var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.ColorTranslator.FromHtml(ImageColors.Hex(row.Key)) })
+                if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) row.Hex = System.Drawing.ColorTranslator.ToHtml(System.Drawing.Color.FromArgb(dialog.Color.ToArgb()));
         }
 
         private void ChangeBevLayers(object sender, RoutedEventArgs e)
@@ -34,25 +47,49 @@ namespace ClearPlan.Views
             RefreshDisplayPreferencesSummary();
         }
 
+        private void ChangeImageFrames(object sender, RoutedEventArgs e)
+        {
+            double isodose = Number(ZoomIsodoseBox.Text), margin = Number(ZoomMarginBox.Text), aperture = Number(ApertureMarginBox.Text);
+            // An unreadable entry keeps the previous value; the display preferences limit the range.
+            DisplayPreferences.Update(p =>
+            {
+                if (!double.IsNaN(isodose)) p.ZoomIsodosePercent = isodose;
+                if (!double.IsNaN(margin)) p.ZoomMarginMillimeters = margin * 10;
+                if (!double.IsNaN(aperture)) p.ApertureMarginMillimeters = aperture * 10;
+            });
+            RefreshDisplayPreferencesSummary();
+        }
+
+        private static double Number(string text)
+        {
+            double value;
+            return double.TryParse((text ?? "").Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) ? value : double.NaN;
+        }
+
         private void RefreshDisplayPreferencesSummary()
         {
+            if (ColorsTab.DataContext != null) colors.Reload();
             var store = ClearPlan.Core.Settings.DisplayPreferences.Store;
             var current = ClearPlan.Core.Settings.DisplayPreferences.Current;
             ShowDrrPreference.IsChecked = current.BevMode == "drr" || current.BevMode == "drr+ptv";
             ShowPtvPreference.IsChecked = current.BevMode == "ptv" || current.BevMode == "drr+ptv";
-            string mode = current.BevMode == "drr+ptv" ? "DRR + PTV + MLC" : current.BevMode == "ptv" ? "PTV + MLC" : current.BevMode == "mlc" ? "Nur MLC" : "DRR + MLC";
+            ZoomIsodoseBox.Text = current.ZoomIsodosePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            ZoomMarginBox.Text = (current.ZoomMarginMillimeters / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            ApertureMarginBox.Text = (current.ApertureMarginMillimeters / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            string mode = current.BevMode == "drr+ptv" ? "DRR + PTV + MLC" : current.BevMode == "ptv" ? "PTV + MLC" : current.BevMode == "mlc" ? ClearPlan.Core.Localization.ReviewLanguage.Label("Nur MLC", "MLC only") : "DRR + MLC";
             string values = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Aktuell: Zoom auf {0:0.#} %-Isodose + {1:0} mm · BEV {2} · Kollision: MLC {3}.", current.ZoomIsodosePercent, current.ZoomMarginMillimeters, mode,
-                current.CollisionFollowMlc ? "mitführen" : "fest");
+                ClearPlan.Core.Localization.ReviewLanguage.Label("Aktuell: Zoom auf {0:0.#} %-Isodose + {1:0} mm · Feldbilder: MLC-Öffnung + {4:0} mm · BEV {2} · Kollision: MLC {3}.",
+                    "Now: zoom to the {0:0.#}% isodose + {1:0} mm · field pictures: MLC opening + {4:0} mm · BEV {2} · collision: MLC {3}."), current.ZoomIsodosePercent, current.ZoomMarginMillimeters, mode,
+                current.CollisionFollowMlc ? ClearPlan.Core.Localization.ReviewLanguage.Label("mitführen", "moving") : ClearPlan.Core.Localization.ReviewLanguage.Label("fest", "fixed"), current.ApertureMarginMillimeters);
             if (store == null)
             {
-                DisplayPreferencesSummary.Text = values + " Kein Speicherort konfiguriert.";
+                DisplayPreferencesSummary.Text = values + ClearPlan.Core.Localization.ReviewLanguage.Label(" Kein Speicherort konfiguriert.", " No storage place configured.");
                 ResetUserDisplayButton.IsEnabled = false;
                 return;
             }
             DisplayPreferencesSummary.Text = values + (store.HasUserPreferences
-                ? " Quelle: persönliche Einstellung (" + store.UserPath + ")."
-                : " Quelle: globaler Standard (" + store.GlobalPath + ").");
+                ? ClearPlan.Core.Localization.ReviewLanguage.Label(" Quelle: persönliche Einstellung (", " Source: personal setting (") + store.UserPath + ")."
+                : ClearPlan.Core.Localization.ReviewLanguage.Label(" Quelle: globaler Standard (", " Source: global default (") + store.GlobalPath + ").");
             ResetUserDisplayButton.IsEnabled = store.HasUserPreferences;
         }
 
@@ -65,7 +102,7 @@ namespace ClearPlan.Views
                 store.ResetUser();
                 ClearPlan.Core.Settings.DisplayPreferences.Current = store.Load();
             }
-            catch (Exception) { MessageBox.Show("Persönliche Anzeige-Einstellungen konnten nicht gelöscht werden.", "ClearPlan", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception) { MessageBox.Show(ClearPlan.Core.Localization.ReviewLanguage.Display("Persönliche Anzeige-Einstellungen konnten nicht gelöscht werden."), "ClearPlan", MessageBoxButton.OK, MessageBoxImage.Warning); }
             RefreshDisplayPreferencesSummary();
         }
 
@@ -79,15 +116,15 @@ namespace ClearPlan.Views
         {
             var store = ClearPlan.Core.Settings.DisplayPreferences.Store;
             if (store == null) return;
-            if (MessageBox.Show("Die aktuelle Anzeige wird globaler Standard für alle Benutzer ohne eigene Einstellung. Fortfahren?", "ClearPlan",
+            if (MessageBox.Show(ClearPlan.Core.Localization.ReviewLanguage.Display("Die aktuelle Anzeige wird globaler Standard für alle Benutzer ohne eigene Einstellung. Fortfahren?"), "ClearPlan",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             try
             {
-                if (System.IO.File.Exists(store.GlobalPath))
-                    System.IO.File.Copy(store.GlobalPath, store.GlobalPath + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), false);
-                store.SaveGlobal(ClearPlan.Core.Settings.DisplayPreferences.Current);
+                string before = JsonConvert.SerializeObject(store.LoadGlobalOrDefault(), Formatting.Indented);
+                store.SaveGlobal(DisplayPreferences.Current);
+                RecordHistory(SettingsSnapshot.DisplayKey, before, JsonConvert.SerializeObject(store.LoadGlobalOrDefault(), Formatting.Indented));
             }
-            catch (Exception) { MessageBox.Show("Globaler Standard konnte nicht gespeichert werden. Schreibrecht im ClearPlan-Ordner prüfen.", "ClearPlan", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception) { MessageBox.Show(ClearPlan.Core.Localization.ReviewLanguage.Display("Globaler Standard konnte nicht gespeichert werden. Schreibrecht im ClearPlan-Ordner prüfen."), "ClearPlan", MessageBoxButton.OK, MessageBoxImage.Warning); }
             RefreshDisplayPreferencesSummary();
         }
 
@@ -102,25 +139,63 @@ namespace ClearPlan.Views
 
         private void LoadCheckSelectionClicked(object sender, RoutedEventArgs e)
         {
-            if (!ConfirmDiscardCheckSelection()) return;
             _viewModel.InitializeCheckSelection(_checkSelectionRows);
         }
 
-        private void StageCheckSelectionClicked(object sender, RoutedEventArgs e)
+        // The three areas with a form of their own; the form is shown in the edit window and returns here afterwards.
+        private ConfigurationForm FormFor(string key)
         {
-            if (!ConfirmDiscardConfiguration()) return;
-            CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-            CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Row, true);
-            try { _viewModel.StageCheckSelection(); SettingsTabs.SelectedIndex = 0; }
-            catch (Exception exception) { CheckSelectionStatusText.Text = "Entwurf nicht übernommen: " + exception.Message; }
+            if (key == "aliases")
+            {
+                AliasStatusText.Text = string.Empty;
+                return Form(AliasForm, () => ValidateAliasRows() ? StructureAliasConfiguration.Serialize(_viewModel.GetAliases()) : null, () => _viewModel.SetAliases(ActiveAliases()));
+            }
+            if (key == "prescription-syntax")
+                return Form(SyntaxForm, () => _viewModel.PrescriptionSyntaxEditor.ToJson(), () => _viewModel.LoadPrescriptionSyntax(ClearPlanSettings.Load()));
+            if (key == "plancheck-selection")
+                return Form(SelectionForm, () =>
+                {
+                    CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Cell, true); CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                    return _viewModel.CheckSelectionJson();
+                }, () => _viewModel.InitializeCheckSelection(_checkSelectionRows));
+            return null;
         }
 
-        private void StagePrescriptionSyntaxClicked(object sender, RoutedEventArgs e)
+        private ConfigurationForm Form(Grid form, Func<string> toJson, Action reset)
         {
-            if (_viewModel.Configuration == null) { PrescriptionSyntaxStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Versionsablage nicht zugänglich."); return; }
-            if (!ConfirmDiscardConfiguration()) return;
-            try { _viewModel.Configuration.StageJson("prescription-syntax", _viewModel.PrescriptionSyntaxEditor.ToJson()); SettingsTabs.SelectedIndex = 0; }
-            catch (FormatException exception) { PrescriptionSyntaxStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display(exception.Message); }
+            Forms.Children.Remove(form); form.DataContext = _viewModel;
+            return new ConfigurationForm { Content = form, ToJson = toJson, Closed = () => { Forms.Children.Add(form); form.ClearValue(DataContextProperty); reset(); } };
+        }
+
+        private static IEnumerable<StructureDefinition> ActiveAliases()
+        { var catalog = ClearPlanSettings.Load().LoadConstraintCatalog().Catalog; return catalog == null ? null : catalog.Structures; }
+
+        private bool OpenElsewhere(string key)
+        {
+            if (key != SettingsSnapshot.Key && key != SettingsSnapshot.DisplayKey) return false;
+            SettingsTabs.SelectedIndex = key == SettingsSnapshot.Key ? 1 : 2; return true;
+        }
+
+        /// <summary>Writes one saved area to the settings in use. Other entries on this page that are not saved yet stay untouched.</summary>
+        private void Activate(string key, string path)
+        {
+            if (key == SettingsSnapshot.DisplayKey)
+            {
+                DisplayPreferences.Store.SaveGlobal(JsonConvert.DeserializeObject<DisplayPreferences>(File.ReadAllText(path)));
+                DisplayPreferences.Current = DisplayPreferences.Store.Load(); RefreshDisplayPreferencesSummary(); return;
+            }
+            ClearPlanSettings draft;
+            if (key == SettingsSnapshot.Key) draft = SettingsSnapshot.Read(File.ReadAllText(path), ClearPlanSettings.Load());
+            else { draft = Copy(ClearPlanSettings.Load()); SettingsViewModel.SetPath(draft, key, path); }
+            draft.Save();
+            Dispatcher.BeginInvoke(new Action(() => { if (key == SettingsSnapshot.Key) ReloadView(); if (SettingsChanged != null) SettingsChanged(this, EventArgs.Empty); }));
+        }
+
+        private void RecordHistory(string key, string before, string after)
+        {
+            try { if (_viewModel.Configuration != null) _viewModel.Configuration.Record(key, before, after, null); }
+            catch (Exception exception) { ActionStatusText.Text += ClearPlan.Core.Localization.ReviewLanguage.Display(" Verlauf nicht geschrieben: " + exception.Message); }
+            Overview.Reload(null);
         }
 
         private void DefaultPrescriptionSyntaxClicked(object sender, RoutedEventArgs e)
@@ -129,65 +204,20 @@ namespace ClearPlan.Views
             PrescriptionSyntaxStatusText.Text = string.Empty;
         }
 
-        private bool ConfirmDiscardCheckSelection()
-        {
-            return _viewModel == null || !_viewModel.PlanCheckSelectionDirty || MessageBox.Show(
-                "Ungespeicherte PlanCheck-Auswahl verwerfen?", "PlanCheck-Auswahl", MessageBoxButton.YesNo,
-                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
-        }
-
-        private void BrowseDefaultRulesClicked(object sender, RoutedEventArgs e)
-        {
-            string path = BrowseFile("Default-Regeln wählen", "Default-Regeln (*.json)|*.json");
-            if (path == null) return;
-            _viewModel.DefaultReviewRulesJsonPath = path;
-            RefreshBindings();
-            DefaultRulesStatusText.Text = "Datei gewählt. Zum Aktivieren Einstellungen speichern und Planansicht neu laden.";
-        }
-
-        private void EditDefaultRulesClicked(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel.Configuration == null)
-            {
-                DefaultRulesStatusText.Text = "Versionsablage nicht zugänglich. Den Ablagepfad oben korrigieren und Einstellungen speichern.";
-                return;
-            }
-            if (!ConfirmDiscardConfiguration()) return;
-            _viewModel.Configuration.Select(_viewModel.Configuration.Entries.Single(entry => entry.Key == "default-rules"));
-            SettingsTabs.SelectedIndex = 0;
-        }
-
-        private void BrowseAliasesClicked(object sender, RoutedEventArgs e)
-        {
-            string path = BrowseFile("Separate Alias-JSON öffnen", "Alias-JSON (*.json)|*.json");
-            if (path == null || !ConfirmDiscardAliases()) return;
-            try
-            {
-                _viewModel.SetAliases(StructureAliasConfiguration.Deserialize(File.ReadAllText(path, System.Text.Encoding.UTF8)));
-                _viewModel.StructureAliasesJsonPath = path;
-                _aliasesDirty = false;
-                RefreshBindings();
-                AliasStatusText.Text = "Aliasdatei geöffnet. Zum Aktivieren Einstellungen speichern.";
-            }
-            catch (Exception exception) { AliasStatusText.Text = "Nicht geöffnet: " + exception.Message; }
-        }
-
         private void ImportAliasesClicked(object sender, RoutedEventArgs e)
         {
-            string path = BrowseFile("Strukturzuordnungen importieren", "Alias-/RefDB-JSON oder Constraint-Excel (*.json;*.xlsx)|*.json;*.xlsx");
-            if (path == null || !ConfirmDiscardAliases()) return;
+            string path = BrowseFile("Strukturzuordnungen importieren", "Alias-/RefDB-JSON oder Constraint-Excel (*.json);*.xlsx)|*.json;*.xlsx");
+            if (path == null) return;
             try
             {
                 _viewModel.SetAliases(StructureAliasConfiguration.Import(path));
-                _aliasesDirty = true;
-                AliasStatusText.Text = "Importiert, noch nicht gespeichert. Zuordnungen prüfen und als separate Alias-JSON speichern. Quelldatei bleibt unverändert.";
+                AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Importiert, noch nicht gespeichert. Zuordnungen prüfen, dann speichern.");
             }
-            catch (Exception exception) { AliasStatusText.Text = "Import nicht möglich: " + exception.Message; }
+            catch (Exception exception) { AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Import nicht möglich: " + exception.Message); }
         }
 
         private void LoadSourceAliasesClicked(object sender, RoutedEventArgs e)
         {
-            if (!ConfirmDiscardAliases()) return;
             ClearPlanSettings source = CreateDraft();
             source.ConstraintSource.StructureAliasesJsonPath = string.Empty;
             ConstraintCatalogLoadResult catalog = source.LoadConstraintCatalog();
@@ -197,8 +227,7 @@ namespace ClearPlan.Views
                 return;
             }
             _viewModel.SetAliases(catalog.Catalog.Structures);
-            _aliasesDirty = true;
-            AliasStatusText.Text = "Strukturzuordnungen aus der gewählten Quelle übernommen. Änderungen sind noch nicht gespeichert.";
+            AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Strukturzuordnungen aus der gewählten Quelle übernommen. Änderungen sind noch nicht gespeichert.");
         }
 
         private void AddAliasClicked(object sender, RoutedEventArgs e)
@@ -207,23 +236,20 @@ namespace ClearPlan.Views
             _viewModel.StructureAliases.Add(row);
             AliasesGrid.SelectedItem = row;
             AliasesGrid.ScrollIntoView(row);
-            _aliasesDirty = true;
         }
 
         private void RemoveAliasClicked(object sender, RoutedEventArgs e)
         {
             foreach (StructureAliasRowViewModel row in AliasesGrid.SelectedItems.Cast<StructureAliasRowViewModel>().ToList())
                 _viewModel.StructureAliases.Remove(row);
-            _aliasesDirty = true;
-            AliasStatusText.Text = "Auswahl aus dem Entwurf entfernt. Nicht aufgeführte Strukturen behalten die Zuordnung der Quelle.";
+            AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Auswahl aus dem Entwurf entfernt. Nicht aufgeführte Strukturen behalten die Zuordnung der Quelle.");
         }
 
         private void AliasRowEditEnding(object sender, DataGridRowEditEndingEventArgs e)
         {
             if (e.EditAction == DataGridEditAction.Commit)
             {
-                _aliasesDirty = true;
-                AliasStatusText.Text = "Aliasänderungen noch nicht gespeichert.";
+                AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Aliasänderungen noch nicht gespeichert.");
             }
         }
 
@@ -236,7 +262,7 @@ namespace ClearPlan.Views
             var errors = StructureAliasConfiguration.Validate(_viewModel.GetAliases());
             if (errors.Count > 0)
             {
-                AliasStatusText.Text = "Nicht gültig:" + Environment.NewLine + string.Join(Environment.NewLine, errors);
+                AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Nicht gültig:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
                 return false;
             }
             try
@@ -246,63 +272,14 @@ namespace ClearPlan.Views
                 ConstraintCatalogLoadResult catalog = source.LoadConstraintCatalog();
                 if (!catalog.IsUsable)
                 {
-                    AliasStatusText.Text = "Abgleich mit der Constraint-Quelle nicht möglich: " + string.Join(" ", catalog.Errors);
+                    AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Abgleich mit der Constraint-Quelle nicht möglich: " + string.Join(" ", catalog.Errors));
                     return false;
                 }
                 StructureAliasConfiguration.Merge(catalog.Catalog.Structures, _viewModel.GetAliases());
-                AliasStatusText.Text = "Keine mehrdeutigen Zuordnungen. TG-263-Schreibweise und anatomische Gleichwertigkeit müssen fachlich geprüft werden.";
+                AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Keine mehrdeutigen Zuordnungen. TG-263-Schreibweise und anatomische Gleichwertigkeit müssen fachlich geprüft werden.");
                 return true;
             }
-            catch (Exception exception) { AliasStatusText.Text = "Nicht gültig: " + exception.Message; return false; }
-        }
-
-        private void ExportAliasesClicked(object sender, RoutedEventArgs e) { WriteAliases(false); }
-        private void SaveAliasesClicked(object sender, RoutedEventArgs e) { WriteAliases(true); }
-
-        private void WriteAliases(bool useForSettings)
-        {
-            if (!ValidateAliasRows()) return;
-            if (useForSettings)
-            {
-                if (_viewModel.Configuration == null)
-                {
-                    AliasStatusText.Text = "Versionsablage nicht zugänglich. Den Ablagepfad oben korrigieren und Einstellungen speichern.";
-                    return;
-                }
-                if (!ConfirmDiscardConfiguration()) return;
-                _viewModel.Configuration.StageJson("aliases", StructureAliasConfiguration.Serialize(_viewModel.GetAliases()));
-                _aliasesDirty = false;
-                SettingsTabs.SelectedIndex = 0;
-                AliasStatusText.Text = "Aliasentwurf in die Konfigurationsverwaltung übertragen. Dort mit Änderungsgrund als Version speichern.";
-                return;
-            }
-            var dialog = new SaveFileDialog
-            {
-                Title = useForSettings ? "Separate Aliasdatei speichern" : "Alias-JSON exportieren",
-                Filter = "Alias-JSON (*.json)|*.json", DefaultExt = ".json", AddExtension = true,
-                OverwritePrompt = true, FileName = "StructureAliases.json"
-            };
-            if (dialog.ShowDialog() != true) return;
-            try
-            {
-                StructureAliasConfiguration.Save(dialog.FileName, _viewModel.GetAliases());
-                if (useForSettings)
-                {
-                    _viewModel.StructureAliasesJsonPath = dialog.FileName;
-                    _aliasesDirty = false;
-                    RefreshBindings();
-                }
-                AliasStatusText.Text = useForSettings
-                    ? "Aliasdatei gespeichert. Jetzt unten Einstellungen speichern, um die Datei zu aktivieren."
-                    : "Aliasdatei exportiert; aktive Einstellungen unverändert.";
-            }
-            catch (Exception exception) { AliasStatusText.Text = "Nicht gespeichert: " + exception.Message; }
-        }
-
-        private bool ConfirmDiscardAliases()
-        {
-            return !_aliasesDirty || MessageBox.Show("Ungespeicherten Aliasentwurf verwerfen?", "Struktur-Aliase",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            catch (Exception exception) { AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Nicht gültig: " + exception.Message); return false; }
         }
 
         private void BrowseRefDbClicked(object sender, RoutedEventArgs e)
@@ -349,42 +326,23 @@ namespace ClearPlan.Views
                 !string.IsNullOrWhiteSpace(
                     draft.ConstraintSource.RefDbJsonPath));
             RefreshBindings();
-            ActionStatusText.Text = catalogResult.IsUsable
+            ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display(catalogResult.IsUsable
                 ? "Quelle erfolgreich geprüft."
-                : string.Join(Environment.NewLine, catalogResult.Errors);
+                : string.Join(Environment.NewLine, catalogResult.Errors));
         }
 
         private void SaveClicked(object sender, RoutedEventArgs e)
         {
-            CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-            CheckSelectionGrid.CommitEdit(DataGridEditingUnit.Row, true);
-            if (_viewModel.PlanCheckSelectionDirty)
-            {
-                ActionStatusText.Text = "PlanCheck-Auswahl zuerst als versionierten Entwurf übernehmen oder neu laden.";
-                return;
-            }
-            if (_viewModel.Configuration != null && _viewModel.Configuration.HasUnsavedChanges)
-            {
-                ActionStatusText.Text = "Konfigurationsentwurf zuerst als Version übernehmen oder verwerfen.";
-                return;
-            }
-            AliasesGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-            AliasesGrid.CommitEdit(DataGridEditingUnit.Row, true);
-            if (_aliasesDirty)
-            {
-                ActionStatusText.Text = "Aliasentwurf zuerst als Aliasdatei speichern oder mit Neu laden verwerfen.";
-                return;
-            }
             ClearPlanSettings draft = CreateDraft();
             SettingsValidationResult validation =
                 SettingsValidator.Validate(draft, draft.BaseDirectory);
             if (!validation.IsValid)
             {
-                ActionStatusText.Text = "Nicht gespeichert:" +
+                ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Nicht gespeichert:" +
                                         Environment.NewLine +
                                         string.Join(
                                             Environment.NewLine,
-                                            validation.Errors);
+                                            validation.Errors));
                 return;
             }
 
@@ -392,14 +350,15 @@ namespace ClearPlan.Views
                 draft.LoadConstraintCatalog();
             if (!catalogResult.IsUsable)
             {
-                ActionStatusText.Text = "Nicht gespeichert:" +
+                ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Nicht gespeichert:" +
                                         Environment.NewLine +
                                         string.Join(
                                             Environment.NewLine,
-                                            catalogResult.Errors);
+                                            catalogResult.Errors));
                 return;
             }
 
+            string before = SettingsSnapshot.Write(ClearPlanSettings.Load());
             try
             {
                 new ConfigurationHistoryStore(draft.ResolvePath(string.IsNullOrWhiteSpace(draft.Paths.ConfigurationDirectory)
@@ -408,11 +367,12 @@ namespace ClearPlan.Views
             }
             catch (Exception exception)
             {
-                ActionStatusText.Text = "Einstellungen nicht gespeichert: " + exception.Message;
+                ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Einstellungen nicht gespeichert: " + exception.Message);
                 return;
             }
             ReloadView();
-            ActionStatusText.Text = "Einstellungen gespeichert und Quelle neu geladen.";
+            ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Einstellungen gespeichert und Quelle neu geladen.");
+            RecordHistory(SettingsSnapshot.Key, before, SettingsSnapshot.Write(ClearPlanSettings.Load()));
             EventHandler handler = SettingsChanged;
             if (handler != null)
             {
@@ -422,10 +382,9 @@ namespace ClearPlan.Views
 
         private void ReloadClicked(object sender, RoutedEventArgs e)
         {
-            if (!ConfirmDiscardAliases() || !ConfirmDiscardCheckSelection() || !ConfirmDiscardConfiguration()) return;
             ClearPlanSettings.Reload();
             ReloadView();
-            ActionStatusText.Text = "Einstellungen von Datenträger neu geladen.";
+            ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Einstellungen von Datenträger neu geladen.");
         }
 
         private void ReloadView()
@@ -434,31 +393,28 @@ namespace ClearPlan.Views
             _viewModel = SettingsViewModel.From(
                 settings,
                 settings.LoadConstraintCatalog());
-            try { _viewModel.InitializeConfiguration(settings); }
+            try { _viewModel.InitializeConfiguration(settings, Activate); }
             catch (Exception exception)
             {
-                ActionStatusText.Text = "Versionsablage nicht zugänglich: " + exception.Message + " Pfad unter Pfade & Quellen korrigieren.";
+                ActionStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display("Versionsablage nicht zugänglich: " + exception.Message + " Ordner unter Allgemein korrigieren.");
                 SettingsTabs.SelectedIndex = 1;
             }
             var catalog = settings.LoadConstraintCatalog().Catalog;
             _viewModel.SetAliases(catalog == null ? null : catalog.Structures);
             _viewModel.InitializeCheckSelection(_checkSelectionRows);
             _viewModel.LoadPrescriptionSyntax(settings);
-            _aliasesDirty = false;
-            AliasStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Angezeigt: aktive Strukturzuordnungen. Änderungen werden nur nach explizitem Speichern aktiviert.");
             DataContext = _viewModel;
         }
 
         private ClearPlanSettings CreateDraft()
         {
-            ClearPlanSettings current = ClearPlanSettings.Load();
-            ClearPlanSettings draft =
-                JsonConvert.DeserializeObject<ClearPlanSettings>(
-                    JsonConvert.SerializeObject(current)) ??
-                new ClearPlanSettings();
+            ClearPlanSettings draft = Copy(ClearPlanSettings.Load());
             _viewModel.ApplyTo(draft);
             return draft;
         }
+
+        private static ClearPlanSettings Copy(ClearPlanSettings settings)
+        { return JsonConvert.DeserializeObject<ClearPlanSettings>(JsonConvert.SerializeObject(settings)) ?? new ClearPlanSettings(); }
 
         private void RefreshBindings()
         {
@@ -466,18 +422,27 @@ namespace ClearPlan.Views
             DataContext = _viewModel;
         }
 
-        private bool ConfirmDiscardConfiguration()
+        private void OpenReviewLogClicked(object sender, RoutedEventArgs e)
         {
-            return _viewModel == null || _viewModel.Configuration == null || !_viewModel.Configuration.HasUnsavedChanges ||
-                MessageBox.Show("Ungespeicherten Konfigurationsentwurf verwerfen?", "Konfigurationen",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            string path = string.Empty;
+            try
+            {
+                path = ClearPlanSettings.Load().ResolvePath(_viewModel.ReviewLogDirectory);
+                if (Directory.Exists(path))
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
+                    return;
+                }
+                ReviewLogLocationText.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Ordner noch nicht vorhanden); er entsteht beim ersten Eintrag: ") + path;
+            }
+            catch (Exception exception) { ReviewLogLocationText.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Ordner nicht zugänglich: ") + path + " (" + exception.GetType().Name + ")"; }
         }
 
         private void SettingsTabChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (e.OriginalSource != SettingsTabs || SettingsTabs.SelectedIndex != 0 || _viewModel == null ||
-                _viewModel.Configuration == null || _viewModel.Configuration.HasUnsavedChanges) return;
-            _viewModel.Configuration.Refresh();
+            if (e.OriginalSource != SettingsTabs || SaveBar == null) return;
+            // Each area of the overview saves itself; only the general page needs the bar below.
+            SaveBar.Visibility = SettingsTabs.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static string BrowseFile(string title, string filter)

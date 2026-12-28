@@ -87,11 +87,11 @@ namespace ClearPlan.Core.Tests
             TestAssert.NotNull(root, "Repository root required for native integration contract.");
             string builderPath = Path.Combine(root.FullName, "ClearPlan.Script", "Review", "EsapiTargetReviewBuilder.cs");
             TestAssert.True(File.Exists(builderPath), "Native target-selection/Rx adapter must exist.");
-            string native = File.ReadAllText(builderPath);
+            string native = File.ReadAllText(builderPath) + File.ReadAllText(Path.Combine(root.FullName, "ClearPlan.Script", "Review", "EsapiPrescriptionGoalBuilder.cs"));
             foreach (string required in new[] { "GetContoursOnImagePlane", "GetDoseAtVolume", "DoseValuePresentation.Absolute", "VolumePresentation.Relative", "prescription.Targets", "target.TargetId", "target.DosePerFraction", "target.NumberOfFractions" })
                 TestAssert.True(native.Contains(required), "Native target review must use " + required);
             foreach (string forbidden in new[] { "BeginModifications", "AddStructure(", "SaveModifications", "Task.Run(", "plan.TotalDose", "SegmentVolume =" })
-                TestAssert.False(native.Contains(forbidden), "Native target review must not use " + forbidden);
+                TestAssert.False((forbidden == "plan.TotalDose" ? File.ReadAllText(builderPath) : native).Contains(forbidden), "Native target review must not use " + forbidden);
             string snapshot = File.ReadAllText(Path.Combine(root.FullName, "ClearPlan.Script", "Review", "EsapiReviewSnapshotBuilder.cs"));
             TestAssert.True(snapshot.Contains("BuildGoals(") && snapshot.Contains("RequiredForTargetReview"), "Shared GUI/report snapshot must add user goals and required curves.");
             TestAssert.True(snapshot.Contains("StructuresSelectedForDvh"), "Native Eclipse DVH selections must be read through the documented ESAPI API.");

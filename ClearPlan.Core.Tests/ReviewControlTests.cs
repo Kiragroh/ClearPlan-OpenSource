@@ -85,6 +85,12 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(report.VisiblePqmRows().Any(r => r.StableId == snapshot.PqmRows[1].StableId));
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en")) TestAssert.True(report.VisibilityDisclosure().Contains("unmatched"));
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("de")) TestAssert.True(report.VisibilityDisclosure().Contains("nicht zugeordnet"));
+            var limit = new ClearPlan.Reporting.ReviewReportDocument { HideUnmatched = true };
+            limit.PqmRows.Add(new ClearPlan.Reporting.ReviewReportPqmRow { StableId = "x", TemplateStructure = "Liver" });
+            limit.PqmRows.Add(new ClearPlan.Reporting.ReviewReportPqmRow { StableId = "rx-goal-1", SourceLabel = ReviewGoalPresentation.PrescriptionSourceLabel, TemplateStructure = "PTV Boost", Objective = "D95%", Comparator = ">=", Goal = 8.55, Unit = ReviewUnitCodes.Gray });
+            limit.PqmRows.Add(new ClearPlan.Reporting.ReviewReportPqmRow { StableId = "rx-goal-2", SourceLabel = ReviewGoalPresentation.PrescriptionSourceLabel, TemplateStructure = "Cord", Objective = "siehe Akte" });
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("de"))
+                TestAssert.Equal("1 nicht zugeordnetes Ziel ausgeblendet; Vorgaben der Verschreibung ohne passende Struktur: PTV Boost D95% ≥ 8.55 Gy, Cord siehe Akte. Nicht als erfüllt gewertet.", limit.VisibilityDisclosure());
             report.HideUnmatched = false;
             TestAssert.Equal(snapshot.PqmRows.Count, report.VisiblePqmRows().Count);
         }
@@ -99,8 +105,9 @@ namespace ClearPlan.Core.Tests
             foreach (var grid in document.Descendants(ns + "DataGrid").Where(g => (string)g.Attribute("ItemsSource") == "{Binding PlanCheckRows}"))
             {
                 var columns = grid.Element(ns + "DataGrid.Columns").Elements().ToList();
-                TestAssert.Equal("{lang:Translate Value='Meldung'}", (string)columns[0].Attribute("Header"));
-                TestAssert.Equal("{lang:Translate Value='Status'}", (string)columns[1].Attribute("Header"));
+                TestAssert.Equal("{lang:Translate Value='Prio.'}", (string)columns[0].Attribute("Header"));
+                TestAssert.Equal("{lang:Translate Value='Meldung'}", (string)columns[1].Attribute("Header"));
+                TestAssert.Equal("{lang:Translate Value='Status'}", (string)columns[2].Attribute("Header"));
                 TestAssert.False(columns.Any(c => new[] { "Einheit", "Beobachtet", "Erwartet" }.Any(label => ((string)c.Attribute("Header") ?? "").Contains(label))));
             }
             var goal = typeof(ReviewPqmRowViewModel).GetProperty("GoalText");
@@ -110,7 +117,7 @@ namespace ClearPlan.Core.Tests
             foreach (var grid in document.Descendants(ns + "DataGrid").Where(g => (string)g.Attribute("ItemsSource") == "{Binding VisiblePqmRows}"))
             {
                 var columns = grid.Element(ns + "DataGrid.Columns").Elements().ToList();
-                TestAssert.True(columns.Count <= 8, "PQM needs readable clinical values, not thirteen clipped columns.");
+                TestAssert.True(columns.Count <= 9, "PQM needs readable clinical values, not thirteen clipped columns.");
                 TestAssert.True(columns.Any(c => (string)c.Attribute("Binding") == "{Binding GoalText}"));
             }
         }
