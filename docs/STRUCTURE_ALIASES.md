@@ -19,7 +19,7 @@ Edit the canonical name, explicit aliases separated by `|`, laterality and side 
 - Alias documents contain no dose thresholds. Clinical table selection, prescription labels, units, numerical goals and variations are not modified.
 - Missing, malformed or conflicting explicitly configured alias files make the catalog unusable. ClearPlan does not silently switch the clinical constraint source to hide an alias error. Network alias reads use the existing bounded source timeout and cannot later change a live catalog after a timeout.
 - Matching ignores case, spaces and underscores. TG-263 semantic markers (`~`, `-`, `+`, `^`, `!`, `=`, `/`) are retained. A partial organ is not a full organ; a cropped target is not a numbered target. Aliases are exact normalized names, never regex or fuzzy rules.
-- Paired individual organs (`L/R`) and a combined organ (`R+L`) are different concepts. Do not map both sides to one ambiguous general alias, or map a canal to the spinal cord.
+- Paired individual organs (`L/R`) and a combined organ (`R+L`) are different concepts. A goal for a paired organ gives one row per contoured side. If one side has several candidates, the goal stays open. Do not map both sides to one ambiguous general alias, or map a canal to the spinal cord.
 
 ## Public example and provenance
 

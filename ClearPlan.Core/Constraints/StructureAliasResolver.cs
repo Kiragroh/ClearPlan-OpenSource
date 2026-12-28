@@ -42,6 +42,23 @@ namespace ClearPlan.Core.Constraints
             };
         }
 
+        /// <summary>One match per side for a goal of a paired organ (L/R); otherwise the single result of Resolve.</summary>
+        public static IList<StructureMatch> ResolvePerSide(ConstraintDefinition constraint,
+            IEnumerable<StructureDefinition> definitions, IEnumerable<StructureCandidate> candidates)
+        {
+            List<StructureDefinition> known = (definitions ?? Enumerable.Empty<StructureDefinition>()).Where(item => item != null).ToList();
+            StructureMatch single = Resolve(constraint, known, candidates);
+            if (!single.IsAmbiguous || single.Rule != StructureMatchRule.SideAlias) return new[] { single };
+
+            // Both sides are contoured: each side gets its own row. Two candidates for one side stay open.
+            StructureDefinition definition = FindDefinition(constraint, known);
+            IList<StructureMatch> all = ResolveAll(constraint, known, candidates);
+            List<StructureMatch> left = all.Where(match => ContainsNormalized(definition.SideAliasesLeft, NormalizeName(match.CandidateId))).ToList();
+            List<StructureMatch> right = all.Where(match => ContainsNormalized(definition.SideAliasesRight, NormalizeName(match.CandidateId))).ToList();
+            return all.Count == 2 && left.Count == 1 && right.Count == 1 && left[0].CandidateId != right[0].CandidateId
+                ? new[] { left[0], right[0] } : new[] { single };
+        }
+
         public static IList<StructureMatch> ResolveAll(
             ConstraintDefinition constraint,
             IEnumerable<StructureDefinition> definitions,

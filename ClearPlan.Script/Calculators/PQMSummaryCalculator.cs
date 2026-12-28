@@ -13,7 +13,6 @@ namespace ClearPlan
     {
         public PQMSummaryViewModel[] EvaluateTable(ConstraintViewModel selection, PlanningItemViewModel planningItem, ConstraintCatalog catalog)
         {
-            var objectives = GetObjectives(selection);
             var structureSet = planningItem.PlanningItemStructureSet;
             var structures = structureSet == null ? new List<Structure>() : structureSet.Structures.Where(s => !s.IsEmpty).ToList();
             var candidates = structures.Select(s => new StructureCandidate
@@ -30,12 +29,17 @@ namespace ClearPlan
                 hasValidDose = plan != null ? plan.IsDoseValid : sum != null && sum.IsDoseValid();
             }
             catch (Exception) { }
+            if (selection == null || selection.Table == null) return new PQMSummaryViewModel[0];
+            var definitions = catalog == null ? new List<StructureDefinition>() : catalog.Structures;
+            // A goal for a paired organ gives one row per contoured side.
+            var rows = selection.Table.Constraints.Where(c => c != null)
+                .SelectMany(c => StructureAliasResolver.ResolvePerSide(c, definitions, candidates).Select(m => new { Definition = c, Match = m })).ToList();
+            var objectives = rows.Select(row => PqmObjectiveViewModelMapper.Map(row.Definition)).ToArray();
             for (int index = 0; index < objectives.Length; index++)
             {
                 var objective = objectives[index];
-                var definition = selection.Table.Constraints.Where(c => c != null).ElementAt(index);
-                var match = StructureAliasResolver.Resolve(definition,
-                    catalog == null ? new List<StructureDefinition>() : catalog.Structures, candidates);
+                var definition = rows[index].Definition;
+                var match = rows[index].Match;
                 var structure = !match.IsAmbiguous && match.CandidateId != null
                     ? structures.SingleOrDefault(s => s.Id == match.CandidateId) : null;
                 objective.Source = selection.SourceKind + ": " + selection.ConstraintName +
@@ -65,25 +69,6 @@ namespace ClearPlan
                     objective.Met = string.Empty; objective.isCalculated = false;
                 }
             }
-            return objectives;
-        }
-
-        public PQMSummaryViewModel[] GetObjectives(ConstraintViewModel constraintVM)
-        {
-            if (constraintVM == null || constraintVM.Table == null)
-            {
-                return new PQMSummaryViewModel[0];
-            }
-
-            PQMSummaryViewModel[] objectives = constraintVM.Table.Constraints
-                .Where(constraint => constraint != null)
-                .Select(PqmObjectiveViewModelMapper.Map)
-                .ToArray();
-            Console.WriteLine(
-                "Constraint table {0} from {1} loaded. Objective number is {2}.",
-                constraintVM.ConstraintId,
-                constraintVM.SourceKind,
-                objectives.Length);
             return objectives;
         }
 

@@ -103,6 +103,16 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(Ddl(data).Contains("Zieltabelle für diesen Plan nicht bestätigt."));
         }
 
+        public static void UnreadableCriterionSaysWhatIsMissing()
+        {
+            var data = Data(); foreach (var row in data.PqmRows)
+            {
+                row.Status = ReviewStatusCodes.NotEvaluated; row.Severity = "info"; row.AchievedValue = null;
+                row.Explanation = ClinicalReviewValueMapper.SanitizeClinicalLabel("Goal: <=35; variation: 45; achieved: DVH Objective expression \"D50[Gy]\" is not a recognized expression type..", "x");
+            }
+            TestAssert.True(Ddl(data).Contains("Kriterium nicht lesbar, zum Beispiel fehlt „%“ oder „cc“."));
+        }
+
         private static ReviewReportDocument Data() { var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "de"; return data; }
         private static ReviewTargetQuality Quality(string id, double dose) { return TargetQualityCalculator.Calculate(id, dose, 100, 90, 120, 360, 63, 57); }
         private static ReviewBeamAnalysis Static(string id, double gantry)

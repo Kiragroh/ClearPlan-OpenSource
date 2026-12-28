@@ -176,6 +176,35 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(StructureMatchRule.Code, match.Rule);
         }
 
+        public static void PairedGoalGivesOneRowPerSide()
+        {
+            var goal = new ConstraintDefinition { StructureId = "229", StructureName = "Kidney_L/R" };
+            var both = new[] { new StructureCandidate { Id = "Niere_R" }, new StructureCandidate { Id = "Kidney_L" }, new StructureCandidate { Id = "Liver" } };
+            IList<StructureMatch> rows = StructureAliasResolver.ResolvePerSide(goal, new[] { KidneyPair() }, both);
+            TestAssert.Equal("Kidney_L,Niere_R", string.Join(",", rows.Select(row => row.CandidateId)));
+            TestAssert.True(rows.All(row => !row.IsAmbiguous && row.Rule == StructureMatchRule.SideAlias));
+
+            // One side contoured: one row, as before.
+            rows = StructureAliasResolver.ResolvePerSide(goal, new[] { KidneyPair() }, both.Take(1));
+            TestAssert.Equal("Niere_R", rows.Single().CandidateId);
+            rows = StructureAliasResolver.ResolvePerSide(goal, new[] { KidneyPair() }, both.Skip(2));
+            TestAssert.Equal(StructureMatchRule.None, rows.Single().Rule);
+        }
+
+        public static void PairedGoalStaysOpenWhenOneSideHasTwoCandidates()
+        {
+            var goal = new ConstraintDefinition { StructureId = "229", StructureName = "Kidney_L/R" };
+            var three = new[] { new StructureCandidate { Id = "Kidney_L" }, new StructureCandidate { Id = "Niere_L" }, new StructureCandidate { Id = "Kidney_R" } };
+            StructureMatch row = StructureAliasResolver.ResolvePerSide(goal, new[] { KidneyPair() }, three).Single();
+            TestAssert.True(row.IsAmbiguous); TestAssert.Equal(null, row.CandidateId);
+            row = StructureAliasResolver.ResolvePerSide(goal, new[] { KidneyPair() }, three.Take(2)).Single();
+            TestAssert.True(row.IsAmbiguous);
+            // A goal for one side never spreads to the other side.
+            row = StructureAliasResolver.ResolvePerSide(new ConstraintDefinition { StructureId = "229", StructureName = "Kidney_L" },
+                new[] { KidneyPair() }, three.Skip(1)).Single();
+            TestAssert.Equal("Niere_L", row.CandidateId);
+        }
+
         private static StructureDefinition KidneyPair()
         {
             return new StructureDefinition

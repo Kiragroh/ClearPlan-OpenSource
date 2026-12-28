@@ -38,6 +38,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             const string marker = "Nicht bewertet: "; int start = (row.Explanation ?? "").IndexOf(marker, StringComparison.Ordinal);
             if (start >= 0 && (row.StableId ?? "").StartsWith(PrescriptionGoalRows.StableIdPrefix, StringComparison.Ordinal)) return ReviewLanguage.Display(row.Explanation.Substring(start + marker.Length));
             string detail = (row.Explanation ?? "").ToLowerInvariant();
+            if (detail.Contains("not a recognized expression")) return ReviewLanguage.Label("Kriterium nicht lesbar, zum Beispiel fehlt „%“ oder „cc“.", "Criterion not readable, for example \"%\" or \"cc\" is missing.");
             if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return ReviewLanguage.Label("DVH nicht verfügbar.", "DVH unavailable.");
             if (!row.AchievedValue.HasValue) return ReviewLanguage.Label("Messwert nicht verfügbar.", "Measurement unavailable.");
             if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Zieltabelle für diesen Plan nicht bestätigt.", "Goal table not confirmed for this plan.");

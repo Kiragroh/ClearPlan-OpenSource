@@ -119,6 +119,15 @@ namespace ClearPlan.Core.Review
                 : ReviewStatusCodes.Variation;
         }
 
+        /// <summary>Achieved value in the unit of the row. A message instead of a value gives null, even if it contains a number.</summary>
+        public static double? AchievedValue(string text, string unit)
+        {
+            double value;
+            if (!ClearPlan.Core.Constraints.PqmNumericEvaluator.TryParseAchieved(text, out value)) return null;
+            return unit == ReviewUnitCodes.Gray && text.IndexOf("cGy", StringComparison.OrdinalIgnoreCase) >= 0
+                ? ConvertDoseToGray(value, "cGy") : value;
+        }
+
         public static bool TryParseClinicalDouble(
             string value,
             out double parsedValue)

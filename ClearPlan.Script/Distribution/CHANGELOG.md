@@ -13,6 +13,8 @@
 - Settings: each area has its own window with import, export and history. Saving creates a new version; a former one can be restored. Files are kept in the background.
 - Goal tables: one Excel sheet per table, with templates in German and English. The clinic chooses whether prescription name, number of fractions or CT protocol selects the table. A table applies without asking only when it is released.
 - Target goals use the dose of each target from the linked prescription and are written with the dose. Missing or unreadable limits can be completed by hand until ClearPlan is closed.
+- A goal for a paired organ in a goal table (for example Lens_L/R) now gives one row per side when both sides are contoured. Before, such goals counted as ambiguous and were only included in the number of hidden goals.
+- A criterion without a unit, such as D35, is reported as not readable and shows no achieved value. Before, the number of the criterion itself appeared as the achieved value; the goal was already marked as not assessed.
 - Plan checks show a priority (minor, major) and a fixed check ID instead of a category. Folder and key of the review log can be set in the settings.
 - Goal tables have one priority column, the priority of the goal itself. Whether a goal is within the tolerated limit or missed is shown by the status alone; "minor" and "major" are now used for plan checks and Eclipse warnings only.
 - The first page gives pixel spacing and slice thickness of CT and dose, the dose algorithm (also for electrons), and who created and approved the plan. A dose without an algorithm in Eclipse is marked "Imported dose". Before, the names were lost after the field analysis.

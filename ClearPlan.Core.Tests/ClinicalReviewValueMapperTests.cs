@@ -105,6 +105,17 @@ namespace ClearPlan.Core.Tests
                     out value));
         }
 
+        public static void AchievedValueNeverComesFromAMessage()
+        {
+            TestAssert.Equal((double?)35.21, ClinicalReviewValueMapper.AchievedValue("35.21 Gy", "Gy"));
+            TestAssert.Equal((double?)35.21, ClinicalReviewValueMapper.AchievedValue("3521 cGy", "Gy"));
+            TestAssert.Equal((double?)12.5, ClinicalReviewValueMapper.AchievedValue("12,5 %", "%"));
+            TestAssert.Equal((double?)1.02, ClinicalReviewValueMapper.AchievedValue("1.02", ""));
+            TestAssert.Equal((double?)null, ClinicalReviewValueMapper.AchievedValue("DVH Objective expression \"D35[Gy]\" is not a recognized expression type.", "Gy"));
+            TestAssert.Equal((double?)null, ClinicalReviewValueMapper.AchievedValue("Unable to calculate - structure is empty", "Gy"));
+            TestAssert.Equal((double?)null, ClinicalReviewValueMapper.AchievedValue(null, "Gy"));
+        }
+
         public static void ConvertsCentigrayToGray()
         {
             TestAssert.Equal("%", ClinicalReviewValueMapper.InferUnit("V26Gy[%]"));

@@ -380,7 +380,7 @@ namespace ClearPlan.Review
                         ClinicalReviewValueMapper.ExtractComparator(item.Goal),
                     Goal = ParsePqmValue(item.Goal, unit),
                     Variation = ParsePqmValue(item.Variation, unit),
-                    AchievedValue = ParsePqmValue(item.Achieved, unit),
+                    AchievedValue = ClinicalReviewValueMapper.AchievedValue(item.Achieved, unit),
                     Unit = unit,
                     Status = mapped.Status,
                     Severity = mapped.Severity,
