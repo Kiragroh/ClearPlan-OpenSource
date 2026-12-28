@@ -778,9 +778,9 @@
                                 <Button Content="{lang:Translate Value='Nicht zugeordnete ignorieren'}" Command="{Binding Goals.IgnoreUnmatchedCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"
                                         ToolTip="{lang:Translate Value='Zielvolumen ohne Zuordnung bleiben sichtbar.'}"/>
                                 <Button Content="{lang:Translate Value='Zurücksetzen'}" Command="{Binding Goals.ResetCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,20,2"/>
-                                <TextBlock Text="{lang:Translate Value='Grund (optional):'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,8,0"/>
-                                <TextBox Text="{Binding Goals.Reason, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,2,0,2" VerticalContentAlignment="Center" AutomationProperties.Name="{lang:Translate Value='Grund für ignorierte Ziele'}"
-                                         ToolTip="{lang:Translate Value='Steht im Bericht neben den ignorierten Zielen. Keine Patientendaten eintragen.'}"/>
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="{lang:Translate Value='Grund (optional):'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,8,0"/>
+                                <TextBox Text="{Binding Goals.Reason, UpdateSourceTrigger=PropertyChanged}" Width="170" MinHeight="28" Margin="0,2,0,2" VerticalContentAlignment="Center" AutomationProperties.Name="{lang:Translate Value='Grund für ignorierte Ziele'}"
+                                         ToolTip="{lang:Translate Value='Steht im Bericht neben den ignorierten Zielen. Keine Patientendaten eintragen.'}"/></StackPanel>
                             </WrapPanel>
                             <TextBlock Text="{Binding Goals.SummaryText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,0,8"/>
                         <DataGrid x:Name="PqmDetailGrid"
@@ -809,7 +809,7 @@
                                     <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{lang:Translate Path=SourceText}" Width="1*" MinWidth="115">
                                         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style></DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn Header="{lang:Translate Value='Auswahl'}" Binding="{lang:Translate Path=StateText}" Width="115"/>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Auswahl'}" Binding="{lang:Translate Path=StateText}" Width="140"/>
                                 </DataGrid.Columns>
                         </DataGrid>
                         </StackPanel>

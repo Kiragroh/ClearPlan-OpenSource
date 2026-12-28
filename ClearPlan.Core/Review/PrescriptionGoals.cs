@@ -133,10 +133,13 @@ namespace ClearPlan.Core.Review
             string rewritten = syntax.Rewrite((first + " " + second).Trim());
             if (rewritten != null) { first = rewritten; second = string.Empty; }
             first = syntax.StripIgnored(first); second = syntax.StripIgnored(second);
-            string metricText = first, limitText = second;
+            string metricText = first, limitText = second, trailing = null;
             if (first.Length == 0 || second.Length == 0)
             {
-                Match sentence = Sentence.Match(first.Length == 0 ? second : first);
+                string text = first.Length == 0 ? second : first;
+                Match sentence = Sentence.Match(text);
+                // "Dmean < 20 Gy (opt.)": the level word may also follow the limit.
+                if (!sentence.Success) sentence = Sentence.Match(StripLevel(text, syntax, out trailing));
                 if (!sentence.Success) return Refuse(goal, "Freitext");
                 metricText = sentence.Groups["metric"].Value; limitText = sentence.Groups["limit"].Value;
             }
@@ -155,7 +158,7 @@ namespace ClearPlan.Core.Review
                     metric = GoalMetric.Dose(volume, volumeUnit);
                 }
             }
-            goal.Level = level;
+            goal.Level = level ?? trailing;
             // Free-text organ limits are written without a sign and always mean "at most". For targets either is possible.
             string explicitOperator, unit; double value;
             if ((source.IsTarget || syntax.OrganLimitNeedsOperator) && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))

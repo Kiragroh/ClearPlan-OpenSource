@@ -182,6 +182,7 @@
     <Compile Include="Simulation\SyntheticScenarioExpectation.cs" />
     <Compile Include="Simulation\SyntheticScenarioFactory.cs" />
     <Compile Include="Simulation\SyntheticPublicationScenarioFactory.cs" />
+    <Compile Include="Simulation\SyntheticGoalSourceScenario.cs" />
     <Compile Include="Settings\ClearPlanSettingsModel.cs" />
     <Compile Include="Settings\DisplayPreferences.cs" />
     <Compile Include="Settings\PathSettingsIni.cs" />

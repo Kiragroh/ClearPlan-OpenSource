@@ -66,7 +66,7 @@ CHECK_STATUSES = ("ok", "variation", "fail", "info", "not_evaluated")
 OPEN_CHECK_STATUSES = ("variation", "fail", "not_evaluated")
 SEVERITIES = ("none", "info", "warning", "error")
 MAPPING_STATUSES = ("resolved", "ambiguous", "unresolved")
-SOURCE_KINDS = ("constraint_table", "eclipse_clinical_goal", "default_rule")
+SOURCE_KINDS = ("constraint_table", "eclipse_clinical_goal", "prescription_goal", "default_rule")
 ECLIPSE_GOAL_SOURCE_PREFIX = "Eclipse Clinical Goals"
 DEFAULT_RULE_SOURCE_LABEL = None  # the ClearPlan default target rule is not part of this example
 

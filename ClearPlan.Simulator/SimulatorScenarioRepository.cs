@@ -33,7 +33,7 @@ namespace ClearPlan.Simulator
             {
                 var ids = new List<string>();
                 if (File.Exists(SandboxPath)) ids.Add(SandboxSnapshotFile.ScenarioIdValue);
-                ids.AddRange(SyntheticScenarioFactory.ScenarioIds.Concat(SyntheticPublicationScenarioFactory.ScenarioIds));
+                ids.AddRange(SyntheticScenarioFactory.ScenarioIds.Concat(SyntheticPublicationScenarioFactory.ScenarioIds).Concat(new[] { SyntheticGoalSourceScenario.Id }));
                 return ids;
             }
         }
@@ -51,6 +51,7 @@ namespace ClearPlan.Simulator
             // Publication geometry is generated in memory; JSON intentionally omits MLC/DRR pixels.
             if (SyntheticPublicationScenarioFactory.ScenarioIds.Contains(scenarioId, StringComparer.Ordinal))
                 return SyntheticPublicationScenarioFactory.Create(scenarioId);
+            if (scenarioId == SyntheticGoalSourceScenario.Id) return SyntheticGoalSourceScenario.Create();
             if (!SyntheticScenarioFactory.ScenarioIds.Contains(
                 scenarioId,
                 StringComparer.Ordinal))

@@ -115,7 +115,7 @@ Types refer to SQLite (`schema.sql`). "Empty" = not available.
 | review_id | TEXT | – | → `review.review_id`. |
 | row_no | INTEGER | – | 1-based row order in the review. |
 | stable_id | TEXT | – | Stable row ID from the review snapshot. |
-| source_kind | TEXT | – | `constraint_table` (local Excel/RefDB table), `eclipse_clinical_goal` (native TPS goals), `default_rule` (ClearPlan default target rule). |
+| source_kind | TEXT | – | `constraint_table` (local Excel/RefDB table), `eclipse_clinical_goal` (native TPS goals), `prescription_goal` (limits of the linked prescription), `default_rule` (ClearPlan default target rule). |
 | template_code | TEXT | – | Constraint/template code (TG-263 where configured). |
 | template_structure | TEXT | – | Structure name in the rule. |
 | resolved_structure | TEXT | – | Structure ID in the plan's structure set; empty if unresolved. |

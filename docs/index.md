@@ -8,6 +8,7 @@ Start with your task, then consult the detailed method when you need its exact b
 ## Get started
 
 - [Configuration guide](configuration-guide.md): paths, sources, aliases, defaults, and controlled changes.
+- [Clinical goals and couch shift](CLINICAL_GOALS_AND_COUCH_SHIFT.md): three goal sources, prescription wording, couch shift, and report layout.
 - [Clinic onboarding](CLINIC_ONBOARDING.md): owners, acceptance, rollout, privacy, and rollback.
 - [Developer handoff](developer-handoff.md): builds, tests, extension points, and open limits.
 - [Architecture](architecture.md): native acquisition, detached data, calculations, and reporting.

@@ -53,6 +53,13 @@ namespace ClearPlan.Core.Tests
 
         private static GoalMetric Parsed(string text) { GoalMetric metric; TestAssert.True(GoalMetric.TryParse(text, out metric)); return metric; }
 
+        public static void LevelWordMayFollowTheLimit()
+        {
+            var goals = PrescriptionGoalReader.Read(new[] { Oar("Parotid", "FreeText", "Dmean < 20 Gy (opt.)", ""), Oar("Parotid", "FreeText", "Dmean < 26 Gy max", "") });
+            TestAssert.Equal(1, goals.Count);
+            Expect(goals[0], "Dmean", "<", 20, 26, "Gy");
+        }
+
         public static void TargetPercentRefersToItsOwnPrescribedDose()
         {
             var target = new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose", Value1 = "95", Unit1 = "%", Value2 = "98", Unit2 = "%", TargetDoseGy = 60 };

@@ -1,0 +1,78 @@
+# Clinical goals from three sources and couch shift
+
+## Goal sources
+
+ClearPlan lists goals from three sources and never mixes them up:
+
+| Source | Origin | Evaluated by |
+|---|---|---|
+| Eclipse Clinical Goals | Goals assigned to the plan | Eclipse; taken over unchanged |
+| Prescription | Limits of the prescription linked to the plan | ClearPlan, on the plan dose |
+| Configuration | RefDB JSON or Excel constraint table | ClearPlan |
+
+By default the first two are on. Configured goals are used when the plan has no Eclipse goals.
+A prescription limit that a listed goal already checks with the same limit is counted as a
+duplicate and not printed twice.
+
+### Choosing goals
+
+The **PQM** page switches each source and takes or ignores single goals. Several rows can be
+changed at once (Ctrl or Shift), narrowed by search or status, and ignored with an optional reason.
+**Ignore unmatched** leaves targets in the list, because a target without a structure is a finding.
+
+- The choice applies to overview, counters, PDF and HTML report. It changes no result.
+- Goals ignored by hand are named in the report and never counted as passed.
+- Decisions about single goals belong to the open plan and are not stored. **Save as my default**
+  stores the source switches only, per user.
+- Chapters of a plan sum follow the source switches, not single decisions made for the sum.
+
+### What Eclipse returns for a prescription
+
+ESAPI provides `PlanSetup.RTPrescription` with `Targets`, `TargetConstraintsWithoutTargetLevel`
+and `OrgansAtRisk`. Each constraint has a type and four text fields: `Value1`, `Unit1`, `Value2`,
+`Unit2`. The types are minimum dose, maximum dose, minimum and maximum DVH dose, maximum mean dose,
+and free text. Free text uses the same fields, so its meaning depends on local wording.
+
+Rules for reading:
+
+- Dose and volume are told apart by their units, not by their position.
+- A percent dose refers to the dose prescribed to that target. Without it the limit is not evaluated.
+- Two limits for the same metric marked as optimal and maximum become goal and variation.
+- Anything ambiguous is quoted and not evaluated. Nothing is guessed.
+- Limits are not evaluated when plan and prescription have different fraction numbers, when no single
+  structure matches, or when the plan has no valid dose.
+
+### Local wording
+
+`PrescriptionSyntax.json` (key `PrescriptionSyntaxJsonPath` in `settings.ini`) holds the local
+wording. It can be edited under **Settings > Prescription**, which has a test field.
+
+| Key | Meaning |
+|---|---|
+| `goalWords`, `variationWords` | Words that mark the optimal and the maximum limit |
+| `ignoredWords` | Words without meaning for the limit |
+| `metricNames` | Local names, for example `"MLD": "Dmean"` |
+| `unitForBareV`, `unitForBareD` | Unit assumed for `V20` or `D2`; empty means the limit is not evaluated |
+| `organLimitNeedsOperator` | `true`: an organ limit without a sign is not evaluated. `false`: it means "at most" |
+| `rewrites` | Search patterns for other wording |
+
+An unreadable file is reported as a data source message and the supplied wording is used.
+
+## Couch shift
+
+The first report page and the overview show the couch movement from the user origin to each isocenter,
+seen from the foot end of the couch towards the gantry. It is calculated from the user origin, the
+isocenter, and the treatment orientation. Eight orientations are supported: head or feet first, each
+supine, prone, or on either side. Other orientations and a missing user origin give no shift.
+
+**ClearPlan cannot see whether the user origin lies on the CT markers.** The report says so next to
+the shift. PlanCheck adds two findings: user origin not set or at the DICOM origin, and treatment
+orientation different from the image orientation.
+
+The couch angle is not part of the shift. Before clinical use, compare the shift with the printed
+report of your own system for every orientation you treat.
+
+## Report layout
+
+Text pages are portrait and image pages landscape. **Report landscape** prints every page wide.
+PDF and HTML are available in German and English.

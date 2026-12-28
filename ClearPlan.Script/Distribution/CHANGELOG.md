@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] Goals from three sources, couch shift, new report layout
+- Clinical goals now come from Eclipse, the linked prescription and the configuration. Each source and each goal can be switched on or off; ignored goals are named in the report. See docs/CLINICAL_GOALS_AND_COUCH_SHIFT.md.
+- Prescription limits, including free text, are read through ESAPI. The local wording is configurable in the settings; ambiguous limits are quoted, not evaluated.
+- Added the couch shift from the user origin to each isocenter, with drawings, and two setup checks. ClearPlan cannot check whether the user origin lies on the CT markers.
+- New report layout: plain tables, setup and fields on the first page, text pages portrait and image pages landscape. A landscape option remains.
+
 ## [3.6.0.0] Plan sum report and appointment preview
 - Added a report for plan sums: the sum with dose goals, CT planes with isodoses, and dose-volume histogram first, then one chapter per plan with prescription, checks, field views, and collision. Dose goals are read on the sum only for a sequential boost; otherwise the report gives the reason and lists the goals per plan. Physical dose, no EQD2 conversion. See docs/PLAN_SUM_REPORT.md.
 - Switching plans: sums are listed first and name their plans, the open plan is preselected, and a plan that cannot be read no longer blocks the list.

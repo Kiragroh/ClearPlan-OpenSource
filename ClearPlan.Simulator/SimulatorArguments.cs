@@ -156,6 +156,7 @@ namespace ClearPlan.Simulator
             if (!SyntheticScenarioFactory.ScenarioIds.Contains(
                 parsed.ScenarioId,
                 StringComparer.Ordinal) && !SyntheticPublicationScenarioFactory.ScenarioIds.Contains(parsed.ScenarioId, StringComparer.Ordinal) &&
+                parsed.ScenarioId != SyntheticGoalSourceScenario.Id &&
                 !string.Equals(parsed.ScenarioId, SandboxSnapshotFile.ScenarioIdValue, StringComparison.Ordinal))
             {
                 throw new ArgumentException(
