@@ -31,9 +31,14 @@ written back to the TPS.
    clearance recalculation run on ticks.
 5. **10° trajectory** is enabled by default: for a moving head, status markers trace
    the sampled positions. **All envelopes** optionally adds overlapping contours
-   from the other positions and is initially off. The active source-head no-fly
-   model has a translucent shell with opaque status-colored contours; the
-   contours are not a replacement for the evaluated volume. Green means the
+   from the other positions and is initially off. The gantry head of
+   the selected position is a translucent body with edges in the status color.
+   Its label, the dashed beam axis, and the white line with the smallest
+   distance are drawn over the scene. The body has the size and reach of the
+   configured model; it is not a measured housing. The line joins the closest
+   sampled surface point and the head, the value is the conservative lower
+   bound from the table. The head color can be changed under
+   **Settings → Colors**. Green means the
    displayed model-sample pass, captured surface-clear or radial-clear state;
    yellow means incomplete/uncertain, red a model overlap. Read the displayed
    scope before interpreting the color.
@@ -54,7 +59,8 @@ written back to the TPS.
    treatment clearance. It does not turn the global uncertain result into pass;
    missing/invalid radial geometry remains uncertain.
 7. Drag with the left mouse button to rotate; use the wheel to zoom or
-   **Reset view** to restore the camera. Framing uses the whole field's
+   **Reset view** to restore the camera. Report pictures of a C-arm head always
+   look from the foot end towards the gantry, from the side opposite to the head. Framing uses the whole field's
    sampled geometry, so changing the active angle does not refit the camera.
    The HFS room view applies one display-only rotation by the negative couch
    angle about the vertical axis through isocenter to body, support, source and

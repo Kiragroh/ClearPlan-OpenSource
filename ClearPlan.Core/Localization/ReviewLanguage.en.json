@@ -1,4 +1,8 @@
 {
+  "Gantry-Kopf": "Gantry head",
+  "- - Strahlachse": "- - Beam axis",
+  "Frei": "Clear",
+  "Gantry-Kopf, Strahlachse und kleinster Abstand": "Gantry head, beam axis and smallest distance",
   "Auflösung": "Resolution",
   "Warnungen aus Eclipse": "Eclipse warnings",
   "Herkunft": "Origin",

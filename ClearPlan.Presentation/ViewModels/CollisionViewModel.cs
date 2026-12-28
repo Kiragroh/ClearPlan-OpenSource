@@ -318,6 +318,7 @@ namespace ClearPlan.Presentation.ViewModels
         public bool SourceEnvelopeDrawable { get { return EnvelopeVisible && !DeviceEnvelopeDrawable && HasSourceModel &&
             !IsSynthetic && (Scene.SupportedCoordinates || Scene.NominalCoordinatesSupported || (IsRadialReview && Scene.CapturedRadialCoordinatesSupported)) && SelectedPose != null &&
             (Scene.SourceModel.Kind == "TrueBeamHeadSource" || Scene.SourceModel.Kind == "HalcyonBoreSource"); } }
+        internal bool CameraAtStart { get { return yaw == -135 && elevation == 24 && zoom == 1; } }
         public double Yaw { get { return yaw; } set { yaw = value; Notify(); ChangeScene(); } }
         public double Elevation { get { return elevation; } set { elevation = value; Notify(); ChangeScene(); } }
         public double Zoom { get { return zoom; } set { zoom = value; Notify(); ChangeScene(); } }
@@ -464,7 +465,7 @@ namespace ClearPlan.Presentation.ViewModels
             : Distance(Frame.RadialReview.TableClearanceMm, Frame.RadialReview.TableClearanceMm); } }
         public static bool IsClear(string status) { return status == "pass" || status == "clear" || status == "model-clear" || status == "body-clear"; }
         public static bool IsFullyClear(string status) { return status == "pass" || status == "clear" || status == "model-clear"; }
-        public static string Label(string status) { return IsClear(status) ? "Clear" : status == "partial-clear" ? "Teilweise bewertet" : status == "model-hit" ? "Modelltreffer" : status == "hit" ? "Treffer" : "Ungewiss"; }
+        public static string Label(string status) { return IsClear(status) ? ClearPlan.Core.Localization.ReviewLanguage.Label("Frei", "Clear") : status == "partial-clear" ? "Teilweise bewertet" : status == "model-hit" ? "Modelltreffer" : status == "hit" ? "Treffer" : "Ungewiss"; }
         public static string Aggregate(IEnumerable<string> codes)
         {
             var values = codes.ToArray();

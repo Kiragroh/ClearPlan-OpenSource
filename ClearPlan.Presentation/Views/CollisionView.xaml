@@ -48,11 +48,12 @@
        </Border>
       </Grid>
      </Grid>
+     <Canvas x:Name="HeadOverlay" Margin="0,50,0,42" ClipToBounds="True" IsHitTestVisible="False" AutomationProperties.Name="{lang:Translate Value='Gantry-Kopf, Strahlachse und kleinster Abstand'}"/>
      <StackPanel x:Name="SceneHeadingPanel" VerticalAlignment="Top" Margin="16,12">
       <TextBlock x:Name="ScenePoseHeading" Foreground="White" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
       <TextBlock FontSize="12" Margin="0,4,0,0" Foreground="#DCE5EC" TextWrapping="Wrap">
        <Run x:Name="SceneSummary"/>
-       <Run Text="{lang:Translate Value=' · Aktiv: '}"/><Run x:Name="SceneActiveStatus"/>
+       <Run x:Name="SceneActiveLabel" Text="{lang:Translate Value=' · Aktiv: '}"/><Run x:Name="SceneActiveStatus"/>
        <Run x:Name="SceneSampling"/>
       </TextBlock>
      </StackPanel>
@@ -72,13 +73,15 @@
       <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding HasScene}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
      </TextBlock>
      <WrapPanel x:Name="SceneLegend" VerticalAlignment="Bottom" Margin="16,10">
-       <TextBlock Text="{lang:Translate Value='Körper'}" Foreground="#6ECDFF" Margin="0,0,18,0"/>
-      <TextBlock Text="{lang:Translate Value='Support'}" Foreground="#BAC7D7" Margin="0,0,18,0"/>
-      <TextBlock Text="Clear" Foreground="#69D391" Margin="0,0,12,0"/>
+       <TextBlock x:Name="BodyLegend" Text="{lang:Translate Value='Körper'}" Foreground="#73C6BE" Margin="0,0,18,0"/>
+      <TextBlock x:Name="CouchLegend" Text="{lang:Translate Value='Tisch'}" Foreground="#9DB1C7" Margin="0,0,18,0"/>
+      <TextBlock x:Name="HeadLegend" Text="{lang:Translate Value='Gantry-Kopf'}" Foreground="#DAE6EE" Margin="0,0,18,0" Visibility="Collapsed"/>
+      <TextBlock x:Name="AxisLegend" Text="{lang:Translate Value='- - Strahlachse'}" Foreground="#EED794" Margin="0,0,18,0" Visibility="Collapsed"/>
+      <TextBlock Text="{lang:Translate Value='Frei'}" Foreground="#69D391" Margin="0,0,12,0"/>
       <TextBlock Text="{lang:Translate Value='Ungewiss'}" Foreground="#F2C45C" Margin="0,0,12,0"/>
       <TextBlock Text="{lang:Translate Value='Treffer'}" Foreground="#FF7B72" Margin="0,0,18,0"/>
       <TextBlock Text="{lang:Translate Path=ViewFrameText}" Foreground="#DCE5EC" Margin="0,0,12,0"/>
-       <TextBlock Text="{lang:Translate Value='10°: Statuspunkte · ISO: projiziert'}" Foreground="White"/>
+       <TextBlock x:Name="SceneSamplingLegend" Text="{lang:Translate Value='10°: Statuspunkte · ISO: projiziert'}" Foreground="White"/>
        <TextBlock x:Name="ModulationLegend" Foreground="#6ECDFF" Margin="0,3,0,0"/>
       <TextBlock Text="{Binding BoundaryNote}" Foreground="White" Margin="12,0,0,0"/>
      </WrapPanel>

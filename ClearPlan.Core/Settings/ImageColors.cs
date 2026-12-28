@@ -42,6 +42,7 @@ namespace ClearPlan.Core.Settings
             new ImageColorElement("section-marks", "#6ECDFF", "Schnittbilder", "CT planes", "Isozentrum und Seitenangaben", "Isocenter and orientation letters"),
             new ImageColorElement("body", "#73C6BE", "Kollision", "Collision", "Körper", "Body"),
             new ImageColorElement("couch", "#9DB1C7", "Kollision", "Collision", "Tisch", "Couch"),
+            new ImageColorElement("gantry-head", "#DAE6EE", "Kollision", "Collision", "Gantry-Kopf", "Gantry head"),
             new ImageColorElement("shift-arrow", "#B36B00", "Tischverschiebung", "Couch shift", "Pfeil", "Arrow")
         }.AsReadOnly();
 

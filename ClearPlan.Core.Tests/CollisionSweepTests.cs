@@ -342,7 +342,7 @@ namespace ClearPlan.Core.Tests
             Near(95, (double?)frame.RadialReview.TableClearanceMm, 1e-8);
             TestAssert.Equal("clear", (string)frame.RadialReview.Status);
             var displayed = new ClearPlan.Presentation.ViewModels.CollisionSweepFrameViewModel((CollisionSweepFrame)frame);
-            TestAssert.Equal("Clear", displayed.StatusText);
+            TestAssert.Equal("Frei", displayed.StatusText);
             TestAssert.Equal("95.0", displayed.BodyDistanceText);
             TestAssert.Equal("uncertain", (string)frame.Status, "A positive captured radial distance does not manufacture clinical assurance or missing anatomy.");
             TestAssert.True(((string)frame.RadialReview.Scope).Contains("captured") && ((string)frame.RadialReview.Scope).Contains("outside CT"));

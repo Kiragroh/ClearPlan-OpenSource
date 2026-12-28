@@ -186,6 +186,7 @@
     <Compile Include="CollisionSweepReportTests.cs" />
     <Compile Include="CollisionSweepTests.cs" />
     <Compile Include="CollisionTests.cs" />
+    <Compile Include="GantryHeadTests.cs" />
     <Compile Include="SourceCollisionScreeningTests.cs" />
     <Compile Include="BevCollimatorDisplayTests.cs" />
     <Compile Include="DoseRateEstimatorTests.cs" />

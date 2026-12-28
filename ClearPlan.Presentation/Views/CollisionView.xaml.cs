@@ -25,6 +25,7 @@ namespace ClearPlan.Presentation.Views
         private CollisionScene cachedScene;
         private readonly Dictionary<CollisionSurface, MeshGeometry3D> surfaceMeshes = new Dictionary<CollisionSurface, MeshGeometry3D>();
         private readonly Dictionary<CollisionPose, List<MeshGeometry3D>> envelopeMeshes = new Dictionary<CollisionPose, List<MeshGeometry3D>>();
+        private readonly Dictionary<CollisionPose, ClosestApproach> closestApproaches = new Dictionary<CollisionPose, ClosestApproach>();
         private List<Point3D> framingPoints;
         private string framingBeam;
         private bool framingBody, framingTable, framingEnvelope, framingRoom, framingGhosts;
@@ -32,6 +33,7 @@ namespace ClearPlan.Presentation.Views
         private CollisionPose framingPose;
         private bool captureRequested;
         private bool reportOrientationLayout;
+        private const double ReportTextScale = 1.4; // the picture is printed only 9 to 13 cm wide
         private byte[] orientationPng;
         private ReviewBeamAnalysis insetBeam;
         private ReviewControlPointSample insetCp;
@@ -124,7 +126,8 @@ namespace ClearPlan.Presentation.Views
             InitializeComponent();
             playback.Tick += (s, e) => { if (model == null || !IsVisible) { playback.Stop(); if (model != null) model.StopPlayback(); } else model.AdvancePlayback(); };
             DataContextChanged += ContextChanged;
-            Loaded += (s, e) => { Connect(); if (model != null && model.WorstPoseCommand.CanExecute(null)) model.WorstPoseCommand.Execute(null); ScheduleRender(); };
+            Loaded += (s, e) => { Connect(); if (model != null && model.WorstPoseCommand.CanExecute(null)) model.WorstPoseCommand.Execute(null);
+                if (model != null && model.CameraAtStart && model.RoomView && HasHead(model.SelectedPose)) model.Yaw = HeadViewYaw(model.SelectedPose); ScheduleRender(); };
             Unloaded += (s, e) => { playback.Stop(); if (model != null) { model.StopPlayback(); model.SceneChanged -= Changed; model.PropertyChanged -= ModelPropertyChanged; } model = null; };
             IsVisibleChanged += (s, e) => { if (!IsVisible) { playback.Stop(); if (model != null) model.StopPlayback(); } };
             SizeChanged += (s, e) => ScheduleRender();
@@ -186,7 +189,9 @@ namespace ClearPlan.Presentation.Views
             SceneViewport.Children.Clear();
             ClearRoomReference();
             DrawMlcInset();
-            ModulationLegend.Text = "Angular meterset unavailable / fixed gantry";
+            ModulationLegend.Text = ""; // filled below when the gantry moves during the beam
+            HeadOverlay.Children.Clear();
+            HeadLegend.Visibility = AxisLegend.Visibility = Visibility.Collapsed;
             // Live bindings can advance before the queued 3D draw. Keep every
             // label inside the scene on the pose rendered in this same pass.
             ScenePoseHeading.Text = model == null ? "" : ClearPlan.Core.Localization.ReviewLanguage.Display(model.PoseText);
@@ -195,8 +200,19 @@ namespace ClearPlan.Presentation.Views
             SceneActiveStatus.Text = model == null || model.SelectedFrame == null ? "—" : ClearPlan.Core.Localization.ReviewLanguage.Display(model.SelectedFrame.StatusText);
             SceneActiveStatus.Foreground = model == null || model.SelectedFrame == null ? Brushes.White : (Brush)new BrushConverter().ConvertFromString(model.SelectedFrame.StatusColor);
             SceneSampling.Text = model == null ? "" : ClearPlan.Core.Localization.ReviewLanguage.Display(model.SamplingText);
+            // One position only: field and position are the same, no second result line.
+            bool single = model != null && model.BeamFrames.Count == 1;
+            SceneActiveLabel.Text = single ? "" : ClearPlan.Core.Localization.ReviewLanguage.Text(" · Aktiv: ");
+            if (single)
+            {
+                SceneActiveStatus.Text = ""; SceneSampling.Text = "";
+                if (!model.IsRadialReview && model.SelectedFrame != null) SceneSummary.Text = ClearPlan.Core.Localization.ReviewLanguage.Display(model.SelectedFrame.StatusText);
+            }
+            SceneSamplingLegend.Visibility = single ? Visibility.Collapsed : Visibility.Visible;
             if (model == null || !model.HasScene) return;
-            if (!ReferenceEquals(cachedScene, model.Scene)) { cachedScene = model.Scene; surfaceMeshes.Clear(); envelopeMeshes.Clear(); framingPoints = null; }
+            BodyLegend.Foreground = ImageBrush("body"); CouchLegend.Foreground = ImageBrush("couch"); HeadLegend.Foreground = ImageBrush("gantry-head");
+            if (HasHead(model.SelectedPose)) HeadLegend.Visibility = AxisLegend.Visibility = Visibility.Visible;
+            if (!ReferenceEquals(cachedScene, model.Scene)) { cachedScene = model.Scene; surfaceMeshes.Clear(); envelopeMeshes.Clear(); closestApproaches.Clear(); framingPoints = null; }
             var pose = model.SelectedPose;
             // Conflicting ring/bore identity must never acquire a C-arm schematic.
             bool boreReference = (model.HasSourceModel && model.Scene.SourceModel.Kind == "HalcyonBoreSource") ||
@@ -211,16 +227,13 @@ namespace ClearPlan.Presentation.Views
             RoomReferenceRoot.Visibility = showReference ? Visibility.Visible : Visibility.Collapsed;
             RoomReferenceUnavailable.Visibility = cArm || boreReference ? Visibility.Collapsed : Visibility.Visible;
             ConfigureOrientationLayout();
-            SceneViewport.Margin = IsoOverlay.Margin = new Thickness(0,50,0,42);
+            SceneViewport.Margin = IsoOverlay.Margin = HeadOverlay.Margin = new Thickness(0,50,0,42);
             IllustrationRoot.UpdateLayout();
-            if (!captureRequested)
-            {
-                // Wrapped labels remain outside the patient viewport even in
-                // the compact layout. The report retains its fixed capture fit.
-                SceneViewport.Margin = IsoOverlay.Margin = new Thickness(0, Math.Max(50,SceneHeadingPanel.ActualHeight+24),
-                    0,Math.Max(42,SceneLegend.ActualHeight+20));
-                IllustrationRoot.UpdateLayout();
-            }
+            // Wrapped labels remain outside the patient viewport, in the GUI and in the report picture.
+            double textScale = captureRequested ? ReportTextScale : 1;
+            SceneViewport.Margin = IsoOverlay.Margin = HeadOverlay.Margin = new Thickness(0, Math.Max(50,SceneHeadingPanel.ActualHeight*textScale+24),
+                0,Math.Max(42,SceneLegend.ActualHeight*textScale+20));
+            IllustrationRoot.UpdateLayout();
             if ((cArm || boreReference) && pose != null)
             {
                 var reference = boreReference ? CreateRingReference(pose) : CreateRoomReference(pose);
@@ -295,7 +308,8 @@ namespace ClearPlan.Presentation.Views
             var display = model.RoomView ? RoomDisplayTransform(pose) : Transform3D.Identity;
             group.Transform = display;
             SceneViewport.Children.Add(new ModelVisual3D { Content = group });
-            double yaw = model.Yaw * Math.PI / 180, tilt = model.Elevation * Math.PI / 180;
+            // The report picture has no camera controls: it always looks at the front of the head from the free side.
+            double yaw = (captureRequested && HasHead(pose) && model.RoomView ? HeadViewYaw(pose) : model.Yaw) * Math.PI / 180, tilt = model.Elevation * Math.PI / 180;
             var outward = new Vector3D(Math.Sin(yaw)*Math.Cos(tilt), -Math.Sin(tilt), Math.Cos(yaw)*Math.Cos(tilt));
             var right = Vector3D.CrossProduct(-outward, new Vector3D(0,-1,0)); right.Normalize();
             var up = Vector3D.CrossProduct(right, -outward); up.Normalize();
@@ -319,6 +333,10 @@ namespace ClearPlan.Presentation.Views
             double distance = framingRadius*3+2000;
             SceneViewport.Camera = new OrthographicCamera(target + outward*distance, -outward, up, span)
                 { NearPlaneDistance=1, FarPlaneDistance=distance+framingRadius*5 };
+            DrawHeadOverlay(pose, display, world => {
+                var offset = world-framingOrigin;
+                return new Point(SceneViewport.ActualWidth/2+(Vector3D.DotProduct(offset,right)-centerX)/span*SceneViewport.ActualWidth,
+                    SceneViewport.ActualHeight/2+(centerY-Vector3D.DotProduct(offset,up))/(span/aspect)*SceneViewport.ActualHeight); });
             var isoOffset = origin-framingOrigin;
             IsoMarker.RenderTransform = new TranslateTransform((Vector3D.DotProduct(isoOffset,right)-centerX)/span*SceneViewport.ActualWidth,
                 (centerY-Vector3D.DotProduct(isoOffset,up))/(span/aspect)*SceneViewport.ActualHeight);
@@ -337,12 +355,74 @@ namespace ClearPlan.Presentation.Views
             }
             finally { RoomReferenceRoot.Visibility = visibility; }
         }
+        /// <summary>Names the gantry head and marks beam axis and smallest distance. Drawn over the scene, so that nothing hides them.</summary>
+        private void DrawHeadOverlay(CollisionPose pose, Transform3D display, Func<Point3D, Point> project)
+        {
+            if (!HasHead(pose)) return;
+            double width = SceneViewport.ActualWidth, height = SceneViewport.ActualHeight; if (width < 2 || height < 2) return;
+            bool sphere = model.DeviceEnvelopeDrawable;
+            var iso = Point(pose.Isocenter); var axis = Point(pose.Source) - iso; if (axis.Length < 1e-6) return; axis.Normalize();
+            double front, center;
+            if (sphere) { center = model.Scene.Profile.HeadCenterFromIsoMm; front = center - model.Scene.Profile.HeadRadiusMm; }
+            else
+            {
+                var outline = GantryHeadGeometry.Outline(model.Scene.SourceModel); if (outline.Count == 0) return;
+                front = outline[0][0]; center = (front + outline.Last()[0]) / 2;
+            }
+            double font = captureRequested ? 24 : 13, line = captureRequested ? 3 : 1.8;
+            Func<Point3D, Point> at = p => project(display.Transform(p));
+            Point isoPoint = at(iso), frontPoint = at(iso + axis * front), centerPoint = at(iso + axis * center);
+            HeadOverlay.Children.Add(new System.Windows.Shapes.Line { Tag = "axis", X1 = isoPoint.X, Y1 = isoPoint.Y, X2 = frontPoint.X, Y2 = frontPoint.Y,
+                Stroke = AxisLegend.Foreground, StrokeThickness = line * 0.8, StrokeDashArray = new DoubleCollection { 4, 3 } });
+            PlaceLabel(ClearPlan.Core.Localization.ReviewLanguage.Text("Gantry-Kopf"), Brushes.White, font, centerPoint, new Vector(0, 0), width, height);
+            var frame = model.SelectedFrame; double? minimum = frame == null || frame.Frame.RadialReview != null ? null : frame.MinimumDisplayedDistance;
+            if (!minimum.HasValue || minimum.Value <= 0) return;
+            ClosestApproach closest;
+            if (!closestApproaches.TryGetValue(pose, out closest))
+                closestApproaches.Add(pose, closest = GantryHeadGeometry.Closest(model.Scene, pose, sphere));
+            if (closest == null || (closest.Role == "External" ? !model.BodyVisible : !model.TableVisible)) return;
+            Point from = at(Point(closest.Surface)), to = at(Point(closest.Head));
+            HeadOverlay.Children.Add(new System.Windows.Shapes.Line { Tag = "distance", X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y, Stroke = Brushes.White, StrokeThickness = line });
+            foreach (var end in new[] { from, to })
+            {
+                var dot = new System.Windows.Shapes.Ellipse { Width = line * 3.4, Height = line * 3.4, Fill = Brushes.White };
+                Canvas.SetLeft(dot, end.X - dot.Width / 2); Canvas.SetTop(dot, end.Y - dot.Height / 2); HeadOverlay.Children.Add(dot);
+            }
+            // The value stands beside the line, on the side away from the beam axis.
+            var middle = new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2); var direction = to - from;
+            var side = direction.Length < 1e-6 ? new Vector(1, 0) : new Vector(-direction.Y, direction.X) / direction.Length;
+            var away = middle - new Point((isoPoint.X + frontPoint.X) / 2, (isoPoint.Y + frontPoint.Y) / 2);
+            if (away * side < 0) side = -side;
+            PlaceLabel(minimum.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " mm", Brushes.White, font, middle, side, width, height);
+        }
+        /// <summary>Camera angle from the foot end towards the gantry, on the side opposite to the head.</summary>
+        private static double HeadViewYaw(CollisionPose pose)
+        {
+            var room = RoomDisplayTransform(pose); double side = room.Transform(Point(pose.Source)).X - pose.Isocenter.X;
+            return side > 1e-6 ? -155 : 155;
+        }
+        private static Brush ImageBrush(string key) { return (Brush)new BrushConverter().ConvertFromString(ClearPlan.Core.Settings.ImageColors.Hex(key)); }
+        private bool HasHead(CollisionPose pose)
+        {
+            return model != null && pose != null && ((model.DeviceEnvelopeDrawable && model.Scene.Profile.Kind == "CArmSphere") ||
+                (model.SourceEnvelopeDrawable && model.Scene.SourceModel.Kind == "TrueBeamHeadSource"));
+        }
+        private void PlaceLabel(string text, Brush color, double font, Point anchor, Vector side, double width, double height)
+        {
+            var label = new Border { Background = new SolidColorBrush(Color.FromArgb(215, 23, 33, 43)), CornerRadius = new CornerRadius(3), Padding = new Thickness(font * 0.35, font * 0.1, font * 0.35, font * 0.15),
+                Child = new TextBlock { Text = text, Foreground = color, FontSize = font, FontWeight = FontWeights.SemiBold } };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); var size = label.DesiredSize;
+            double x = anchor.X - size.Width / 2 + side.X * (size.Width / 2 + font * 0.6), y = anchor.Y - size.Height / 2 + side.Y * (size.Height / 2 + font * 0.6);
+            Canvas.SetLeft(label, Math.Max(0, Math.Min(width - size.Width, x))); Canvas.SetTop(label, Math.Max(0, Math.Min(height - size.Height, y)));
+            HeadOverlay.Children.Add(label);
+        }
         private void ConfigureOrientationLayout()
         {
             RoomReferenceColumn.Width = new GridLength(!captureRequested && RoomReferenceRoot.Visibility == Visibility.Visible
                 ? Math.Max(124,Math.Min(156,IllustrationRoot.ActualWidth*0.22)) : 0);
             if (!captureRequested || reportOrientationLayout) return;
             reportOrientationLayout = true;
+            SceneHeadingPanel.LayoutTransform = SceneLegend.LayoutTransform = new ScaleTransform(ReportTextScale, ReportTextScale);
             Grid.SetColumn(RoomReferenceRoot,0); Grid.SetColumnSpan(RoomReferenceRoot,2);
             RoomReferenceRoot.Width=380; RoomReferenceRoot.Height=132;
             RoomReferenceRoot.HorizontalAlignment=HorizontalAlignment.Center; RoomReferenceRoot.VerticalAlignment=VerticalAlignment.Bottom;
@@ -589,7 +669,7 @@ namespace ClearPlan.Presentation.Views
                     : frame.StatusCode == "hit" || frame.StatusCode == "model-hit" ? Color.FromRgb(255,123,114) : Color.FromRgb(242,196,92);
                 if (previous.HasValue) Add(group, Segment(previous.Value,marker,1.8), Color.FromArgb(150,180,195,205));
                 Add(group, Marker(marker,ReferenceEquals(frame,model.SelectedFrame) ? 12 : 7),color);
-                if (ReferenceEquals(frame,model.SelectedFrame)) Add(group,Segment(origin,marker,1.3),Color.FromArgb(180,190,216,225));
+                if (ReferenceEquals(frame,model.SelectedFrame) && !HasHead(frame.Frame.Pose)) Add(group,Segment(origin,marker,1.3),Color.FromArgb(180,190,216,225));
                 previous=marker;
             }
         }
@@ -640,14 +720,17 @@ namespace ClearPlan.Presentation.Views
                 {
                     var source = model.Scene.SourceModel;
                     if (source.Kind == "TrueBeamHeadSource")
+                    {
+                        var outline = GantryHeadGeometry.Outline(source);
+                        meshes.Add(GantryHead(origin, direction, outline));
+                        meshes.Add(GantryHeadEdges(origin, direction, outline, 3));
                         foreach (var obstacle in source.HeadObstacles)
                         {
                             double? coveredFrom = source.HeadObstacles.Where(other => other.FrontFaceFromIsoMm > obstacle.FrontFaceFromIsoMm && other.RadiusMm >= obstacle.RadiusMm)
                                 .Select(other => (double?)other.FrontFaceFromIsoMm).Min();
-                            meshes.Add(SourceHead(origin, direction, obstacle.FrontFaceFromIsoMm, obstacle.RadiusMm, source.ReachRadiusMm, coveredFrom));
-                            meshes.Add(SourceHeadOutline(origin, direction, obstacle.FrontFaceFromIsoMm, obstacle.RadiusMm, source.ReachRadiusMm, coveredFrom, false));
                             meshes.Add(SourceHeadOutline(origin, direction, obstacle.FrontFaceFromIsoMm, obstacle.RadiusMm, source.ReachRadiusMm, coveredFrom, true));
                         }
+                    }
                     else
                     {
                         var center = new Point3D(origin.X, origin.Y, (lowZ + highZ) / 2);
@@ -668,14 +751,24 @@ namespace ClearPlan.Presentation.Views
                 var materialColor = color;
                 if (sourceHead)
                 {
-                    // All other angles show only a thin front-face boundary. The
-                    // active model has opaque contours and a quiet volume tint.
-                    // No geometry or status in the distance calculation is changed.
-                    // The semi-infinite obstacle is a mathematical no-fly model,
-                    // not a physical cylinder above the patient. Show its front
-                    // boundary only; the same full obstacle still drives checks.
-                    if (i % 3 != 2) continue;
-                    materialColor.A = active ? (byte)80 : (byte)40;
+                    // Selected angle: the whole head as a translucent body with edges in the status color.
+                    // All other angles: thin front edge only, so that many positions do not hide the patient.
+                    if (active ? i > 1 : i < 2) continue;
+                    if (active && i == 0)
+                    {
+                        // Front faces only: a second, hidden layer would make the translucent head patchy.
+                        var headColor = (Color)ColorConverter.ConvertFromString(ClearPlan.Core.Settings.ImageColors.Hex("gantry-head")); headColor.A = 165;
+                        group.Children.Add(new GeometryModel3D(meshes[i], new DiffuseMaterial(new SolidColorBrush(headColor))));
+                        continue;
+                    }
+                    if (active)
+                    {
+                        // Unshaded, so that the status color is the same all around the head.
+                        var edge = new MaterialGroup(); edge.Children.Add(new DiffuseMaterial(Brushes.Black)); edge.Children.Add(new EmissiveMaterial(new SolidColorBrush(materialColor)));
+                        group.Children.Add(new GeometryModel3D(meshes[i], edge) { BackMaterial = edge });
+                        continue;
+                    }
+                    materialColor.A = 40;
                 }
                 // The fixed ring is a cage, not an opaque wall over the anatomy.
                 // Its active edges remain fully opaque; the shell only indicates the no-fly boundary.
@@ -750,44 +843,55 @@ namespace ClearPlan.Presentation.Views
             for (int slice = 0; slice < slices; slice++) Quad(mesh, ring * (slices + 1) + slice, (ring + 1) * (slices + 1) + slice, (ring + 1) * (slices + 1) + slice + 1, ring * (slices + 1) + slice + 1);
             return mesh;
         }
-        private static MeshGeometry3D SourceHead(Point3D iso, Vector3D axis, double face, double radius, double reach, double? coveredFrom)
+        /// <summary>Closed body of the gantry head around the beam axis, faces outward. Shape and size come from the configured model only.</summary>
+        private static MeshGeometry3D GantryHead(Point3D iso, Vector3D axis, IList<double[]> outline)
         {
-            // Semi-infinite source obstacle intersected with its stated spherical reach.
-            // No finite rear-head depth is invented for this illustration.
-            var mesh = new MeshGeometry3D(); const int slices = 64, rings = 12;
-            double radial = Math.Min(radius, Math.Sqrt(Math.Max(0, reach * reach - face * face)));
-            if (radial <= 0) return mesh;
+            var mesh = new MeshGeometry3D(); const int slices = 72;
+            if (outline == null || outline.Count < 2 || axis.Length < 1e-6) return mesh;
+            axis.Normalize();
             var u = Vector3D.CrossProduct(axis, Math.Abs(axis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(0, 1, 0));
             u.Normalize(); var v = Vector3D.CrossProduct(axis, u);
-            mesh.Positions.Add(iso + axis * face);
-            for (int i = 0; i <= slices; i++)
+            for (int n = 1; n < outline.Count; n++)
             {
-                double angle = i * 2 * Math.PI / slices;
-                mesh.Positions.Add(iso + axis * face + (u * Math.Cos(angle) + v * Math.Sin(angle)) * radial);
+                // Own points per section keep the edges of the head sharp.
+                int offset = mesh.Positions.Count;
+                double reach = outline[outline.Count - 1][0]; // the rear follows a sphere around the isocenter
+                bool rear = new[] { outline[n - 1], outline[n] }.All(p => Math.Abs(Math.Sqrt(p[0] * p[0] + p[1] * p[1]) - reach) < 1e-6);
+                foreach (var ring in new[] { outline[n - 1], outline[n] })
+                    for (int i = 0; i <= slices; i++)
+                    {
+                        double angle = i * 2 * Math.PI / slices; var radial = u * Math.Cos(angle) + v * Math.Sin(angle);
+                        mesh.Positions.Add(iso + axis * ring[0] + radial * ring[1]);
+                        var normal = rear ? axis * ring[0] + radial * ring[1] : axis * (outline[n - 1][1] - outline[n][1]) + radial * (outline[n][0] - outline[n - 1][0]);
+                        normal.Normalize(); mesh.Normals.Add(normal);
+                    }
+                for (int i = 0; i < slices; i++) Quad(mesh, offset + i, offset + i + 1, offset + slices + 1 + i + 1, offset + slices + 1 + i);
             }
-            for (int i = 1; i <= slices; i++) { mesh.TriangleIndices.Add(0); mesh.TriangleIndices.Add(i + 1); mesh.TriangleIndices.Add(i); }
-            int cap = mesh.Positions.Count;
-            if (coveredFrom.HasValue && coveredFrom.Value < Math.Sqrt(reach * reach - radial * radial))
+            return mesh;
+        }
+        /// <summary>Edges of the head as round lines that stay visible from every direction.</summary>
+        private static MeshGeometry3D GantryHeadEdges(Point3D iso, Vector3D axis, IList<double[]> outline, double thickness)
+        {
+            var mesh = new MeshGeometry3D(); const int slices = 72;
+            if (outline == null || outline.Count < 2 || axis.Length < 1e-6) return mesh;
+            axis.Normalize();
+            var u = Vector3D.CrossProduct(axis, Math.Abs(axis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(0, 1, 0));
+            u.Normalize(); var v = Vector3D.CrossProduct(axis, u);
+            var edges = new List<double[]>();
+            for (int n = 1; n < outline.Count; n++) if (Math.Abs(outline[n][0] - outline[n - 1][0]) < 1e-9 && outline[n][1] > outline[n - 1][1]) edges.Add(outline[n]);
+            var rear = outline.Where(p => Math.Abs(p[1] - outline.Max(q => q[1])) < 1e-6).Last(); if (!edges.Contains(rear)) edges.Add(rear);
+            foreach (var edge in edges)
             {
+                int offset = mesh.Positions.Count;
                 for (int i = 0; i <= slices; i++)
                 {
-                    double angle = i * 2 * Math.PI / slices;
-                    mesh.Positions.Add(iso + axis * coveredFrom.Value + (u * Math.Cos(angle) + v * Math.Sin(angle)) * radial);
+                    double angle = i * 2 * Math.PI / slices; var direction = u * Math.Cos(angle) + v * Math.Sin(angle);
+                    for (int k = 0; k < 6; k++)
+                    { double a = k * Math.PI / 3; mesh.Positions.Add(iso + axis * (edge[0] + thickness * Math.Cos(a)) + direction * (edge[1] + thickness * Math.Sin(a))); }
                 }
-                for (int i = 0; i < slices; i++) Quad(mesh, i + 1, i + 2, cap + i + 1, cap + i);
-                return mesh;
+                for (int i = 0; i < slices; i++) for (int k = 0; k < 6; k++)
+                    Quad(mesh, offset + 6 * i + k, offset + 6 * i + (k + 1) % 6, offset + 6 * (i + 1) + (k + 1) % 6, offset + 6 * (i + 1) + k);
             }
-            for (int ring = 0; ring <= rings; ring++) for (int i = 0; i <= slices; i++)
-            {
-                double r = radial * ring / rings, angle = i * 2 * Math.PI / slices;
-                mesh.Positions.Add(iso + axis * Math.Sqrt(Math.Max(0, reach * reach - r * r)) +
-                    (u * Math.Cos(angle) + v * Math.Sin(angle)) * r);
-            }
-            for (int ring = 0; ring < rings; ring++) for (int i = 0; i < slices; i++)
-                Quad(mesh, cap + ring * (slices + 1) + i, cap + ring * (slices + 1) + i + 1,
-                    cap + (ring + 1) * (slices + 1) + i + 1, cap + (ring + 1) * (slices + 1) + i);
-            int last = cap + rings * (slices + 1);
-            for (int i = 0; i < slices; i++) Quad(mesh, i + 1, i + 2, last + i + 1, last + i);
             return mesh;
         }
         private static MeshGeometry3D SourceHeadOutline(Point3D iso, Vector3D axis, double face, double radius, double reach, double? coveredFrom, bool frontOnly)

@@ -138,11 +138,11 @@ namespace ClearPlan.Core.Tests
             model.SetScene(model.Scene, null, sweep);
             TestAssert.Equal("SECOND", model.SelectedBeamId, "Start at global minimum, not the first field.");
             TestAssert.Equal("body-clear", model.SelectedFrame.StatusCode);
-            TestAssert.Equal("Clear", model.SelectedFrame.StatusText);
+            TestAssert.Equal("Frei", model.SelectedFrame.StatusText);
             TestAssert.Equal("#B7E7C3", model.SelectedFrame.StatusColor, "Body-only clear uses a light-green informational scope.");
             TestAssert.Equal("#EAF6EE", model.SelectedFrame.StatusSurface);
             var full = new CollisionSweepFrameViewModel(new CollisionSweepFrame { ModelBodyStatus="model-clear", ModelTableStatus="model-clear" });
-            TestAssert.Equal("Clear", full.StatusText);
+            TestAssert.Equal("Frei", full.StatusText);
             TestAssert.Equal("#69D391", full.StatusColor);
             TestAssert.Equal("#EAF6EE", full.StatusSurface);
             TestAssert.Equal("uncertain", model.SelectedFrame.Frame.Status, "Clinical evidence gate remains unchanged.");
