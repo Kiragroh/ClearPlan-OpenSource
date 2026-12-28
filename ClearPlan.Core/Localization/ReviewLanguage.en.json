@@ -182,6 +182,7 @@
   "Keine gültige Dosis im Plan.": "No valid dose in the plan.",
   "Fraktionszahl von Plan und Verschreibung stimmt nicht überein; der Grenzwert gilt für die ganze Verschreibung.": "Plan and prescription have different fraction numbers; the limit applies to the whole prescription.",
   "Istwert nicht verfügbar.": "Achieved value not available.",
+  "Eclipse gibt keinen Wert aus: DVH-Abtastung der Struktur unter 90 %.": "Eclipse returns no value: DVH sampling of the structure is below 90%.",
   "Maximaldosis": "Maximum dose",
   "Minimaldosis": "Minimum dose",
   "Mittlere Dosis höchstens": "Mean dose at most",

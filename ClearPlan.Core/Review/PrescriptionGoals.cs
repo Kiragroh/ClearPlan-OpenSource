@@ -306,6 +306,8 @@ namespace ClearPlan.Core.Review
         public Func<string, string> ResolveStructure { get; set; }
         /// <summary>Achieved value in the unit of the goal, or null when unavailable.</summary>
         public Func<string, PrescriptionGoal, double?> Measure { get; set; }
+        /// <summary>Known reason for a missing value, for example a structure too small for the DVH sampling; null when unknown.</summary>
+        public Func<string, string> MissingReason { get; set; }
         public IList<string> StructureOptions { get; set; }
     }
 
@@ -379,7 +381,7 @@ namespace ClearPlan.Core.Review
                         ? "Fraktionszahl von Plan und Verschreibung stimmt nicht überein; der Grenzwert gilt für die ganze Verschreibung."
                     : null;
                 double? achieved = blocked == null && context.Measure != null ? context.Measure(structure, goal) : null;
-                if (blocked == null && !achieved.HasValue) blocked = "Istwert nicht verfügbar.";
+                if (blocked == null && !achieved.HasValue) blocked = (context.MissingReason == null ? null : context.MissingReason(structure)) ?? "Istwert nicht verfügbar.";
                 ReviewStatusAndSeverity status = blocked != null
                     ? new ReviewStatusAndSeverity(ReviewStatusCodes.NotEvaluated, ReviewSeverityCodes.Info) : Judge(goal, achieved.Value);
                 rows.Add(new ReviewPqmRow

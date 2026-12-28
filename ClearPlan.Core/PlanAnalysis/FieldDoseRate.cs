@@ -3,6 +3,15 @@ using System.Linq;
 
 namespace ClearPlan.Core.PlanAnalysis
 {
+    /// <summary>Dose rate between two neighboring control points.</summary>
+    public sealed class DoseRateSegment
+    {
+        public ReviewControlPointSample From { get; set; }
+        public ReviewControlPointSample To { get; set; }
+        public double RateMuPerMin { get; set; }
+        public bool Estimated { get; set; }
+    }
+
     /// <summary>Mean, lowest and highest planned dose rate of one field, next to its machine setting. Parts without dose do not count.</summary>
     public sealed class FieldDoseRate
     {
@@ -36,6 +45,24 @@ namespace ClearPlan.Core.PlanAnalysis
                 result.Estimated = true;
                 result.Mean = estimated.Sum(point => point.EstimatedDoseRateMuPerMin.Value * point.EstimatedSegmentDurationSeconds.Value) / estimated.Sum(point => point.EstimatedSegmentDurationSeconds.Value);
                 result.Minimum = estimated.Min(point => point.EstimatedDoseRateMuPerMin); result.Maximum = estimated.Max(point => point.EstimatedDoseRateMuPerMin);
+            }
+            return result;
+        }
+
+        /// <summary>Course of the dose rate along the field: one value per interval between two control points. Empty when it is incomplete.</summary>
+        public static IList<DoseRateSegment> Segments(ReviewBeamAnalysis beam)
+        {
+            var points = beam == null || beam.ControlPoints == null ? new List<ReviewControlPointSample>() : beam.ControlPoints.ToList();
+            var result = new List<DoseRateSegment>();
+            if (points.Count < 2 || points.Any(point => point == null)) return result;
+            bool supplied = points.Any(point => Positive(point.PlannedDoseRateMuPerMin));
+            if (!supplied && beam.DoseRateEstimateStatus != "Estimated") return result;
+            for (int i = 1; i < points.Count; i++)
+            {
+                double? rate = supplied ? points[i].PlannedDoseRateMuPerMin : points[i].EstimatedDoseRateMuPerMin;
+                // A missing value is not beam off: an incomplete course is not shown at all.
+                if (!rate.HasValue || double.IsNaN(rate.Value) || double.IsInfinity(rate.Value) || rate.Value < 0) return new List<DoseRateSegment>();
+                result.Add(new DoseRateSegment { From = points[i - 1], To = points[i], RateMuPerMin = rate.Value, Estimated = !supplied });
             }
             return result;
         }

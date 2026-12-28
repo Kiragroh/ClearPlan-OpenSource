@@ -39,6 +39,10 @@ written back to the TPS.
    sampled surface point and the head, the value is the conservative lower
    bound from the table. The head color can be changed under
    **Settings → Colors**. Only the head is calculated.
+   Bars outside the contours show the dose rate along the arc; height and
+   brightness follow the value in MU/min, and the highest value is named. The
+   legend says whether the course is estimated. Without a complete course, the
+   bars show MU per degree of gantry rotation and are named as such.
    For an arc, the front contour of the head is drawn for every sampled position,
    complete and over the scene: green, yellow, or red for its result, red on top.
    The report picture shows the head at the start of the field and names the

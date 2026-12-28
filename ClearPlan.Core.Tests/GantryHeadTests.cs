@@ -179,6 +179,71 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(0, ((Canvas)ring.FindName("HeadOverlay")).Children.Count, "A ring stays one fixed ring.");
         }
 
+        public static void DoseRateCourseIsCompleteOrEmpty()
+        {
+            var beam = RateBeam(Arc(180, 40, 0)); var course = FieldDoseRate.Segments(beam);
+            TestAssert.Equal(beam.ControlPoints.Count - 1, course.Count); TestAssert.True(course.All(s => s.Estimated));
+            TestAssert.Equal(beam.ControlPoints[3].EstimatedDoseRateMuPerMin, (double?)course[2].RateMuPerMin, "A value belongs to the interval that ends at its control point.");
+            Near(600, course.Max(s => s.RateMuPerMin), 1e-6); TestAssert.Equal(0.0, course.Min(s => s.RateMuPerMin), "Beam off is part of the course.");
+            beam.ControlPoints[5].EstimatedDoseRateMuPerMin = null; TestAssert.Equal(0, FieldDoseRate.Segments(beam).Count, "A gap is never drawn as beam off.");
+            beam.DoseRateEstimateStatus = "Unavailable"; TestAssert.Equal(0, FieldDoseRate.Segments(beam).Count);
+            foreach (var point in beam.ControlPoints) point.PlannedDoseRateMuPerMin = 400;
+            TestAssert.True(FieldDoseRate.Segments(beam).All(s => !s.Estimated && s.RateMuPerMin == 400), "Values of the plan come first.");
+            TestAssert.Equal(0, FieldDoseRate.Segments(null).Count);
+        }
+
+        public static void ArcPictureShowsDoseRateOutsideTheContours()
+        {
+            foreach (string language in new[] { "de", "en" })
+                using (ReviewLanguage.Scope(language))
+                {
+                    var scene = Arc(180, 40, 0, 335, "TrueBeamHeadSource", 415); byte[] picture; var beam = RateBeam(scene); var view = DrawScene(scene, "rate_" + language, out picture, beam);
+                    string legend = ((TextBlock)view.FindName("ModulationLegend")).Text;
+                    TestAssert.Equal(language == "de" ? "Säulen außen: Dosisrate (geschätzt) · 0–600 MU/min" : "Outer bars: dose rate (estimated) · 0–600 MU/min", legend);
+                    TestAssert.True(Texts((Canvas)view.FindName("HeadOverlay")).Contains("600 MU/min"), "The highest value is named at the scale.");
+                    var overlay = (Canvas)view.FindName("HeadOverlay"); var legendTop = ((System.Windows.FrameworkElement)view.FindName("SceneLegend")).TranslatePoint(new System.Windows.Point(), overlay).Y;
+                    foreach (var label in overlay.Children.OfType<Border>()) TestAssert.True(Canvas.GetTop(label) + label.DesiredSize.Height <= legendTop + 0.5, "No label covers the legend: " + ((TextBlock)label.Child).Text);
+                    // The bars start outside every contour, and the height follows the rate.
+                    var bars = Bars(view); TestAssert.Equal(beam.ControlPoints.Count(p => p.EstimatedDoseRateMuPerMin > 0), bars.Count, "One bar per interval with dose.");
+                    var inner = bars.Select(b => b.Positions.Min(p => ((Vector3D)p).Length)).ToList(); var height = bars.Select((b, i) => b.Positions.Max(p => ((Vector3D)p).Length) - inner[i]).ToList();
+                    TestAssert.True(inner.Min() > Math.Sqrt(420 * 420 + 370 * 370), "Outside the contours: " + inner.Min());
+                    var rates = beam.ControlPoints.Where(p => p.EstimatedDoseRateMuPerMin > 0).Select(p => p.EstimatedDoseRateMuPerMin.Value).ToList();
+                    for (int i = 0; i < bars.Count; i++) Near(rates[i] / 600, height[i] / height.Max(), 0.02, "Bar " + i);
+                    TestAssert.Equal(29, ((Canvas)view.FindName("HeadOverlay")).Children.OfType<System.Windows.Shapes.Polygon>().Count(p => (string)p.Tag == "contour"), "The contours stay.");
+                }
+            byte[] more; var full = Arc(181, 179, 0); DrawScene(full, "rate_voll", out more, RateBeam(full)); var turned = Arc(180, 20, 330, 335); DrawScene(turned, "rate_T330", out more, RateBeam(turned));
+            // Without a course of the dose rate, MU per degree take the same place and are named as such.
+            using (ReviewLanguage.Scope("de"))
+            {
+                var scene = Arc(180, 40, 0); var beam = RateBeam(scene); beam.DoseRateEstimateStatus = "Unavailable"; var view = DrawScene(scene, "rate_ohne", out more, beam);
+                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Säulen außen: MU je Grad Gantrydrehung · 0–"), ((TextBlock)view.FindName("ModulationLegend")).Text); TestAssert.True(Bars(view).Count > 0);
+                // The ring picture is unchanged.
+                scene = Arc(180, 40, 0, 0, "HalcyonBoreSource"); view = DrawScene(scene, "rate_ring", out more, RateBeam(scene));
+                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Radiale Striche: MU je Grad"), "Ring"); TestAssert.Equal(0, Bars(view).Count);
+            }
+        }
+
+        private static List<MeshGeometry3D> Bars(CollisionView view)
+        {
+            var content = (Model3DGroup)((ModelVisual3D)((Viewport3D)view.FindName("SceneViewport")).Children[0]).Content;
+            return content.Children.OfType<Model3DGroup>().SelectMany(g => g.Children.OfType<GeometryModel3D>()).Select(g => (MeshGeometry3D)g.Geometry).ToList();
+        }
+        /// <summary>A field with dose rates from 0 to 600 MU/min along the poses of the scene.</summary>
+        private static ReviewBeamAnalysis RateBeam(CollisionScene scene)
+        {
+            var beam = new ReviewBeamAnalysis { BeamId = "Field 1", Technique = "ARC", MetersetMu = 300, NominalDoseRateMuPerMin = 600, DoseRateEstimateStatus = "Estimated", NativeGeometryFingerprint = "beam" };
+            double turned = scene.Poses[1].GantryDegrees - scene.Poses[0].GantryDegrees; beam.GantryDirection = turned > 0 && turned < 180 || turned < -180 ? "Clockwise" : "CounterClockwise";
+            double sum = 0; beam.ControlPoints = new List<ReviewControlPointSample>();
+            for (int i = 0; i < scene.Poses.Count; i++)
+            {
+                double share = i == 0 ? 0 : i % 25 < 3 ? 0 : i % 25 == 12 ? 1 : 0.25 + 0.7 * Math.Abs(Math.Sin(i * 0.13)); sum += share;
+                beam.ControlPoints.Add(new ReviewControlPointSample { Index = i, GantryAngleDegrees = scene.Poses[i].GantryDegrees, CumulativeMetersetWeight = sum,
+                    EstimatedDoseRateMuPerMin = i == 0 ? (double?)null : 600 * share, EstimatedSegmentDurationSeconds = i == 0 ? (double?)null : 0.33 });
+            }
+            foreach (var point in beam.ControlPoints) point.CumulativeMetersetWeight /= sum;
+            return beam;
+        }
+
         private static CollisionScene Arc(double from, double to, double couch, double bodyRadius = 0, string kind = "TrueBeamHeadSource", double bodyWidth = 0)
         {
             var scene = Scene(kind, from, couch, bodyRadius, bodyWidth); int index = 0; var poses = new List<CollisionPose>();
@@ -195,10 +260,15 @@ namespace ClearPlan.Core.Tests
         {
             return DrawScene(Scene(kind, angle, couch, bodyRadius), kind + "_" + angle + (couch == 0 ? "" : "_T" + couch) + (bodyRadius == 0 ? "" : "_nah") + "_" + ReviewLanguage.Code, out picture);
         }
-        private static CollisionView DrawScene(CollisionScene scene, string file, out byte[] picture)
+        private static CollisionView DrawScene(CollisionScene scene, string file, out byte[] picture, ReviewBeamAnalysis beam = null)
         {
             var snapshot = SyntheticScenarioFactory.Create("baseline-pass"); snapshot.Synthetic = false; // native-mode contract, synthetic surfaces
             scene.PlanKey = snapshot.ActivePlanKey;
+            if (beam != null)
+            {
+                snapshot.PlanAnalysis.Beams = new List<ReviewBeamAnalysis> { beam }; snapshot.PlanAnalysis.NativePlanFingerprint = scene.NativePlanFingerprint = "plan";
+                scene.NativeBeamFingerprints = new Dictionary<string, string> { { beam.BeamId, beam.NativeGeometryFingerprint } };
+            }
             var model = new CollisionViewModel(snapshot); model.SetScene(scene, null, CollisionSweep.Evaluate(scene, CancellationToken.None));
             model.IncludeInReport = true;
             if (model.WorstPoseCommand.CanExecute(null)) model.WorstPoseCommand.Execute(null);

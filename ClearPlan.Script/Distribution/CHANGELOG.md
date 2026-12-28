@@ -15,6 +15,7 @@
 - Target goals use the dose of each target from the linked prescription and are written with the dose. Missing or unreadable limits can be completed by hand until ClearPlan is closed.
 - A goal for a paired organ in a goal table (for example Lens_L/R) now gives one row per side when both sides are contoured. Before, such goals counted as ambiguous and were only included in the number of hidden goals.
 - A criterion without a unit, such as D35, is reported as not readable and shows no achieved value. Before, the number of the criterion itself appeared as the achieved value; the goal was already marked as not assessed.
+- A goal without an achieved value names the reason when Eclipse samples less than 90% of a small structure, for example a lens.
 - Plan checks show a priority (minor, major) and a fixed check ID instead of a category. Folder and key of the review log can be set in the settings.
 - Goal tables have one priority column, the priority of the goal itself. Whether a goal is within the tolerated limit or missed is shown by the status alone; "minor" and "major" are now used for plan checks and Eclipse warnings only.
 - The first page gives pixel spacing and slice thickness of CT and dose, the dose algorithm (also for electrons), and who created and approved the plan. A dose without an algorithm in Eclipse is marked "Imported dose". Before, the names were lost after the field analysis.
@@ -22,6 +23,7 @@
 - New page per field: smallest modeled distance, BAM, mean opening, and mean and range of the dose rate. CT planes zoom to the 30% isodose plus 1 cm, field pictures to the largest MLC opening plus 3 cm; both can be changed.
 - Clearance picture for C-arm machines: the gantry head is drawn as a body with its name, the beam axis, and the smallest distance in mm. The report looks from the foot end towards the gantry, from the side opposite to the head. Before, only the thin front edge of the head was visible. The head has the size of the configured model, and the calculation is unchanged. The German view now says "Frei" instead of "Clear".
 - Arcs are checked every 5° instead of every 10°, plus the start and end of the arc. For C-arm machines, the picture shows the head at the start of the field and its front contour at every checked position in green, yellow, or red. The heading names the gantry angle with the smallest distance.
+- Clearance picture for C-arm machines: the dose rate along the arc is drawn as solid bars outside the contours, with height and brightness following the value in MU/min. The legend says whether the course is estimated. Without a course, MU per degree are shown and named. The picture for ring machines is unchanged.
 - Colors of all markings in the pictures and the DRR brightness can be changed. Jaws are now orange with a dark edge instead of yellow, and DRRs are drawn at 75% brightness. A dose level has the same color in all CT planes.
 - The report is now called Plan Report. Long structure names wrap, fields are listed by name, and static fields share a page in pairs.
 - New synthetic chest phantom for demonstration and tests, with two dose levels.

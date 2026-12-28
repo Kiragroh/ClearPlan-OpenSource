@@ -103,6 +103,18 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(Ddl(data).Contains("Zieltabelle für diesen Plan nicht bestätigt."));
         }
 
+        public static void SmallStructureNamesTheSampling()
+        {
+            var goals = PrescriptionGoalReader.Read(new[] { new PrescriptionLimit { Structure = "Lens_L", Type = "MaximumDvhDose", Value1 = "0.03", Unit1 = "cm3", Value2 = "5", Unit2 = "Gy" } });
+            Func<Func<string, string>, string> reason = missing => PrescriptionGoalRows.Create(goals, new PrescriptionGoalContext { PlanFractions = 10, PrescriptionFractions = 10, DoseValid = true,
+                ResolveStructure = name => name, Measure = (id, goal) => null, MissingReason = missing }).Single().Explanation;
+            TestAssert.True(reason(id => "Eclipse gibt keinen Wert aus: DVH-Abtastung der Struktur unter 90 %.").Contains("DVH-Abtastung"), reason(id => "x")); TestAssert.True(reason(id => null).Contains("Istwert nicht verfügbar."));
+            TestAssert.Equal("Eclipse returns no value: DVH sampling of the structure is below 90%.", InEnglish("Eclipse gibt keinen Wert aus: DVH-Abtastung der Struktur unter 90 %."));
+            var data = Data(); foreach (var row in data.PqmRows) { row.Status = ReviewStatusCodes.NotEvaluated; row.AchievedValue = null; row.Explanation = "achieved: insufficient dose or sampling coverage."; }
+            TestAssert.True(Ddl(data).Contains("Dosis oder DVH-Abtastung deckt weniger als 90 % der Struktur ab."));
+        }
+        private static string InEnglish(string text) { using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en")) return ClearPlan.Core.Localization.ReviewLanguage.Display(text); }
+
         public static void UnreadableCriterionSaysWhatIsMissing()
         {
             var data = Data(); foreach (var row in data.PqmRows)

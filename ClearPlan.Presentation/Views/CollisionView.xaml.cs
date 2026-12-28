@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -189,7 +189,7 @@ namespace ClearPlan.Presentation.Views
             SceneViewport.Children.Clear();
             ClearRoomReference();
             DrawMlcInset();
-            ModulationLegend.Text = ""; // filled below when the gantry moves during the beam
+            rateScale = null; ModulationLegend.Text = ""; // filled below when the gantry moves during the beam
             HeadOverlay.Children.Clear();
             HeadLegend.Visibility = AxisLegend.Visibility = Visibility.Collapsed;
             // Live bindings can advance before the queued 3D draw. Keep every
@@ -237,6 +237,8 @@ namespace ClearPlan.Presentation.Views
             RoomReferenceUnavailable.Visibility = cArm || boreReference ? Visibility.Collapsed : Visibility.Visible;
             ConfigureOrientationLayout();
             SceneViewport.Margin = IsoOverlay.Margin = HeadOverlay.Margin = new Thickness(0,50,0,42);
+            // The line for the bars is filled while drawing; its height is needed for the layout before.
+            if (HasHead(pose) && model.GhostsVisible && model.MlcBeam != null) ModulationLegend.Text = RateLegend(ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate (geschätzt)", "dose rate (estimated)"), "0000 MU/min");
             IllustrationRoot.UpdateLayout();
             // Wrapped labels remain outside the patient viewport, in the GUI and in the report picture.
             double textScale = captureRequested ? ReportTextScale : 1;
@@ -297,7 +299,7 @@ namespace ClearPlan.Presentation.Views
             if (model.GhostsVisible && !ring && !arc)
                 DrawTrajectory(group, origin);
             if (model.GhostsVisible)
-                DrawAngularMeterset(group);
+                if (HasHead(pose)) DrawDoseRateBars(group); else DrawAngularMeterset(group);
             if (model.HullsVisible && !ring)
             {
                 var distinct = new List<CollisionPose>();
@@ -390,6 +392,7 @@ namespace ClearPlan.Presentation.Views
             var places = new List<Point> { centerPoint };
             foreach (double k in new[] { 2.5, 4, 6, 8 }) foreach (var v in new[] { outward, beside, -beside, outward + beside, outward - beside }) places.Add(centerPoint + v * font * k);
             PlaceFree(ClearPlan.Core.Localization.ReviewLanguage.Text("Gantry-Kopf") + (captureRequested && model.BeamFrames.Count > 1 ? " · Start " + bodyPose.GantryDegrees.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "°" : ""), Brushes.White, font, places, width, height);
+            DrawRateScale(at, font, width, height);
         }
         /// <summary>Front contour of the head at every checked position in the color of its result. Drawn over the scene, so that each contour stays complete.</summary>
         private void DrawContours(Func<Point3D, Point> at, double thickness)
@@ -585,9 +588,9 @@ namespace ClearPlan.Presentation.Views
                 foreach(var pose in model.Scene.Poses.Where(p=>p.BeamId==model.SelectedBeamId))
                 {
                     var direction=Point(pose.Source)-Point(pose.Isocenter);if(direction.Length<1e-6)continue;direction.Normalize();
-                    double trackRadius=DisplayTrackRadius();
+                    bool bars=HasHead(model.SelectedPose);double trackRadius=DisplayTrackRadius();
                     var transform=model.RoomView?RoomDisplayTransform(pose):Transform3D.Identity;
-                    framingPoints.Add(transform.Transform(Point(pose.Isocenter)+direction*(trackRadius*1.23)));
+                    framingPoints.Add(transform.Transform(Point(pose.Isocenter)+direction*(bars?RateBarStart()+RateBarHeightMm+20:trackRadius*1.23)));
                 }
             return framingPoints;
         }
@@ -857,17 +860,7 @@ namespace ClearPlan.Presentation.Views
         {
             var beam = model.MlcBeam; // Includes native plan/beam fingerprint guards.
             if (beam == null || beam.ControlPoints == null || beam.ControlPoints.Count < 2) return;
-            var values = new List<Tuple<CollisionPose, CollisionPose, double, double>>();
-            for (int i=1;i<beam.ControlPoints.Count;i++)
-            {
-                var a=beam.ControlPoints[i-1]; var b=beam.ControlPoints[i];
-                double? density=AngularMeterset.Density(beam,a,b), travel=AngularMeterset.Travel(beam,a,b);
-                if(!density.HasValue || !travel.HasValue || Math.Abs(travel.Value)>=180)continue;
-                var pa=model.Scene.Poses.Where(p=>p.BeamId==beam.BeamId && p.ControlPointIndex==a.Index).ToArray();
-                var pb=model.Scene.Poses.Where(p=>p.BeamId==beam.BeamId && p.ControlPointIndex==b.Index).ToArray();
-                if(pa.Length!=1||pb.Length!=1||Math.Abs(Math.IEEERemainder(pa[0].PatientSupportAngleDegrees-pb[0].PatientSupportAngleDegrees,360))>0.01)continue;
-                values.Add(Tuple.Create(pa[0],pb[0],density.Value,Math.Abs(travel.Value)));
-            }
+            var values = ArcIntervals(beam, (a, b) => AngularMeterset.Density(beam, a, b));
             if(values.Count==0)return;
             double maximum=values.Max(v=>v.Item3);
             ModulationLegend.Text=string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label("Radiale Striche: MU je Grad Gantrydrehung · 0–{0:0.##} MU/°", "Radial bars: MU per degree of gantry rotation · 0–{0:0.##} MU/°"), maximum);
@@ -889,6 +882,91 @@ namespace ClearPlan.Presentation.Views
                     if(length>0)Add(group,Segment(iso+direction*radius,iso+direction*(radius+length),1.5),Color.FromRgb(110,205,255));
                 }
             }
+        }
+        /// <summary>Intervals of the selected field with a value, a known gantry travel and matching poses.</summary>
+        private List<Tuple<CollisionPose, CollisionPose, double, double>> ArcIntervals(ReviewBeamAnalysis beam, Func<ReviewControlPointSample, ReviewControlPointSample, double?> value)
+        {
+            var values = new List<Tuple<CollisionPose, CollisionPose, double, double>>();
+            for (int i=1;i<beam.ControlPoints.Count;i++)
+            {
+                var a=beam.ControlPoints[i-1]; var b=beam.ControlPoints[i];
+                double? density=value(a,b), travel=AngularMeterset.Travel(beam,a,b);
+                if(!density.HasValue || !travel.HasValue || Math.Abs(travel.Value)>=180)continue;
+                var pa=model.Scene.Poses.Where(p=>p.BeamId==beam.BeamId && p.ControlPointIndex==a.Index).ToArray();
+                var pb=model.Scene.Poses.Where(p=>p.BeamId==beam.BeamId && p.ControlPointIndex==b.Index).ToArray();
+                if(pa.Length!=1||pb.Length!=1||Math.Abs(Math.IEEERemainder(pa[0].PatientSupportAngleDegrees-pb[0].PatientSupportAngleDegrees,360))>0.01)continue;
+                values.Add(Tuple.Create(pa[0],pb[0],density.Value,Math.Abs(travel.Value)));
+            }
+            return values;
+        }
+        private const double RateBarHeightMm = 150, RateBarHalfWidthMm = 45;
+        /// <summary>The bars stand outside every contour of the head, so that they never cover the colors of the result.</summary>
+        private double RateBarStart()
+        {
+            double front, size; return HeadContour(out front, out size) ? Math.Sqrt(front * front + size * size) + 20 : HeadReach() + 20;
+        }
+        /// <summary>Dose rate along the arc of a C-arm machine as solid bars: height and brightness follow the value. Display only.</summary>
+        private void DrawDoseRateBars(Model3DGroup group)
+        {
+            ModulationLegend.Text = ""; var beam = model.MlcBeam;
+            if (beam == null || beam.ControlPoints == null || beam.ControlPoints.Count < 2) return;
+            var course = FieldDoseRate.Segments(beam).ToDictionary(segment => segment.To, segment => segment); bool rate = course.Count > 0;
+            var values = rate ? ArcIntervals(beam, (a, b) => course[b].RateMuPerMin) : ArcIntervals(beam, (a, b) => AngularMeterset.Density(beam, a, b));
+            double maximum = values.Count == 0 ? 0 : values.Max(v => v.Item3); if (maximum <= 0) return;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            string quantity = !rate ? ClearPlan.Core.Localization.ReviewLanguage.Label("MU je Grad Gantrydrehung", "MU per degree of gantry rotation")
+                : course.Values.First().Estimated ? ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate (geschätzt)", "dose rate (estimated)") : ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate", "dose rate");
+            string top = rate ? maximum.ToString("0", culture) + " MU/min" : maximum.ToString("0.##", culture) + " MU/°";
+            ModulationLegend.Text = RateLegend(quantity, top);
+            var bars = new Model3DGroup(); double start = RateBarStart();
+            foreach (var interval in values.Where(v => v.Item3 > 0))
+            {
+                double share = interval.Item3 / maximum; Func<double, double, byte> mix = (low, high) => (byte)Math.Round(low + (high - low) * share);
+                Add(bars, RateBar(interval.Item1, interval.Item2, interval.Item4, start, RateBarHeightMm * share), Color.FromRgb(mix(30, 120), mix(80, 215), mix(130, 255)));
+            }
+            group.Children.Add(bars);
+            rateScale = Tuple.Create(values, maximum, top);
+        }
+        private static string RateLegend(string quantity, string top) { return ClearPlan.Core.Localization.ReviewLanguage.Label("Säulen außen: ", "Outer bars: ") + quantity + " · 0–" + top; }
+        private Tuple<List<Tuple<CollisionPose, CollisionPose, double, double>>, double, string> rateScale;
+        private static Vector3D Toward(CollisionPose pose) { var axis = Point(pose.Source) - Point(pose.Isocenter); if (axis.Length > 1e-6) axis.Normalize(); return axis; }
+        private static MeshGeometry3D RateBar(CollisionPose a, CollisionPose b, double degrees, double start, double height)
+        {
+            var mesh = new MeshGeometry3D(); Vector3D u = Toward(a), v = Toward(b), side = Vector3D.CrossProduct(u, v); if (side.Length < 1e-9) return mesh; side.Normalize();
+            double angle = Vector3D.AngleBetween(u, v) * Math.PI / 180; int steps = Math.Max(1, (int)Math.Ceiling(degrees / 2)); var iso = Point(a.Isocenter);
+            for (int k = 0; k <= steps; k++)
+            {
+                double t = k / (double)steps; var direction = (u * Math.Sin((1 - t) * angle) + v * Math.Sin(t * angle)) / Math.Sin(angle);
+                foreach (double radius in new[] { start, start + height }) foreach (int s in new[] { -1, 1 }) mesh.Positions.Add(iso + direction * radius + side * (s * RateBarHalfWidthMm));
+                if (k == 0) continue; int o = 4 * (k - 1);
+                Quad(mesh, o, o + 1, o + 5, o + 4); Quad(mesh, o + 2, o + 6, o + 7, o + 3); Quad(mesh, o, o + 4, o + 6, o + 2); Quad(mesh, o + 1, o + 3, o + 7, o + 5);
+            }
+            int e = 4 * steps; Quad(mesh, 0, 2, 3, 1); Quad(mesh, e, e + 1, e + 3, e + 2); return mesh;
+        }
+        /// <summary>Zero line and highest value of the bars, with its number.</summary>
+        private void DrawRateScale(Func<Point3D, Point> at, double font, double width, double height)
+        {
+            if (rateScale == null) return; var blue = ModulationLegend.Foreground; double start = RateBarStart();
+            foreach (double level in new[] { 0, RateBarHeightMm })
+            {
+                System.Windows.Shapes.Polyline line = null; CollisionPose last = null;
+                foreach (var interval in rateScale.Item1)
+                {
+                    if (!ReferenceEquals(last, interval.Item1))
+                    {
+                        line = new System.Windows.Shapes.Polyline { Tag = "rate", Stroke = blue, StrokeThickness = font / 14, Opacity = level > 0 ? 0.6 : 0.8, StrokeDashArray = level > 0 ? new DoubleCollection { 4, 4 } : null };
+                        HeadOverlay.Children.Add(line); line.Points.Add(at(Point(interval.Item1.Isocenter) + Toward(interval.Item1) * (start + level)));
+                    }
+                    line.Points.Add(at(Point(interval.Item2.Isocenter) + Toward(interval.Item2) * (start + level))); last = interval.Item2;
+                }
+            }
+            // Several bars can reach the highest value: the number stands at the one furthest to the side, where the picture is free.
+            Func<Tuple<CollisionPose, CollisionPose, double, double>, Point> top = interval =>
+            { var direction = Toward(interval.Item1) + Toward(interval.Item2); direction.Normalize(); return at(Point(interval.Item1.Isocenter) + direction * (start + RateBarHeightMm)); };
+            Point center = at(Point(rateScale.Item1[0].Item1.Isocenter));
+            Point tip = rateScale.Item1.Where(interval => interval.Item3 >= rateScale.Item2 * 0.995).Select(top).OrderByDescending(p => Math.Abs(p.X - center.X)).First();
+            var outward = tip - center; if (outward.Length < 1e-6) return; outward.Normalize(); var beside = new Vector(-outward.Y, outward.X);
+            PlaceFree(rateScale.Item3, blue, font * 0.8, new[] { 2.2, 3.5, 5 }.SelectMany(k => new[] { tip + outward * font * k, tip + (outward + beside) * font * k, tip + (outward - beside) * font * k }).ToList(), width, height);
         }
         private double DisplayTrackRadius()
         {

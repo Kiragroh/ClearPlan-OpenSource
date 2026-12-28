@@ -56,7 +56,8 @@ namespace ClearPlan.Review
                     DoseValid = plan.IsDoseValid && plan.Dose != null,
                     ResolveStructure = name => Resolve(name, definitions, structures),
                     StructureOptions = structures.Select(entry => entry.Id).OrderBy(id => id, StringComparer.CurrentCultureIgnoreCase).ToList(),
-                    Measure = (id, goal) => Measure(plan, structures.Single(entry => entry.Id == id), goal)
+                    Measure = (id, goal) => Measure(plan, structures.Single(entry => entry.Id == id), goal),
+                    MissingReason = id => MissingReason(plan, structures.Single(entry => entry.Id == id))
                 }, entries, syntax);
                 source = syntaxMessage != null
                     ? Source(ReviewStatusCodes.Fallback, syntaxMessage + " Es gilt die mitgelieferte Schreibweise.")
@@ -113,6 +114,17 @@ namespace ClearPlan.Review
                         return dvh == null ? null : Gray(kind == GoalMetric.Maximum ? dvh.MaxDose : kind == GoalMetric.Minimum ? dvh.MinDose : dvh.MeanDose);
                     }
                 });
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Eclipse returns an undefined dose when less than 90 % of a small structure is sampled.</summary>
+        private static string MissingReason(PlanSetup plan, Structure structure)
+        {
+            try
+            {
+                DVHData dvh = plan.GetDVHCumulativeData(structure, DoseValuePresentation.Absolute, VolumePresentation.Relative, 0.1);
+                return dvh != null && dvh.SamplingCoverage < 0.9 ? "Eclipse gibt keinen Wert aus: DVH-Abtastung der Struktur unter 90 %." : null;
             }
             catch (Exception) { return null; }
         }
