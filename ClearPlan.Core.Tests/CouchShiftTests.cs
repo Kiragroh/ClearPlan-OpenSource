@@ -126,7 +126,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(CouchShiftText.Hint(setup).Contains("DICOM-Ursprung"), CouchShiftText.Hint(setup));
             setup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, Origin, fields, CouchShiftReference.UserOriginOrDicomOrigin);
             TestAssert.False(setup.FromDicomOrigin, "A user origin that is set always wins."); TestAssert.Equal<double?>(-2, setup.Shifts[0].LateralCm);
-            TestAssert.True(CouchShiftText.Hint(setup).Contains("CT-Markierungen"));
+            TestAssert.True(CouchShiftText.Hint(setup).Contains("Benutzerursprung") && !CouchShiftText.ReplacesUserOrigin(setup));
         }
         public static void ShiftCanBeSwitchedOff()
         {

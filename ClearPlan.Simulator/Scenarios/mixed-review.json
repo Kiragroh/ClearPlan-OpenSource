@@ -333,7 +333,7 @@
         "Parotid_R"
       ],
       "status": "variation",
-      "message": "Ambiguous synthetic alias; verify the selected structure."
+      "message": "Ambiguous synthetic alias."
     },
     {
       "stableId": "mapping-parotid-right",

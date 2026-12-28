@@ -44,9 +44,17 @@ origin and the treatment orientation.
 
 ![PlanCheck page with four findings](images/gui/gui-plancheck.png)
 
+## Eclipse warnings
+
+Warnings and errors that Eclipse stored while calculating the plan, quoted with the fields they belong to. The number is
+shown on the left. [What is read](CLINICAL_GOALS_AND_COUCH_SHIFT.md#eclipse-warnings).
+
+![Page with two generated example warnings, their fields, and their origin](images/gui/gui-warnings.png)
+
 ## Dose-volume histogram
 
-The table follows the structures selected on the right.
+Structures with a goal, a reference point, or a prescribed dose are ticked at the start. The table follows the structures
+selected on the right.
 
 ![Dose-volume histogram with structure list and statistics](images/gui/gui-dvh.png)
 

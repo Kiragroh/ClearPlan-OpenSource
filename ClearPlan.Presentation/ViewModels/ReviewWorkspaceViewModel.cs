@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using System.Windows.Data;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 using ClearPlan.Core.PlanAnalysis;
 using ClearPlan.Core.Simulation;
@@ -110,17 +111,18 @@ namespace ClearPlan.Presentation.ViewModels
             CouchShift = new CouchShiftViewModel(snapshot.TreatmentSetup);
             PlanCheckRows =
                 new ObservableCollection<ReviewCheckRowViewModel>(
-                    (snapshot.PlanCheckRows ?? new List<ReviewCheckRow>())
+                    (snapshot.PlanCheckRows ?? new List<ReviewCheckRow>()).Where(row => !PlanWarnings.Is(row.Category))
                         .Select(row => new ReviewCheckRowViewModel(row)));
             FieldRows = new ObservableCollection<ReviewFieldRowViewModel>(
                 (snapshot.FieldRows ?? new List<ReviewFieldRow>())
                     .Select(row => new ReviewFieldRowViewModel(row)));
             WarningRows = new ObservableCollection<ReviewCheckRowViewModel>((snapshot.PlanCheckRows ?? new List<ReviewCheckRow>())
-                .Where(row => row.Category == "Eclipse warnings").Select(row => new ReviewCheckRowViewModel(row)));
-            var warningSource = snapshot.Sources.FirstOrDefault(row => row.SourceCode == "eclipse-validation-messages");
-            WarningSourceText = warningSource == null
-                ? "Keine native ESAPI-Warnungsquelle geladen. Eine leere Ansicht bedeutet nicht, dass der Plan warnungsfrei ist."
-                : warningSource.Status + " | " + warningSource.Message;
+                .Where(row => PlanWarnings.Is(row.Category)).OrderBy(row => ReviewGrade.Rank(row.Status, row.Severity)).Select(row => new ReviewCheckRowViewModel(row)));
+            var warningSource = (snapshot.Sources ?? new List<ReviewSourceStatus>()).FirstOrDefault(row => row != null && row.StableId == PlanWarnings.SourceStableId);
+            string warningState = PlanWarnings.StateText(WarningRows.Count, warningSource == null ? null : warningSource.Status);
+            WarningSourceText = ReviewLanguage.Label("Meldungen, die Eclipse beim Berechnen und Optimieren gespeichert hat, im Wortlaut.", "Messages Eclipse stored during calculation and optimization, quoted.") +
+                (warningSource == null && WarningRows.Count == 0 ? ReviewLanguage.Label(" Für diesen Plan nicht gelesen.", " Not read for this plan.") : warningState == null ? string.Empty : " " + warningState);
+            WarningNavCount = WarningRows.Count.ToString(CultureInfo.InvariantCulture);
             StructureMappings =
                 new ObservableCollection<ReviewStructureMappingViewModel>(
                     (snapshot.StructureMappings ??
@@ -143,6 +145,7 @@ namespace ClearPlan.Presentation.ViewModels
             SelectedDvhSeries = new ListCollectionView(DvhSeries);
             SelectedDvhSeries.Filter = row => ((ReviewDvhSeriesViewModel)row).IsSelected;
 
+            goalStructures = StructuresWithGoal(ActivePqmRows());
             foreach (ReviewDvhSeriesViewModel series in DvhSeries)
             {
                 series.PropertyChanged += OnDvhSeriesPropertyChanged;
@@ -185,7 +188,7 @@ namespace ClearPlan.Presentation.ViewModels
                     row.NameStatusCode == ReviewStatusCodes.Pass),
                 FieldRows.Count);
             IList<string> reviewStatuses = ActivePqmRows().Select(row => row.StatusCode)
-                .Concat(PlanCheckRows.Select(row => row.StatusCode))
+                .Concat(PlanCheckRows.Concat(WarningRows).Select(row => row.StatusCode))
                 .ToList();
             ReviewHintCount = reviewStatuses.Count(
                 value => value == ReviewStatusCodes.Variation ||
@@ -304,6 +307,7 @@ namespace ClearPlan.Presentation.ViewModels
 
         public ObservableCollection<ReviewCheckRowViewModel> WarningRows { get; private set; }
         public string WarningSourceText { get; private set; }
+        public string WarningNavCount { get; private set; }
         public bool IsSynthetic { get; private set; }
 
         public string ModeBadgeText { get; private set; }
@@ -495,10 +499,16 @@ namespace ClearPlan.Presentation.ViewModels
         }
         public string ReportPageLayout { get { return ReportLandscape ? "landscape" : "portrait"; } }
 
+        private HashSet<string> goalStructures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         private void OnGoalSelectionChanged()
         {
             VisiblePqmRows.Refresh();
             UpdateGoalSummaries();
+            // A goal that is switched on shows its curve; switching it off never takes a curve away.
+            var structures = StructuresWithGoal(ActivePqmRows()); var added = new HashSet<string>(structures.Except(goalStructures, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+            goalStructures = structures;
+            if (added.Count > 0 && DvhSeries != null) SetDvhSelections(series => series.IsSelected || added.Contains(series.StructureId), false);
             OnPropertyChanged("IncludeConfiguredGoals"); OnPropertyChanged("PqmVisibilityText");
         }
 
@@ -511,7 +521,7 @@ namespace ClearPlan.Presentation.ViewModels
         {
             PqmSummary = BuildStatusSummary(ActivePqmRows().Select(row => row.StatusCode));
             PqmNavCount = BuildNavCount(ActivePqmRows().Select(row => row.StatusCode));
-            var statuses = ActivePqmRows().Select(row => row.StatusCode).Concat(PlanCheckRows.Select(row => row.StatusCode)).ToList();
+            var statuses = ActivePqmRows().Select(row => row.StatusCode).Concat(PlanCheckRows.Concat(WarningRows).Select(row => row.StatusCode)).ToList();
             ReviewHintCount = statuses.Count(value => value == ReviewStatusCodes.Variation || value == ReviewStatusCodes.Info);
             ReviewFailCount = statuses.Count(value => value == ReviewStatusCodes.Fail);
             foreach (string name in new[] { "PqmSummary", "PqmNavCount", "ReviewHintCount", "ReviewFailCount" }) OnPropertyChanged(name);
@@ -569,6 +579,19 @@ namespace ClearPlan.Presentation.ViewModels
         public void ResetDvhSelections()
         {
             SetDvhSelections(series => series.IsInitiallySelected, true);
+        }
+
+        /// <summary>After a change of the display settings: only curves whose default changed are ticked or unticked.</summary>
+        public void ApplyDvhPreferences()
+        {
+            var before = DvhSeries.ToDictionary(series => series, series => series.IsInitiallySelected);
+            SetDvhSelections(series => { series.ApplyPreferences(); return series.IsInitiallySelected == before[series] ? series.IsSelected : series.IsInitiallySelected; }, false);
+        }
+
+        private static HashSet<string> StructuresWithGoal(IEnumerable<ReviewPqmRowViewModel> rows)
+        {
+            return new HashSet<string>(rows.Where(row => !string.IsNullOrWhiteSpace(row.ResolvedStructureId) && row.SourceKind != ReviewGoalPresentation.DefaultRuleKind)
+                .Select(row => row.ResolvedStructureId), StringComparer.OrdinalIgnoreCase);
         }
 
         public void MarkStructureMappingApplied(
@@ -711,7 +734,7 @@ namespace ClearPlan.Presentation.ViewModels
 
         private void SetAllDvhSelections(bool isSelected)
         {
-            SetDvhSelections(series => isSelected || series.RequiredForTargetReview, false);
+            SetDvhSelections(series => isSelected, false);
         }
 
         private void SetDvhSelections(
@@ -887,6 +910,7 @@ namespace ClearPlan.Presentation.ViewModels
             CheckId = PlanCheckText.Id(row.CheckId, row.CheckCode);
             GradeText = ReviewGrade.Text(row.Status, row.Severity);
             Category = row.Category;
+            OriginText = PlanWarnings.Origin(CheckId);
             ObservedValue = ReviewDisplayText.ValueOrDash(
                 row.ObservedValue);
             ExpectedValue = ReviewDisplayText.ValueOrDash(
@@ -906,6 +930,9 @@ namespace ClearPlan.Presentation.ViewModels
         public string GradeText { get; private set; }
 
         public string Category { get; private set; }
+
+        /// <summary>Eclipse warnings only: the step of planning the message comes from.</summary>
+        public string OriginText { get; private set; }
 
         public string ObservedValue { get; private set; }
 
@@ -940,11 +967,11 @@ namespace ClearPlan.Presentation.ViewModels
             IdStatusCode = row.IdStatus;
             IdStatusText = row.IdStatus == ReviewStatusCodes.Pass
                 ? "ID okay"
-                : "ID prüfen";
+                : "ID abweichend";
             NameStatusCode = row.NameStatus;
             NameStatusText = row.NameStatus == ReviewStatusCodes.Pass
                 ? "Name okay"
-                : "Name prüfen";
+                : "Name abweichend";
         }
 
         public string StableId { get; private set; }

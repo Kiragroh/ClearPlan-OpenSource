@@ -27,7 +27,7 @@ namespace ClearPlan.Core.Tests
                 TestAssert.True(next > position, heading + " is missing or out of order.");
                 position = next;
             }
-            foreach (string text in new[] { "2.00 cm nach links", "5.00 cm abwärts", "3.00 cm heraus", "CT-Markierungen", "Kopf voran, Rückenlage", "HNO drei Stufen", "Fußende" })
+            foreach (string text in new[] { "2.00 cm nach links", "5.00 cm abwärts", "3.00 cm heraus", "Kopf voran, Rückenlage", "HNO drei Stufen", "Fußende" })
                 TestAssert.True(ddl.Contains(text), "Missing in the report: " + text);
             string english = Ddl(Create("en"));
             foreach (string text in new[] { "Patient and plan", "Couch shift", "2.00 cm left", "5.00 cm down", "3.00 cm out", "Head first, supine" })
@@ -108,7 +108,7 @@ namespace ClearPlan.Core.Tests
             var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "en";
             foreach (var row in data.PqmRows) { row.Status = ReviewStatusCodes.NotEvaluated; row.Severity = "info"; row.Explanation = "Goal scope is not confirmed."; }
             var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new ReportPdf(), new object[] { data });
-            string ddl = DdlWriter.WriteToString(document); string reason = "Goal table not confirmed for this plan yet";
+            string ddl = DdlWriter.WriteToString(document); string reason = "Goal table not confirmed for this plan.";
             TestAssert.Equal(2, ddl.Split(new[] { reason }, StringSplitOptions.None).Length, "The reason is printed once.");
             TestAssert.True(ddl.Contains("Not evaluated ¹") && ddl.Contains("¹ " + reason), "Rows point to the footnote.");
             var limit = data.PqmRows[0]; limit.StableId = "rx-goal-x"; limit.AchievedValue = null; limit.Explanation = "Vorgabe der Verschreibung: Dmax. Nicht bewertet: Keine gültige Dosis im Plan.";

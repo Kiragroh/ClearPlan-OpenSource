@@ -58,6 +58,10 @@ namespace ClearPlan.Core.Simulation
             snapshot.TreatmentSetup.PrescriptionName = "Lung SIB 60/54 Gy in 30 fx"; snapshot.TreatmentSetup.ApprovalStatus = "PlanningApproved";
             snapshot.TreatmentSetup.CalculationModel = "Generated example"; snapshot.TreatmentSetup.DoseGridMm = 2.5; snapshot.TreatmentSetup.StructureSetId = "STR_1";
             snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
+            string[] fields = snapshot.PlanAnalysis.Beams.Select(beam => beam.BeamId).ToArray();
+            snapshot.PlanCheckRows.AddRange(PlanWarnings.Rows(fields.Select(id => new PlanWarningLog { FieldId = id, Category = "Dose", Lines = new[] { "Warning: Generated example: the field leaves the body where the CT ends." } })
+                .Concat(new[] { new PlanWarningLog { FieldId = fields[0], Category = "Optimization", Lines = new[] { "Warning: Generated example: an objective could not be reached." } } })));
+            snapshot.Sources.Add(PlanWarnings.Source(fields.Length, fields.Length));
             return snapshot;
         }
 

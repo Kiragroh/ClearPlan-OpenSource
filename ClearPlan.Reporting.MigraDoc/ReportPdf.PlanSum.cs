@@ -19,8 +19,9 @@ namespace ClearPlan.Reporting.MigraDoc
             if (summed) AddGoals(section, data);
             if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
                 section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
-            if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0)
-                AddCheckTable(section, data.PlanCheckRows, "PlanCheck | Plan sum");
+            AddEclipseWarnings(section, data);
+            var checks = Checks(data);
+            if (checks.Count > 0) AddCheckTable(section, checks, "PlanCheck | Plan sum");
             if (!summed) return;
             var extraMappings = ExtraMappings(data);
             if (extraMappings.Count > 0) AddMappingRows(section, extraMappings);

@@ -152,9 +152,13 @@ namespace ClearPlan.Review
             ReviewSourceStatus nativeWarningSource;
             snapshot.PlanCheckRows.AddRange(EsapiWarningsBuilder.Build(source.ActivePlanningItem.PlanningItemObject, out nativeWarningSource));
             snapshot.Sources.Add(nativeWarningSource);
+            // Beside the PlanCheck selection on purpose: a warning of the planning system cannot be switched off.
+            ReviewSourceStatus calculationSource;
+            snapshot.PlanCheckRows.AddRange(EsapiPlanWarnings.Read(source.ActivePlanningItem.PlanningItemObject, out calculationSource));
+            if (calculationSource != null) snapshot.Sources.Add(calculationSource);
             string nativeDvhSelectionNote;
             var nativeDvhSelections = ReadNativeDvhSelection(source.ActivePlanningItem.PlanningItemObject, out nativeDvhSelectionNote);
-            snapshot.Report.Notes.Add("DVH selection includes resolved constraint structures, native Eclipse DVH selections, ClearPlan selections, and required targets. " +
+            snapshot.Report.Notes.Add("DVH curves shown at the start: structures with an active clinical goal or a reference point, targets of the prescription, and groups switched on in the display settings. " +
                 "The ESAPI DVH-selection list is not a general StructureSet visibility flag.");
             if (!string.IsNullOrWhiteSpace(nativeDvhSelectionNote)) snapshot.Report.Notes.Add(nativeDvhSelectionNote);
             snapshot.DvhSeries = BuildDvhSeries(
@@ -563,7 +567,7 @@ namespace ClearPlan.Review
             {
                 // Missing UI-derived selection must not suppress independent constraints or manual selections.
             }
-            note = "Native Eclipse DVH selection could not be read; constraint structures, ClearPlan selections, and required targets remain selected.";
+            note = "Native Eclipse DVH selection could not be read; the other curves are not affected.";
             return new List<string>();
         }
 
@@ -577,9 +581,11 @@ namespace ClearPlan.Review
         {
             var series = new List<ReviewDvhSeries>();
             var usedSeriesIds = new HashSet<string>(StringComparer.Ordinal);
-            var requestedStructureIds = (pqmRows ?? Enumerable.Empty<ReviewPqmRow>())
-                .Where(row => row != null).Select(row => row.ResolvedStructureId)
-                .Concat(nativeDvhSelections ?? Enumerable.Empty<string>()).ToList();
+            var preferences = ClearPlan.Core.Settings.DisplayPreferences.Current;
+            var activePlan = source.ActivePlanningItem.PlanningItemObject as PlanSetup;
+            double? planDoseGy = activePlan == null ? (double?)null : GetDvhDoseOrNull(() => activePlan.TotalDose);
+            var facts = EsapiDvhSelection.Read(source.ActivePlanningItem.PlanningItemObject,
+                DvhSelectionPolicy.GoalStructures(pqmRows, preferences.GoalSources, planDoseGy), nativeDvhSelections);
             int index = 0;
 
             foreach (DvhStructureViewModel item in source.DvhStructures ??
@@ -598,8 +604,11 @@ namespace ClearPlan.Review
                         "Structure " + index);
                 TargetReviewStructure target = targetReview.Structures.FirstOrDefault(entry => entry.StructureId == item.Id);
                 bool required = targetReview.RequiredStructureIds.Contains(item.Id, StringComparer.Ordinal);
-                bool selected = required || item.IsSelected || DvhSelectionPolicy.ShouldSelect(item.Id, requestedStructureIds);
                 string targetKind = DvhSelectionPolicy.ClassifyTarget(item.Id, item.Structure.DicomType);
+                var rule = new ReviewDvhSeries { Role = GetDvhRole(item.Structure, structureId), TargetKind = targetKind, SelectionReason = DvhSelectionPolicy.Reason(item.Id, facts),
+                    SelectedInEclipse = DvhSelectionPolicy.ShouldSelect(item.Id, facts.EclipseSelection) };
+                if (item.IsSelected && !DvhSelectionPolicy.IsDefault(rule, preferences)) rule.SelectionReason = DvhSelectionPolicy.User;
+                bool selected = DvhSelectionPolicy.IsDefault(rule, preferences);
                 double? nativeD98 = EsapiTargetReviewBuilder.ReadDoseAtVolume(
                     source.ActivePlanningItem.PlanningItemObject, item.Structure, 98.0);
                 try
@@ -631,7 +640,7 @@ namespace ClearPlan.Review
                         Role = GetDvhRole(item.Structure, structureId),
                         ColorHex = GetColorHex(item.Structure, index),
                         LineStyle = ReviewLineStyleCodes.Solid,
-                        Selected = selected,
+                        Selected = selected, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse,
                         TargetKind = targetKind,
                         RequiredForTargetReview = required,
                         TargetSelectionReason = target == null ? null : target.ContainmentReason,
@@ -655,7 +664,7 @@ namespace ClearPlan.Review
                             StructureId = structureId, DisplayName = structureId,
                             Role = GetDvhRole(item.Structure, structureId), TargetKind = targetKind,
                             ColorHex = GetColorHex(item.Structure, index), LineStyle = ReviewLineStyleCodes.Solid,
-                            Selected = true, RequiredForTargetReview = required,
+                            Selected = true, SelectionReason = rule.SelectionReason, SelectedInEclipse = rule.SelectedInEclipse, RequiredForTargetReview = required,
                             TargetSelectionReason = target == null ? null : "Native DVH unavailable. " + target.ContainmentReason,
                             VolumeCc = GetFiniteVolume(item.Structure),
                             D98DoseGy = nativeD98
@@ -1106,6 +1115,8 @@ namespace ClearPlan.Review
                 return ReviewDvhRoleCodes.External;
             }
 
+            // Helper contours and devices are not organs ("always all organs" leaves them out).
+            if (DvhSelectionPolicy.IsHelper(structure.DicomType)) return ReviewDvhRoleCodes.Other;
             return ReviewDvhRoleCodes.OrganAtRisk;
         }
 

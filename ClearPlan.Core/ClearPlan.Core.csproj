@@ -62,6 +62,7 @@
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Review\PlanWarnings.cs" />
     <Compile Include="Review\NaturalOrder.cs" />
     <Compile Include="Integration\AriaReportDocumentBuilder.cs" />
     <Compile Include="Integration\AriaUploadConfiguration.cs" />

@@ -102,7 +102,7 @@ namespace ClearPlan.Core.Review
                 return Row(GatingCode, ReviewStatusCodes.NotEvaluated, Label(plan) + "the name suggests gating, but the gating setting could not be read.", "unavailable", expected);
             return plan.GatingEnabled.Value
                 ? Row(GatingCode, ReviewStatusCodes.Pass, Label(plan) + "the name suggests gating and gating is on.", "on", expected)
-                : Row(GatingCode, ReviewStatusCodes.Fail, Label(plan) + "the name suggests gating, but gating is off. Confirm how respiratory motion is managed.", "off", expected);
+                : Row(GatingCode, ReviewStatusCodes.Fail, Label(plan) + "the name suggests gating, but gating is off.", "off", expected);
         }
 
         private ReviewCheckRow EvaluateImplant(LocalPlanObservation plan)

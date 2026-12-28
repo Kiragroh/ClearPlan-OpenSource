@@ -109,8 +109,8 @@ structure. If the marker is missing or ambiguous, there is no shift, and PlanChe
 ClearPlan does not fall back to the DICOM origin in this case. The marker option has been tested with
 calculated examples only.
 
-**ClearPlan cannot see whether the user origin lies on the CT markers.** The report says so next to
-the shift. PlanCheck adds two findings: user origin not set or at the DICOM origin, and treatment
+**ClearPlan cannot see whether the user origin lies on the CT markers.** PlanCheck states
+this when a user origin is set. It adds two findings: user origin not set or at the DICOM origin, and treatment
 orientation different from the image orientation.
 
 In read-only Eclipse runs, the shift agreed with Eclipse's own conversion to user coordinates for
@@ -151,6 +151,31 @@ Pictures use these standards, which can be changed under **Settings > Display** 
 | Field pictures | Largest MLC opening plus 3 cm |
 | DRR brightness | 75%, so that lines stay visible on bone |
 | Colors | One for each marking; structure contours keep the color of Eclipse |
+
+### DVH curves
+
+A curve is shown at the start if the structure
+
+- has a clinical goal that is switched on,
+- has a reference point with the same name (or a name that only this structure starts with), or
+- is a target of the linked prescription. Without a prescription, this is the target volume of the plan or the only PTV.
+
+Every curve can be ticked or unticked in the interface, and the report shows what is ticked. Switching a goal on also ticks
+its structure. Groups that are always shown can be set under **Settings > Display**: all organs, all PTVs, all CTVs and ITVs,
+all GTVs, and the structures selected in the Eclipse DVH. All are off at first. The chart uses the full page width. A long
+table runs on to the next page.
+
+### Eclipse warnings
+
+The report and the interface list warnings and errors that Eclipse stored while calculating the plan, in their own section
+before PlanCheck. The first page gives the number. ClearPlan reads the calculation logs of the treatment fields, also for
+approved plans, and quotes the text. A message of several fields is listed once with these fields. Lines marked as
+information are left out. The origin column names the step, for example dose calculation or optimization.
+
+- Eclipse keeps no log for some fields or plans. The report says so instead of "no warnings".
+- For plans that are not approved yet, messages of the Eclipse approval check are added.
+- The check ID, for example `ECLIPSE-DOSE`, goes into the [review log](REVIEW_LOG.md).
+- This is not every message Eclipse can show. Messages shown elsewhere are not included.
 
 Text pages are portrait and image pages landscape. **Report landscape** prints every page wide.
 PDF and HTML are available in German and English.

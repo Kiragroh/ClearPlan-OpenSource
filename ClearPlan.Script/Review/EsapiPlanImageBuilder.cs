@@ -81,8 +81,8 @@ namespace ClearPlan.Review
                 double py = (sy > 0 ? iy : ny - 1 - iy) * (wy - 1.0) / (ny - 1);
                 double pz = (sz < 0 ? iz : nz - 1 - iz) * (wz - 1.0) / (nz - 1);
                 string caption = string.Format(CultureInfo.InvariantCulture,
-                    (centerIsIsocenter ? "Planning CT; nearest planes to treatment isocenter. W400 / L40 HU; nearest-neighbor overview. Crosshair is the projected treatment isocenter."
-                        : "Planning CT; planes through the highest summed dose because the plans use different isocenters. W400 / L40 HU; nearest-neighbor overview. Crosshair marks the highest summed dose.") + " Plane offsets x/y/z: {0:0.##}/{1:0.##}/{2:0.##} mm.",
+                    (centerIsIsocenter ? "Planning CT; nearest planes to treatment isocenter. W400 / L40 HU; smooth display between pixels. Crosshair is the projected treatment isocenter."
+                        : "Planning CT; planes through the highest summed dose because the plans use different isocenters. W400 / L40 HU; smooth display between pixels. Crosshair marks the highest summed dose.") + " Plane offsets x/y/z: {0:0.##}/{1:0.##}/{2:0.##} mm.",
                     image.Origin.x + ix * image.XRes * sx - iso.x,
                     image.Origin.y + iy * image.YRes * sy - iso.y,
                     image.Origin.z + iz * image.ZRes * sz - iso.z);

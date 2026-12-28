@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 
 namespace ClearPlan.Presentation.ViewModels
@@ -11,6 +12,8 @@ namespace ClearPlan.Presentation.ViewModels
         private bool isSelected;
 
         public ReviewDvhSeriesViewModel(ReviewDvhSeries series) : this(series, false) { }
+
+        private readonly ReviewDvhSeries series;
 
         public ReviewDvhSeriesViewModel(ReviewDvhSeries series, bool synthetic)
         {
@@ -47,8 +50,8 @@ namespace ClearPlan.Presentation.ViewModels
             HoverStatisticsText = "V " + (series.VolumeCc.HasValue ? VolumeCellText + " cm³" : "—") +
                 " · Dmin " + MinimumText + " · D98% " + D98Text + " · D50% " + D50Text +
                 "\nDmean " + MeanText + " · D2% " + D2Text + " · Dmax " + MaximumText + " Gy";
-            isSelected = series.Selected || RequiredForTargetReview;
-            IsInitiallySelected = isSelected;
+            this.series = series;
+            isSelected = IsInitiallySelected = DvhSelectionPolicy.IsDefault(series, ClearPlan.Core.Settings.DisplayPreferences.Current);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -89,6 +92,30 @@ namespace ClearPlan.Presentation.ViewModels
         public IList<ReviewDvhPoint> Points { get; private set; }
 
         public bool IsInitiallySelected { get; private set; }
+
+        /// <summary>Applies changed display settings. A curve whose default stays the same keeps the click of the user.</summary>
+        public void ApplyPreferences()
+        {
+            bool shown = DvhSelectionPolicy.IsDefault(series, ClearPlan.Core.Settings.DisplayPreferences.Current);
+            if (shown == IsInitiallySelected) return;
+            IsInitiallySelected = shown; IsSelected = shown;
+        }
+
+        /// <summary>Why the curve is ticked at the start; null for a curve that is only shown on request.</summary>
+        public string SelectionReasonText
+        {
+            get
+            {
+                switch (series.SelectionReason)
+                {
+                    case DvhSelectionPolicy.Goal: return ReviewLanguage.Label("Vorausgewählt: klinisches Ziel", "Ticked at the start: clinical goal");
+                    case DvhSelectionPolicy.ReferencePoint: return ReviewLanguage.Label("Vorausgewählt: Referenzpunkt", "Ticked at the start: reference point");
+                    case DvhSelectionPolicy.Prescription: return ReviewLanguage.Label("Vorausgewählt: Zielvolumen der Verschreibung", "Ticked at the start: target of the prescription");
+                    case DvhSelectionPolicy.User: return null;
+                    default: return IsInitiallySelected ? ReviewLanguage.Label("Vorausgewählt: Anzeige-Einstellung", "Ticked at the start: display setting") : null;
+                }
+            }
+        }
 
         public bool RequiredForTargetReview { get; private set; }
 

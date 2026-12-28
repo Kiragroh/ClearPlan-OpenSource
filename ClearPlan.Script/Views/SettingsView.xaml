@@ -405,6 +405,15 @@
                             <TextBlock Text="{lang:Translate Value='Feldbilder: Rand um die größte MLC-Öffnung [cm]'}" Width="340" VerticalAlignment="Center"/>
                             <TextBox x:Name="ApertureMarginBox" Width="70" Padding="6,4" LostFocus="ChangeImageFrames" AutomationProperties.Name="{lang:Translate Value='Feldbilder: Rand um die größte MLC-Öffnung [cm]'}"/>
                         </WrapPanel>
+                        <TextBlock Text="{lang:Translate Value='DVH-Kurven'}" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,6" Text="{lang:Translate Value='Gezeigt werden Strukturen mit klinischem Ziel, mit Referenzpunkt oder aus der Verschreibung sowie alles, was in der Liste angeklickt ist. Zusätzlich immer:'}"/>
+                        <WrapPanel Margin="0,0,0,10">
+                            <CheckBox x:Name="DvhAllOrgansBox" Content="{lang:Translate Value='Alle Organe'}" Click="ChangeDvhSelection" Margin="0,0,18,4"/>
+                            <CheckBox x:Name="DvhAllPtvBox" Content="{lang:Translate Value='Alle PTV'}" Click="ChangeDvhSelection" Margin="0,0,18,4"/>
+                            <CheckBox x:Name="DvhAllCtvBox" Content="{lang:Translate Value='Alle CTV und ITV'}" Click="ChangeDvhSelection" Margin="0,0,18,4"/>
+                            <CheckBox x:Name="DvhAllGtvBox" Content="{lang:Translate Value='Alle GTV'}" Click="ChangeDvhSelection" Margin="0,0,18,4"/>
+                            <CheckBox x:Name="DvhEclipseBox" Content="{lang:Translate Value='In Eclipse im DVH ausgewählte'}" Click="ChangeDvhSelection" Margin="0,0,18,4"/>
+                        </WrapPanel>
                         <TextBlock x:Name="DisplayPreferencesSummary" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <WrapPanel>
                             <Button x:Name="ResetUserDisplayButton" Content="{lang:Translate Value='Meine Einstellungen löschen (globalen Standard nutzen)'}" Click="ResetUserDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>

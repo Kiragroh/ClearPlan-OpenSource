@@ -47,6 +47,16 @@ namespace ClearPlan.Views
             RefreshDisplayPreferencesSummary();
         }
 
+        private void ChangeDvhSelection(object sender, RoutedEventArgs e)
+        {
+            DisplayPreferences.Update(p =>
+            {
+                p.DvhAllOrgans = DvhAllOrgansBox.IsChecked == true; p.DvhAllPtv = DvhAllPtvBox.IsChecked == true; p.DvhAllCtv = DvhAllCtvBox.IsChecked == true;
+                p.DvhAllGtv = DvhAllGtvBox.IsChecked == true; p.DvhEclipseSelection = DvhEclipseBox.IsChecked == true;
+            });
+            RefreshDisplayPreferencesSummary();
+        }
+
         private void ChangeImageFrames(object sender, RoutedEventArgs e)
         {
             double isodose = Number(ZoomIsodoseBox.Text), margin = Number(ZoomMarginBox.Text), aperture = Number(ApertureMarginBox.Text);
@@ -73,6 +83,8 @@ namespace ClearPlan.Views
             var current = ClearPlan.Core.Settings.DisplayPreferences.Current;
             ShowDrrPreference.IsChecked = current.BevMode == "drr" || current.BevMode == "drr+ptv";
             ShowPtvPreference.IsChecked = current.BevMode == "ptv" || current.BevMode == "drr+ptv";
+            DvhAllOrgansBox.IsChecked = current.DvhAllOrgans; DvhAllPtvBox.IsChecked = current.DvhAllPtv; DvhAllCtvBox.IsChecked = current.DvhAllCtv;
+            DvhAllGtvBox.IsChecked = current.DvhAllGtv; DvhEclipseBox.IsChecked = current.DvhEclipseSelection;
             ZoomIsodoseBox.Text = current.ZoomIsodosePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
             ZoomMarginBox.Text = (current.ZoomMarginMillimeters / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
             ApertureMarginBox.Text = (current.ApertureMarginMillimeters / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);

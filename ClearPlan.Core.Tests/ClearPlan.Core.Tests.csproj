@@ -153,6 +153,8 @@
     <Compile Include="SandboxSnapshotTests.cs" />
     <Compile Include="ReportPresentationTests.cs" />
     <Compile Include="GoalPresentationTests.cs" />
+    <Compile Include="PlanWarningTests.cs" />
+    <Compile Include="DvhRuleTests.cs" />
     <Compile Include="ImageColorTests.cs" />
     <Compile Include="SyntheticThoraxTests.cs" />
     <Compile Include="LargePlanReportTests.cs" />

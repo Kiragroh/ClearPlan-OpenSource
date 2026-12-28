@@ -93,7 +93,6 @@ namespace ClearPlan.Review
             planSource.PqmSummaries = new ObservableCollection<PQMSummaryViewModel>();
             if (withDose && planSource.ActiveConstraintPath != null && planSource.ConstraintCatalogStatus != null && planSource.ConstraintCatalogStatus.IsUsable)
                 planSource.GetPQMSummaries(planSource.ActiveConstraintPath, item, source.Patient);
-            planSource.ApplyDefaultDvhSelections();
             var snapshot = new EsapiReviewSnapshotBuilder().Build(planSource, settings);
             if (withDose && planSource.ConstraintSelectionRequiresConfirmation)
                 snapshot.PlanCheckRows.Insert(0, new ReviewCheckRow { CheckCode = "constraint-selection-unconfirmed", Category = "PQM",

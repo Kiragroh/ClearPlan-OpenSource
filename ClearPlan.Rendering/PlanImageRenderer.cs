@@ -108,9 +108,16 @@ namespace ClearPlan.Rendering
                     mapX(image.WidthPixels - 0.5), mapY(image.HeightPixels - 0.5));
                 var state = graphics.Save();
                 graphics.SetClip(view);
-                graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+                // Slices are thicker than CT pixels: coronal and sagittal planes would print as blocks. Mirrored
+                // edges keep the outer pixels from mixing with the background; the geometry does not change.
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 graphics.PixelOffsetMode = PixelOffsetMode.Half;
-                graphics.DrawImage(pixels, target);
+                using (var edges = new ImageAttributes())
+                {
+                    edges.SetWrapMode(WrapMode.TileFlipXY);
+                    graphics.DrawImage(pixels, new[] { new PointF(target.Left, target.Top), new PointF(target.Right, target.Top), new PointF(target.Left, target.Bottom) },
+                        new RectangleF(0, 0, pixels.Width, pixels.Height), GraphicsUnit.Pixel, edges);
+                }
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 DrawOverlays(graphics, image, target, showStructures, showDose, hidden);
                 if (sourceViewport.HasIsocenter)

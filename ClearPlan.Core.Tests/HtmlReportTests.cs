@@ -160,8 +160,7 @@ namespace ClearPlan.Core.Tests
             document.Plans.Add(new ReviewReportPlanRow { PlanKey = "other-plan", DisplayLabel = "OTHER_PLAN_MUST_NOT_APPEAR" });
             document.PlanImages = SyntheticPlanImageFactory.Create("other-plan");
             document.PlanImages[0].Title = "OTHER_CT_MUST_NOT_APPEAR";
-            document.DvhSeries[0].Selected = false;
-            document.DvhSeries[0].RequiredForTargetReview = true;
+            document.DvhSeries[0].Selected = true;
             document.DvhSeries[0].DisplayName = "REQUIRED_SYNTHETIC_PTV";
             string html = Render(document);
             TestAssert.False(html.Contains("OTHER_PLAN_MUST_NOT_APPEAR") || html.Contains("OTHER_CT_MUST_NOT_APPEAR"));

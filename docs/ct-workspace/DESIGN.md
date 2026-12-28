@@ -60,7 +60,7 @@ The default view is a single row of three equal-width plane cells. Each contains
 
 Enlarging selects one cell and one column. Its minimum content height becomes **520 DIPs**, so it is genuinely larger at compact window sizes. A native vertical ScrollViewer exposes the remaining image content; horizontal scrolling is disabled. The surface title changes to **CT views · [selected plane]**, and **Three planes** remains above the scroll region. The selected plane is therefore still named when its in-cell heading has scrolled away. This is viewport scrolling, not CT slice navigation.
 
-Images use uniform stretching and nearest-neighbor bitmap scaling. The renderer maps both axes in physical units into a square viewport, preserving non-square source pixel spacing. Extra space is a dark margin, not stretched anatomy. The legend expands below the image area and has its own bounded vertical scroll region (maximum 112 DIPs).
+Images use uniform stretching and smooth (bicubic) bitmap scaling; slices are thicker than CT pixels and would otherwise print as blocks. The renderer maps both axes in physical units into a square viewport, preserving non-square source pixel spacing. Extra space is a dark margin, not stretched anatomy. The legend expands below the image area and has its own bounded vertical scroll region (maximum 112 DIPs).
 
 The four inspected screenshots use mathematical synthetic images only:
 

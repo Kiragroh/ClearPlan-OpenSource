@@ -52,6 +52,7 @@ namespace ClearPlan.Reporting.MigraDoc
             { "Resolved structure", "Zugeordnete Struktur" }, { "Matched structure", "Zugeordnete Struktur" },
             { "Template structure → matched structure", "Vorlagenstruktur → zugeordnete Struktur" },
             { "Objective", "Kriterium" }, { "Rule", "Regel" }, { "Goal", "Ziel" }, { "Achieved", "Erreicht" },
+            { "Eclipse warnings", "Warnungen aus Eclipse" }, { "Origin", "Herkunft" },
             { "Result", "Ergebnis" }, { "Message", "Meldung" }, { "Check ID", "Kennung" }, { "Goal prio.", "Ziel-Prio." },
             { "Order", "Reihenfolge" }, { "Beam #", "Feld #" }, { "Current ID", "Aktuelle ID" }, { "Expected ID", "Erwartete ID" },
             { "Current name", "Aktueller Name" }, { "Suggested name", "Namensvorschlag" },
@@ -303,7 +304,9 @@ namespace ClearPlan.Reporting.MigraDoc
         private void AddPlanDetails(Section section, ReviewReportDocument data, bool withDose)
         {
             if (withDose) AddGoals(section, data);
-            if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
+            AddEclipseWarnings(section, data);
+            var checks = Checks(data);
+            if (checks.Count > 0) AddPlanCheckRows(section, checks);
             AddTargetQuality(section, data.PlanAnalysis);
             AddTargetQualityInputs(section, data.PlanAnalysis);
             AddPlanAnalysis(section, data.PlanAnalysis);
@@ -380,12 +383,10 @@ namespace ClearPlan.Reporting.MigraDoc
                 data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.HasSharedPhantom(data.ScenarioId), data.PlanSum != null);
         }
 
-        /// <summary>A longer table takes its room from the chart, so that both stay on one page.</summary>
-        internal static double DvhChartHeightCentimeter(int tableRows) { return Math.Max(5.5, 9.0 - Math.Max(0, tableRows - 12) * 0.48); }
         private static List<ReviewReportDvhSeries> DvhTableRows(IEnumerable<ReviewReportDvhSeries> rows)
         {
-            return (rows ?? new List<ReviewReportDvhSeries>()).Where(row => row != null && (row.Selected || row.RequiredForTargetReview))
-                .OrderBy(row => row.TargetKind == "PTV" ? 0 : row.RequiredForTargetReview ? 1 : 2)
+            return (rows ?? new List<ReviewReportDvhSeries>()).Where(row => row != null && row.Selected)
+                .OrderBy(row => row.TargetKind == "PTV" ? 0 : string.IsNullOrEmpty(row.TargetKind) ? 2 : 1)
                 .ThenBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
@@ -393,15 +394,17 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             NewPage(section);
             AddHeading(section, heading);
-            var dvhCurves = data.VisibleDvhSeries().Where(row => (row.Selected || row.RequiredForTargetReview) &&
-                row.Points != null && row.Points.Count > 1).OrderByDescending(row => row.RequiredForTargetReview).ToList();
+            var dvhCurves = data.VisibleDvhSeries().Where(row => row.Selected &&
+                row.Points != null && row.Points.Count > 1).OrderByDescending(row => !string.IsNullOrEmpty(row.TargetKind)).ToList();
             {
                 string dvhPng = ReviewImageRenderer.Dvh(new ReviewReportDocument {
                     DvhSeries = dvhCurves });
                 var dvhImage = section.AddImage(dvhPng);
+                // Always the full page width; a long table runs on to the next page and repeats its header.
+                // Only a legend of many very long names makes the picture taller than the page allows.
                 using (var stream = new System.IO.MemoryStream(Convert.FromBase64String(dvhPng.Substring(7))))
                 using (var image = System.Drawing.Image.FromStream(stream))
-                    dvhImage.Width = Unit.FromCentimeter(Math.Min(25.5, DvhChartHeightCentimeter(DvhTableRows(data.VisibleDvhSeries()).Count) * image.Width / image.Height));
+                    dvhImage.Width = Unit.FromCentimeter(Math.Min(ContentWidthCentimeter(section), 14.5 * image.Width / image.Height));
                 dvhImage.LockAspectRatio = true;
             }
             AddDvhRows(section, data.VisibleDvhSeries());
@@ -599,8 +602,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 }
             }
             section.AddParagraph(ReviewLanguage.Label(
-                "Gemeinsame Legende: Stufen, die in mindestens einer Ebene vorkommen. Fehlt eine Dosisstufe, wird keine Linie ergänzt. Isodosen in Konturfarbe erhalten eine Ausweichfarbe. Anatomie, Dosis und Konturen im TPS prüfen.",
-                "Shared legend: levels present in at least one plane. No line is added where that dose level is absent. Isodoses sharing a contour colour get a substitute colour. Verify anatomy, dose and contours in the TPS.")).Format.Font.Size = 8;
+                "Gemeinsame Legende: Stufen, die in mindestens einer Ebene vorkommen. Fehlt eine Dosisstufe, wird keine Linie ergänzt. Isodosen in Konturfarbe erhalten eine Ausweichfarbe.",
+                "Shared legend: levels present in at least one plane. No line is added where that dose level is absent. Isodoses sharing a contour colour get a substitute colour.")).Format.Font.Size = 8;
             if (synthetic) section.AddParagraph(sharedAnalyticalPhantom ?
                 ReviewLanguage.Label("Gemeinsames analytisches Phantom für CT, DVH und BEV; keine aus Aperturen berechnete Dosis.", "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures.") :
                 ReviewLanguage.Label("Synthetisches CT; nicht das Quellvolumen der BEV-DRRs.", "Synthetic CT fixture; not the source volume for the BEV DRRs.")).Format.Font.Size = 8;
@@ -665,10 +668,9 @@ namespace ClearPlan.Reporting.MigraDoc
                     if (visible.Any(item => item.Kind == "isodose"))
                         legend.AddParagraph("Isodose scale below the image: % of plan Rx and Gy. Only lines present in this plane are shown.").Format.SpaceBefore = Unit.FromPoint(5);
                 }
-                legend.AddParagraph(sharedAnalyticalPhantom ?
-                "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures." : synthetic ?
-                "Synthetic CT fixture; not the source volume for the BEV DRRs." :
-                "Verify anatomy, dose and contours in the TPS.");
+                if (synthetic) legend.AddParagraph(sharedAnalyticalPhantom ?
+                    "Shared analytical phantom for CT, DVH and BEV; not dose calculated from apertures." :
+                    "Synthetic CT fixture; not the source volume for the BEV DRRs.");
             }
         }
 
@@ -980,6 +982,38 @@ namespace ClearPlan.Reporting.MigraDoc
             note.Format.SpaceAfter = Unit.FromPoint(2);
         }
 
+        internal static List<ReviewReportCheckRow> Warnings(ReviewReportDocument data) { return OrderedChecks(data.PlanCheckRows).Where(row => PlanWarnings.Is(row.Category)).ToList(); }
+        internal static List<ReviewReportCheckRow> Checks(ReviewReportDocument data) { return OrderedChecks(data.PlanCheckRows).Where(row => !PlanWarnings.Is(row.Category)).ToList(); }
+        internal static string WarningStatus(ReviewReportDocument data)
+        {
+            var source = (data.Sources ?? new List<ReviewReportSourceRow>()).FirstOrDefault(row => row != null && row.StableId == PlanWarnings.SourceStableId);
+            return source == null ? null : source.Status;
+        }
+
+        /// <summary>Warnings of the planning system stand apart from the ClearPlan checks, so that none is overlooked.</summary>
+        private void AddEclipseWarnings(Section section, ReviewReportDocument data)
+        {
+            var rows = Warnings(data); string state = PlanWarnings.StateText(rows.Count, WarningStatus(data));
+            if (rows.Count == 0 && state == null) return;
+            AddHeading(section, "Eclipse warnings");
+            if (rows.Count > 0)
+            {
+                Table table = CreateTable(section, 1.9, 14.6, 5.4, 3.5);
+                table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.6);
+                table.Format.Font.Size = 8;
+                AddHeader(table, "Prio.", "Message", "Fields", "Origin");
+                foreach (var row in rows)
+                {
+                    Row target = table.AddRow();
+                    SetCells(target, ReviewGrade.Text(row.Status, row.Severity), row.Message, WarningFields(row), PlanWarnings.Origin(row.CheckId));
+                    EmphasizeGrade(target.Cells[0], row.Status, row.Severity);
+                }
+            }
+            if (state != null) Note(section, state);
+        }
+        /// <summary>Messages of the approval check concern the plan; their code is no field.</summary>
+        internal static string WarningFields(ReviewReportCheckRow row) { return row.CheckId == PlanWarnings.ValidationCheckId ? "" : row.ObservedValue; }
+
         private void AddPlanCheckRows(
             Section section,
             IList<ReviewReportCheckRow> rows)
@@ -1101,6 +1135,8 @@ namespace ClearPlan.Reporting.MigraDoc
             AddHeading(section, "DVH statistics | Dose in Gy");
             // One column per value, same order as the GUI table (2026-11-20).
             Table table = CreateTable(section, 7.0, 2.8, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9);
+            table.Format.Font.Size = 7.5;
+            table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.2);
             AddHeader(table, "Structure", "Volume [cm3]", "Dmin", "D98%", "D50%", "Dmean", "D2%", "Dmax");
             var displayed = DvhTableRows(rows);
             foreach (var row in displayed)

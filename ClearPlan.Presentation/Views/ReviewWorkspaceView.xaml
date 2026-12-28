@@ -573,6 +573,24 @@
                             </StackPanel>
                         </Border>
 
+                        <Border x:Name="OverviewWarningCard" Style="{StaticResource ClinicalBlueprintCard}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WarningNavCount}" Style="{StaticResource WorkspaceMutedText}"/>
+                                    <TextBlock Text="{lang:Translate Value='Warnungen aus Eclipse'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding WarningSourceText}" Style="{StaticResource WorkspaceMutedText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <DataGrid x:Name="OverviewWarningGrid" ItemsSource="{Binding WarningRows}" MaxHeight="300" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="64"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{Binding Message}" Width="*" MinWidth="300"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                                <DataGridTextColumn Header="{lang:Translate Value='Felder'}" Binding="{Binding ObservedValue}" Width="180"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                                <DataGridTextColumn Header="{lang:Translate Value='Herkunft'}" Binding="{Binding OriginText}" Width="150"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource ClinicalBlueprintCard}"
                                 Margin="0,0,0,16">
                             <StackPanel>
@@ -911,6 +929,32 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="WarningsTab" AutomationProperties.Name="{lang:Translate Value='Warnungen'}" Style="{StaticResource ClinicalBlueprintNavigationTab}">
+                <TabItem.Header>
+                    <DockPanel Width="148">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding WarningNavCount}" Style="{StaticResource WorkspaceNavCount}"/>
+                        <TextBlock Text="{lang:Translate Value='Warnungen'}"/>
+                    </DockPanel>
+                </TabItem.Header>
+                <ScrollViewer x:Name="WarningScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="24">
+                        <StackPanel Margin="0,0,0,16">
+                            <TextBlock Text="{lang:Translate Value='Warnungen aus Eclipse'}" Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
+                            <TextBlock Text="{Binding WarningSourceText}" Style="{StaticResource ClinicalBlueprintPageSubtitle}"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource ClinicalBlueprintCard}">
+                        <DataGrid x:Name="WarningGrid" ItemsSource="{Binding WarningRows}" MaxHeight="640" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding GradeText}" Width="64"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{Binding Message}" Width="*" MinWidth="300"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                                <DataGridTextColumn Header="{lang:Translate Value='Felder'}" Binding="{Binding ObservedValue}" Width="180"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                                <DataGridTextColumn Header="{lang:Translate Value='Herkunft'}" Binding="{Binding OriginText}" Width="150"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem x:Name="FieldsTab"
                      AutomationProperties.Name="{lang:Translate Value='Feldnamen'}"
                      Style="{StaticResource ClinicalBlueprintNavigationTab}">
@@ -1155,28 +1199,6 @@
             </TabItem>
             <TabItem x:Name="CollisionTab" Header="{lang:Translate Value='Kollision / 3D'}" Style="{StaticResource ClinicalBlueprintNavigationTab}">
                 <views:CollisionView DataContext="{Binding Collision}"/>
-            </TabItem>
-            <TabItem x:Name="NavGroupLog" Header="{lang:Translate Value='PROTOKOLL'}" Style="{StaticResource ClinicalBlueprintNavigationGroup}"/>
-            <TabItem x:Name="WarningsTab" Header="{lang:Translate Value='Warnungen'}" Style="{StaticResource ClinicalBlueprintNavigationTab}">
-                <ScrollViewer x:Name="WarningScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="24">
-                        <StackPanel Margin="0,0,0,16">
-                            <TextBlock Text="{lang:Translate Value='Native Eclipse-Prüfmeldungen'}" Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
-                            <TextBlock Text="{lang:Translate Path=WarningSourceText}" Style="{StaticResource ClinicalBlueprintPageSubtitle}"/>
-                        </StackPanel>
-                        <Border Style="{StaticResource ClinicalBlueprintCard}">
-                        <DataGrid x:Name="WarningGrid" ItemsSource="{Binding WarningRows}" MaxHeight="640" AutoGenerateColumns="False" IsReadOnly="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding ObservedValue}" Width="1.2*"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Status'}" Binding="{Binding StatusCode}" Width="1*"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="5*">
-                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
             </TabItem>
         </TabControl>
     </Grid>

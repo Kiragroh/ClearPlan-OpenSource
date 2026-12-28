@@ -72,13 +72,6 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(names > 0 && names < field && body.Skip(names).Take(field - names).Any(item => item is PageBreak), "A long name table gets a page of its own.");
         }
 
-        public static void ManyCurvesKeepChartAndTableOnOnePage()
-        {
-            TestAssert.Equal(9.0, ChartHeight(10)); TestAssert.Equal(9.0, ChartHeight(12));
-            // 13.5 points per extra line; below 5.5 cm the chart would no longer be readable.
-            TestAssert.True(ChartHeight(15) <= 9.0 - 3 * 13.5 / 72 * 2.54 + 0.01); TestAssert.Equal(5.5, ChartHeight(40));
-        }
-
         public static void FieldsAreListedByName()
         {
             var snapshot = SyntheticPublicationScenarioFactory.Create(true); snapshot.PlanAnalysis.Beams[0].BeamId = "1AA10"; snapshot.PlanAnalysis.Beams[1].BeamId = "1AA2";
@@ -107,10 +100,9 @@ namespace ClearPlan.Core.Tests
         public static void UnconfirmedGoalTableSaysWhatToDo()
         {
             var data = Data(); foreach (var row in data.PqmRows) { row.Status = ReviewStatusCodes.NotEvaluated; row.Severity = "info"; row.Explanation = "Goal scope is not confirmed."; }
-            TestAssert.True(Ddl(data).Contains("Zieltabelle für diesen Plan noch nicht bestätigt; das geht in ClearPlan unter Ziele."));
+            TestAssert.True(Ddl(data).Contains("Zieltabelle für diesen Plan nicht bestätigt."));
         }
 
-        private static double ChartHeight(int rows) { return (double)typeof(ReportPdf).GetMethod("DvhChartHeightCentimeter", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { rows }); }
         private static ReviewReportDocument Data() { var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "de"; return data; }
         private static ReviewTargetQuality Quality(string id, double dose) { return TargetQualityCalculator.Calculate(id, dose, 100, 90, 120, 360, 63, 57); }
         private static ReviewBeamAnalysis Static(string id, double gantry)

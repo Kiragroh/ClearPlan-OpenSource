@@ -9,10 +9,10 @@ read-only; view selection is not treatment approval.
 
 ## Structure selection and report scope
 
-The initial DVH selection combines resolved goal structures, native Eclipse DVH
-selection, manual ClearPlan selections, all nonempty PTVs, and at most one largest
-verified contained CTV/GTV/ITV overall. Unknown containment cannot establish that
-an inner target is the largest. The full structure inventory stays available.
+The initial DVH selection contains structures with an active clinical goal or a reference
+point and the targets of the prescription. Settings can add all organs, PTVs, CTVs/ITVs, GTVs
+or the Eclipse DVH selection ([rule](../CLINICAL_GOALS_AND_COUCH_SHIFT.md#dvh-curves)). The full
+structure inventory stays available.
 
 Use individual DVH or CT legend checkboxes to hide or show a structure. Targets
 are default-selected, not locked. This session-local visibility is shared by the

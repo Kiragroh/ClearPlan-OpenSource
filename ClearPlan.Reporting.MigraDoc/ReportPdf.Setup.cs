@@ -48,6 +48,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 Pair(pairs, ReviewLanguage.Label("Freigabe Planung:", "Planning approval:"), Approval(setup.PlanningApprovalDate, names ? setup.PlanningApprover : null));
                 Pair(pairs, ReviewLanguage.Label("Freigabe Behandlung:", "Treatment approval:"), Approval(setup.TreatmentApprovalDate, names ? setup.TreatmentApprover : null));
             }
+            Pair(pairs, ReviewLanguage.Label("Eclipse-Warnungen:", "Eclipse warnings:"), PlanWarnings.Summary(Warnings(data).Count, WarningStatus(data)));
             return pairs;
         }
 
@@ -111,9 +112,12 @@ namespace ClearPlan.Reporting.MigraDoc
             AddHeading(section, "Couch shift");
             string unavailable = CouchShiftUnavailable(setup);
             if (unavailable != null) { Note(section, unavailable, 9); return; }
-            var hint = section.AddParagraph(CouchShiftText.Hint(setup));
-            hint.Format.Font.Bold = true;
-            hint.Format.SpaceAfter = Unit.FromPoint(2);
+            if (CouchShiftText.ReplacesUserOrigin(setup))
+            {
+                var hint = section.AddParagraph(CouchShiftText.Hint(setup));
+                hint.Format.Font.Bold = true;
+                hint.Format.SpaceAfter = Unit.FromPoint(2);
+            }
             Note(section, CouchShiftOrigin(setup), 9);
             bool compact = setup.Shifts.Count > 2;
             foreach (var shift in setup.Shifts)

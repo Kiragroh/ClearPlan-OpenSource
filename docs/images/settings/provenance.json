@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "capturedUtc": "2026-12-28T12:19:08Z",
-  "codeBase": "ae036ac9b6beb7c65ab9b3522dc5e6502e32676f",
+  "capturedUtc": "2026-12-28T13:17:28Z",
+  "codeBase": "b86f4d272bd8db2c263f01de697de3de1cd0cdf1",
   "codeState": "Rendered from the working tree of the commit that adds these files",
   "language": "en",
   "method": "Actual WPF settings views and windows rendered with RenderTargetBitmap at 144 DPI; a white margin was added around single windows, no other change",
@@ -14,7 +14,7 @@
     },
     {
       "path": "docs/images/settings/settings-display.png",
-      "sha256": "bad3a5cce44111f3b555da2754ef3512da8fa3a41d61603ccd1cde66a4e6fbef"
+      "sha256": "4cf03c9419b9b4aaa6edb5aa8c7e3ec3ee45e31ad8a4b101a5c2ff34bd88aa45"
     },
     {
       "path": "docs/images/settings/settings-history.png",

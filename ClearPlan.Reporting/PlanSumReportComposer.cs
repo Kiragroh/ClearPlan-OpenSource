@@ -23,7 +23,10 @@ namespace ClearPlan.Reporting
             var inChapters = new HashSet<string>(sum.PlanChapters.SelectMany(chapter =>
                 chapter.PlanCheckRows ?? new List<ReviewReportCheckRow>()).Where(row => row != null).Select(Finding), StringComparer.Ordinal);
             sum.PlanCheckRows = (sum.PlanCheckRows ?? new List<ReviewReportCheckRow>())
-                .Where(row => row != null && !inChapters.Contains(Finding(row))).ToList();
+                .Where(row => row != null && !inChapters.Contains(Finding(row)) &&
+                    // Eclipse warnings belong to one plan; they stay here only if a chapter is missing.
+                    (!Core.Review.PlanWarnings.Is(row.Category) || sum.PlanChapters.Count == 0 || sum.PlanChapters.Any(chapter => chapter.ChapterUnavailable))).ToList();
+            if (sum.PlanChapters.Count > 0) sum.Sources = (sum.Sources ?? new List<ReviewReportSourceRow>()).Where(row => row != null && row.StableId != Core.Review.PlanWarnings.SourceStableId).ToList();
         }
 
         public static ReviewReportDocument UnavailableChapter(ReviewReportDocument sum, string label)

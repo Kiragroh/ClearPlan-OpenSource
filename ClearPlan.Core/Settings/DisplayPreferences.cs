@@ -56,12 +56,21 @@ namespace ClearPlan.Core.Settings
         [JsonProperty] public Dictionary<string, string> ImageColors { get; set; }
         /// <summary>Every report page wide instead of upright text pages with wide image pages.</summary>
         [JsonProperty] public bool ReportLandscape { get; set; }
+        /// <summary>Curves shown for every plan in addition to goals, reference points and prescribed targets.</summary>
+        [JsonProperty] public bool DvhAllOrgans { get; set; }
+        [JsonProperty] public bool DvhAllPtv { get; set; }
+        /// <summary>CTV and ITV.</summary>
+        [JsonProperty] public bool DvhAllCtv { get; set; }
+        [JsonProperty] public bool DvhAllGtv { get; set; }
+        /// <summary>Also the structures ticked in the Eclipse DVH list.</summary>
+        [JsonProperty] public bool DvhEclipseSelection { get; set; }
 
         public DisplayPreferences Copy()
         {
             return new DisplayPreferences { SchemaVersion = SchemaVersion, ZoomIsodosePercent = ZoomIsodosePercent,
                 ZoomMarginMillimeters = ZoomMarginMillimeters, ApertureMarginMillimeters = ApertureMarginMillimeters, BevMode = BevMode, CollisionFollowMlc = CollisionFollowMlc,
                 GoalSources = GoalSources == null ? null : new ReviewGoalSelection(GoalSources).ToDefaults(), ReportLandscape = ReportLandscape,
+                DvhAllOrgans = DvhAllOrgans, DvhAllPtv = DvhAllPtv, DvhAllCtv = DvhAllCtv, DvhAllGtv = DvhAllGtv, DvhEclipseSelection = DvhEclipseSelection,
                 DrrBrightnessPercent = DrrBrightnessPercent, ImageColors = new Dictionary<string, string>(ImageColors ?? new Dictionary<string, string>(), StringComparer.Ordinal) };
         }
 

@@ -311,33 +311,15 @@ namespace ClearPlan
 
         public void ApplyDefaultDvhSelections()
         {
-            var requiredTargets = new ClearPlan.Review.EsapiTargetReviewBuilder()
-                .BuildSelection(ActivePlanningItem.PlanningItemObject).RequiredStructureIds;
-            string nativeSelectionNote;
-            var nativeSelection = ClearPlan.Review.EsapiReviewSnapshotBuilder.ReadNativeDvhSelection(
-                ActivePlanningItem.PlanningItemObject, out nativeSelectionNote);
             ReviewSourceStatus nativeGoalSource;
-            var nativeGoals = new ClearPlan.Review.EsapiClinicalGoalBuilder().Build(
-                ActivePlanningItem.PlanningItemObject, out nativeGoalSource);
-            var requested = (PqmSummaries ??
-                             new ObservableCollection<PQMSummaryViewModel>())
+            var goals = (PqmSummaries ?? new ObservableCollection<PQMSummaryViewModel>())
                 .Where(item => item != null)
                 .Select(item => item.Structure == null ? item.StructureName : item.Structure.StructureName)
-                .Concat(nativeSelection)
-                .Concat(nativeGoals.Select(item => item.ResolvedStructureId))
-                .Concat((RefGrid ?? new List<RefViewModel>())
-                    .Where(item => item != null)
-                    .Select(item => item.RefPointId))
-                .Where(item => !string.IsNullOrWhiteSpace(item))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
+                .Concat(new ClearPlan.Review.EsapiClinicalGoalBuilder().Build(ActivePlanningItem.PlanningItemObject, out nativeGoalSource).Select(item => item.ResolvedStructureId))
+                .Where(item => !string.IsNullOrWhiteSpace(item)).ToList();
+            var facts = ClearPlan.Review.EsapiDvhSelection.Read(ActivePlanningItem.PlanningItemObject, goals, null);
             foreach (DvhStructureViewModel item in DvhStructures)
-            {
-                item.RequiredForTargetReview = requiredTargets.Contains(item.Id, StringComparer.Ordinal);
-                item.IsSelected = item.IsSelected || item.RequiredForTargetReview ||
-                    DvhSelectionPolicy.ShouldSelect(item.Id, requested);
-            }
+                item.IsSelected = item.IsSelected || DvhSelectionPolicy.Reason(item.Id, facts) != DvhSelectionPolicy.None;
         }
 
         public void ExportPlotAsPdf(string filePath)

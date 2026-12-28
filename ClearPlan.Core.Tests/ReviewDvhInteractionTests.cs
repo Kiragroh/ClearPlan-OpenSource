@@ -110,8 +110,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(1, overview.Invalidations);
             TestAssert.Equal(1, detail.Invalidations);
             TestAssert.Equal(1, filterRefreshes);
-            TestAssert.True(workspace.DvhSeries.Where(row => row.RequiredForTargetReview).All(row => row.IsSelected));
-            TestAssert.True(workspace.DvhSeries.Where(row => !row.RequiredForTargetReview).All(row => !row.IsSelected));
+            TestAssert.True(workspace.DvhSeries.All(row => !row.IsSelected), "Clear means every curve, targets too.");
             AssertSeriesVisibility(workspace);
         }
 

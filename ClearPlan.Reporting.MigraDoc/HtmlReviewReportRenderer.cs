@@ -83,7 +83,8 @@ namespace ClearPlan.Reporting.MigraDoc
             Paragraph(html, PlanSumReportComposer.DoseNote(document.PlanSum), "note");
             html.Append("</section>");
             if (summed) Goals(html, document);
-            if (Rows(document.PlanCheckRows).Any()) Checks(html, document);
+            Warnings(html, document);
+            if (ReportPdf.Checks(document).Any()) Checks(html, document);
             if (summed) { Mappings(html, document); Dvh(html, document); Images(html, document); }
             for (int index = 0; index < document.PlanChapters.Count; index++)
             {
@@ -109,6 +110,7 @@ namespace ClearPlan.Reporting.MigraDoc
             Plans(html, document, heading);
             Setup(html, document);
             if (withDose) Goals(html, document);
+            Warnings(html, document);
             Checks(html, document);
             if (withDose) { Mappings(html, document); Dvh(html, document); }
             Parameters(html, document.PlanAnalysis);
@@ -218,7 +220,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (unavailable != null) { if (!hidden) Paragraph(html, unavailable, "empty"); }
             else
             {
-                Paragraph(html, CouchShiftText.Hint(setup), "check-first");
+                if (CouchShiftText.ReplacesUserOrigin(setup)) Paragraph(html, CouchShiftText.Hint(setup), "check-first");
                 Paragraph(html, ReportPdf.CouchShiftOrigin(setup), "note");
                 foreach (var shift in setup.Shifts)
                 {
@@ -327,10 +329,29 @@ namespace ClearPlan.Reporting.MigraDoc
             if (rows.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail)) Paragraph(html, ReviewReportLabels.GoalGradeNote(), "note");
         }
 
+        private static void Warnings(StringBuilder html, ReviewReportDocument document)
+        {
+            var rows = ReportPdf.Warnings(document); string state = PlanWarnings.StateText(rows.Count, ReportPdf.WarningStatus(document));
+            if (rows.Count == 0 && state == null) return;
+            Section(html, "warnings", "Eclipse warnings");
+            if (rows.Count > 0)
+            {
+                Table(html, "Prio.", "Message", "Fields", "Origin");
+                foreach (var row in rows)
+                {
+                    html.Append("<tr>"); Cell(html, ReviewGrade.Text(row.Status, row.Severity)); Cell(html, row.Message); Cell(html, ReportPdf.WarningFields(row));
+                    Cell(html, PlanWarnings.Origin(row.CheckId)); html.Append("</tr>");
+                }
+                EndTable(html, rows.Count, 4);
+            }
+            if (state != null) Paragraph(html, state, "note");
+            html.Append("</section>");
+        }
+
         private static void Checks(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "checks", "PlanCheck");
-            var rows = ReportPdf.OrderedChecks(Rows(document.PlanCheckRows)).ToList();
+            var rows = ReportPdf.Checks(document);
             Table(html, "Prio.", "Message", "Status", "Check ID");
             foreach (var row in rows)
             {
@@ -356,14 +377,14 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void Dvh(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "dvh", "DVH");
-            var rows = document.VisibleDvhSeries().Where(row => row.Selected || row.RequiredForTargetReview).ToList();
-            var curves = rows.Where(ValidCurve).OrderByDescending(row => row.RequiredForTargetReview).Select(row => new ReviewReportDvhSeries {
+            var rows = document.VisibleDvhSeries().Where(row => row.Selected).ToList();
+            var curves = rows.Where(ValidCurve).OrderByDescending(row => !string.IsNullOrEmpty(row.TargetKind)).Select(row => new ReviewReportDvhSeries {
                 DisplayName = T(row.DisplayName), ColorHex = SafeColor(row.ColorHex), LineStyle = row.LineStyle,
                 Selected = true, Points = row.Points
             }).ToList();
             if (curves.Count > 0)
                 Image(html, ReviewImageRenderer.Dvh(new ReviewReportDocument { DvhSeries = curves }), ReviewLanguage.Label("DVH · Dosis [Gy] / Volumen [%]", "DVH · Dose [Gy] / volume [%]"), "plot");
-            if (curves.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine gültige ausgewählte oder für das Zielvolumen benötigte DVH-Kurve in diesem Datenstand.", "Unavailable — no valid selected or required-target DVH curve in this snapshot."), "empty");
+            if (curves.Count == 0) Paragraph(html, ReviewLanguage.Label("Nicht verfügbar – keine gültige ausgewählte DVH-Kurve in diesem Datenstand.", "Unavailable — no valid selected DVH curve in this snapshot."), "empty");
             Paragraph(html, ReviewLanguage.Label("D98% / D50% / D2%: Dosis bei 98 % / 50 % / 2 % Volumen. ~: gespeicherter Schätzwert.", "D98% / D50% / D2%: dose at 98% / 50% / 2% volume. ~: stored estimate."), "note");
             if (rows.Count > curves.Count) Paragraph(html, ReviewLanguage.Label("Einige Kurven sind nicht verfügbar; die verfügbaren Werte stehen unten.", "Some curves are unavailable; available statistics remain below."), "note");
             Table(html, "Structure", "Volume [cm³]", "Dmin [Gy]", "D98%[Gy]", "Dmean [Gy]", "D50%[Gy]", "Dmax [Gy]", "D2%[Gy]");

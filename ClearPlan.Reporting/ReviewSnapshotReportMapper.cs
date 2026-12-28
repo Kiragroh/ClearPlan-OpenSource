@@ -263,7 +263,7 @@ namespace ClearPlan.Reporting
                 Role = series.Role,
                 ColorHex = series.ColorHex,
                 LineStyle = series.LineStyle,
-                Selected = series.Selected || series.RequiredForTargetReview,
+                Selected = series.Selected,
                 TargetKind = series.TargetKind,
                 RequiredForTargetReview = series.RequiredForTargetReview,
                 TargetSelectionReason = series.TargetSelectionReason,

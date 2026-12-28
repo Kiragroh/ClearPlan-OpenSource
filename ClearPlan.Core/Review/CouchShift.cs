@@ -189,7 +189,7 @@ namespace ClearPlan.Core.Review
                 ? Check("user-origin", ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning, setup.Reason)
                 : !setup.HasUserOrigin
                 ? Check("user-origin", ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning, "Benutzerursprung im CT ist nicht gesetzt. Ohne ihn gibt es keine Tischverschiebung.")
-                : atZero ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Benutzerursprung liegt genau im DICOM-Ursprung. Bitte prüfen, ob er auf die CT-Markierungen gesetzt wurde.")
+                : atZero ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Benutzerursprung liegt genau im DICOM-Ursprung.")
                 : Check("user-origin", ReviewStatusCodes.Pass, ReviewSeverityCodes.None, "Benutzerursprung ist gesetzt. Ob er auf den CT-Markierungen liegt, wird nicht geprüft."));
             if (Known(setup.TreatmentOrientation) && Known(setup.ImageOrientation))
             {
@@ -214,13 +214,16 @@ namespace ClearPlan.Core.Review
     /// <summary>Direction words for the couch movement; anything that prints as 0.00 cm has no direction.</summary>
     public static class CouchShiftText
     {
+        /// <summary>Another reference than the user origin is said aloud; with a user origin the origin line already names it.</summary>
+        public static bool ReplacesUserOrigin(ReviewTreatmentSetup setup) { return setup != null && (setup.FromDicomOrigin || setup.ReferenceMarkerId != null); }
+        /// <summary>States where the values start. A fact, never a request.</summary>
         public static string Hint(ReviewTreatmentSetup setup)
         {
             if (setup != null && setup.FromDicomOrigin)
-                return ReviewLanguage.Label("Vor Gebrauch prüfen: Kein Benutzerursprung gesetzt. Die Werte gelten ab dem DICOM-Ursprung des CT.", "Check before use: no user origin is set. The values start from the DICOM origin of the CT.");
+                return ReviewLanguage.Label("Kein Benutzerursprung gesetzt. Die Werte gelten ab dem DICOM-Ursprung des CT.", "No user origin is set. The values start from the DICOM origin of the CT.");
             if (setup != null && setup.ReferenceMarkerId != null)
-                return ReviewLanguage.Label("Vor Gebrauch prüfen: Kein Benutzerursprung gesetzt. Die Werte gelten ab dem Marker „" + setup.ReferenceMarkerId + "“ im CT.", "Check before use: no user origin is set. The values start from the marker \"" + setup.ReferenceMarkerId + "\" in the CT.");
-            return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers.");
+                return ReviewLanguage.Label("Kein Benutzerursprung gesetzt. Die Werte gelten ab dem Marker „" + setup.ReferenceMarkerId + "“ im CT.", "No user origin is set. The values start from the marker \"" + setup.ReferenceMarkerId + "\" in the CT.");
+            return ReviewLanguage.Label("Die Werte gelten ab dem Benutzerursprung.", "The values start from the user origin.");
         }
         /// <summary>The point the couch shift starts from.</summary>
         public static string ReferenceName(ReviewTreatmentSetup setup)

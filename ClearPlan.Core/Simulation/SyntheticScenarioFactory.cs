@@ -746,7 +746,7 @@ namespace ClearPlan.Core.Simulation
                 };
                 ambiguous.Status = ReviewStatusCodes.Variation;
                 ambiguous.Message =
-                    "Ambiguous synthetic alias; verify the selected structure.";
+                    "Ambiguous synthetic alias.";
             }
 
             return mappings;

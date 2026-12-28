@@ -46,10 +46,10 @@ in this example belong to the supplied file. [Aliases](STRUCTURE_ALIASES.md).
 
 ## Display and colors
 
-**Display** sets the picture frame for CT planes and field pictures. **Colors** sets the color of every marking
+**Display** sets the picture frame for CT planes and field pictures and the DVH curves that are always shown. **Colors** sets the color of every marking
 in the pictures and the brightness of the DRR; the example picture follows at once. Both can be saved for
 one user or as default for everyone.
 
-![Display page with picture frame](images/settings/settings-display.png)
+![Display page with picture frame and DVH curves](images/settings/settings-display.png)
 
 ![Colors page with example picture](images/settings/settings-colors.png)

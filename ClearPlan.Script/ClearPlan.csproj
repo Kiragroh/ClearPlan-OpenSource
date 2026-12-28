@@ -244,6 +244,8 @@
     <Compile Include="Views\ConfigurationHistoryWindow.xaml.cs"><DependentUpon>ConfigurationHistoryWindow.xaml</DependentUpon></Compile>
     <Compile Include="ViewModels\OverviewViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
+    <Compile Include="Review\EsapiDvhSelection.cs" />
+    <Compile Include="Review\EsapiPlanWarnings.cs" />
     <Compile Include="Review\ClinicalReviewWorkspaceHost.cs" />
     <Compile Include="Review\ClinicalReviewWorkspaceHost.Collision.cs" />
     <Compile Include="Review\EsapiCollisionBuilder.cs" />

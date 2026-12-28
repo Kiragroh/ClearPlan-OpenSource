@@ -430,8 +430,9 @@ namespace ClearPlan.Core.Tests
                 new ReviewReportDvhSeries { DisplayName="Kidney_unselected", StructureId="Kidney_unselected", Role="organ-at-risk", Selected=false },
                 new ReviewReportDvhSeries { DisplayName="Lung_selected_unavailable", StructureId="Lung_selected_unavailable", Selected=true, Statistics=null },
                 new ReviewReportDvhSeries { DisplayName="GTV_small", StructureId="GTV_small", TargetKind="GTV" },
-                new ReviewReportDvhSeries { DisplayName="CTV_largest", StructureId="CTV_largest", TargetKind="CTV", RequiredForTargetReview=true, Selected=false },
-                new ReviewReportDvhSeries { DisplayName="PTV", StructureId="PTV", TargetKind="PTV", RequiredForTargetReview=true, Selected=true },
+                new ReviewReportDvhSeries { DisplayName="CTV_largest", StructureId="CTV_largest", TargetKind="CTV", Selected=true },
+                new ReviewReportDvhSeries { DisplayName="PTV", StructureId="PTV", TargetKind="PTV", Selected=true },
+                new ReviewReportDvhSeries { DisplayName="PTV_unticked", StructureId="PTV_unticked", TargetKind="PTV", RequiredForTargetReview=true, Selected=false },
                 new ReviewReportDvhSeries { DisplayName="ITV_manual", StructureId="ITV_manual", TargetKind="ITV", Selected=true }
             };
             typeof(ReportPdf).GetMethod("AddDvhRows", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -444,11 +445,12 @@ namespace ClearPlan.Core.Tests
             TestAssert.False(ddl.Contains("GTV_small"), "Default report table must not add every smaller inner target.");
             TestAssert.False(ddl.Contains("Kidney_unselected"), "Unselected OARs must not appear in the PDF table even without GUI hidden IDs.");
             TestAssert.True(ddl.Contains("Lung_selected_unavailable"), "Selection must retain unavailable statistics, not silently drop the structure.");
-            TestAssert.Equal(6, table.Rows.Count, "Header plus five selected or required structures must remain.");
+            TestAssert.Equal(6, table.Rows.Count, "Header plus the five selected structures.");
+            TestAssert.False(ddl.Contains("PTV_unticked"), "Nobody forces a curve that is not ticked.");
             TestAssert.True(ddl.IndexOf("PTV", StringComparison.Ordinal) < ddl.IndexOf("CTV_largest", StringComparison.Ordinal));
             TestAssert.True(ddl.IndexOf("CTV_largest", StringComparison.Ordinal) < ddl.IndexOf("Heart", StringComparison.Ordinal));
             TestAssert.True(ddl.Contains("ITV_manual"), "Explicit manual target selections remain available.");
-            TestAssert.Equal(7, rows.Count, "Rendering must never remove DVH inventory entries.");
+            TestAssert.Equal(8, rows.Count, "Rendering must never remove DVH inventory entries.");
         }
         public static void PlanCheckFindingsUseTheAvailableSpace()
         {

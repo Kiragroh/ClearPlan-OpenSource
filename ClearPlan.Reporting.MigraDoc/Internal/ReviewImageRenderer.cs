@@ -40,7 +40,7 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             string detail = (row.Explanation ?? "").ToLowerInvariant();
             if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return ReviewLanguage.Label("DVH nicht verfügbar.", "DVH unavailable.");
             if (!row.AchievedValue.HasValue) return ReviewLanguage.Label("Messwert nicht verfügbar.", "Measurement unavailable.");
-            if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Zieltabelle für diesen Plan noch nicht bestätigt; das geht in ClearPlan unter Ziele.", "Goal table not confirmed for this plan yet; confirm it in ClearPlan under Goals.");
+            if (detail.Contains("confirm") || detail.Contains("scope")) return ReviewLanguage.Label("Zieltabelle für diesen Plan nicht bestätigt.", "Goal table not confirmed for this plan.");
             return ReviewLanguage.Label("Ziel nicht bewertet.", "Goal not assessed.");
         }
 
@@ -306,20 +306,30 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             }
         }
 
+        /// <summary>1, 2 or 5 times a power of ten, with at most ten steps on the axis.</summary>
+        internal static double DoseStep(double max)
+        {
+            double power = Math.Pow(10, Math.Floor(Math.Log10(max / 10)));
+            foreach (double factor in new[] { 1.0, 2, 5 }) if (max / (factor * power) <= 10) return Math.Round(factor * power, 6);
+            return Math.Round(10 * power, 6);
+        }
+
         public static string Dvh(ReviewReportDocument report)
         {
-            var series = report.VisibleDvhSeries().Where(row => (row.Selected || row.RequiredForTargetReview) && row.Points != null && row.Points.Count > 1).ToList();
+            var series = report.VisibleDvhSeries().Where(row => row.Selected && row.Points != null && row.Points.Count > 1).ToList();
             using (var legendFont = new Font("Segoe UI", 14))
             using (var measurement = new Bitmap(1, 1))
             using (var measure = Graphics.FromImage(measurement))
             {
                 var legend = DvhLegendLayout(measure, legendFont, series);
                 int height = (int)Math.Ceiling(legend.Select(entry => entry.LabelBounds.Bottom).DefaultIfEmpty(480).Max() + 24);
-                using (var output = new Bitmap(1400, height))
+                // Twice the drawing size: the chart fills the page width and stays sharp in print.
+                using (var output = new Bitmap(2800, 2 * height))
                 using (var g = Graphics.FromImage(output))
                 using (var font = new Font("Segoe UI", 17))
                 using (var brush = new SolidBrush(Color.FromArgb(38, 55, 71)))
                 {
+                    g.ScaleTransform(2, 2);
                     g.Clear(Color.White); g.SmoothingMode = SmoothingMode.AntiAlias;
                     double max = Math.Max(1, series.SelectMany(row => row.Points).Select(p => p.DoseGy).DefaultIfEmpty(1).Max());
                     Func<double, float> x = value => (float)(100 + 1240 * value / max);
@@ -328,8 +338,9 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
                     {
                         for (int v = 0; v <= 100; v += 20)
                         { g.DrawLine(grid, 100, y(v), 1340, y(v)); Text(g, v.ToString(), font, brush, 65, y(v)); }
-                        for (int d = 0; d <= 5; d++)
-                        { g.DrawLine(grid, x(max * d / 5), 80, x(max * d / 5), 400); Text(g, (max * d / 5).ToString("0.#", CultureInfo.InvariantCulture), font, brush, x(max * d / 5), 425); }
+                        double step = DoseStep(max);
+                        for (int d = 0; d * step <= max + step * 1e-6; d++)
+                        { g.DrawLine(grid, x(d * step), 80, x(d * step), 400); Text(g, (d * step).ToString("0.#", CultureInfo.InvariantCulture), font, brush, x(d * step), 425); }
                     }
                     Text(g, ReviewLanguage.Label("Dosis [Gy]", "Dose [Gy]"), font, brush, 720, 465);
                     g.DrawString(ReviewLanguage.Label("Kumulatives Volumen [%]", "Cumulative volume [%]"), font, brush, 90, 20);

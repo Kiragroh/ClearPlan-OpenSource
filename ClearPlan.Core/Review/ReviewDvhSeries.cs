@@ -62,6 +62,13 @@ namespace ClearPlan.Core.Review
         [JsonProperty("d98DoseGy", Order = 15, DefaultValueHandling = DefaultValueHandling.Ignore)]
         public double? D98DoseGy { get; set; }
 
+        /// <summary>Why the curve is shown at the start (DvhSelectionPolicy): goal, reference-point, prescription or none; null in older snapshots.</summary>
+        [JsonProperty("selectionReason", Order = 16, DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public string SelectionReason { get; set; }
+
+        [JsonProperty("selectedInEclipse", Order = 17, DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool SelectedInEclipse { get; set; }
+
         [OnDeserialized]
         internal void RestoreOptionalCollections(StreamingContext context)
         {

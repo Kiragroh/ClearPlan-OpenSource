@@ -651,7 +651,7 @@ namespace ClearPlan
                     SettingsView_SettingsChanged;
             settingsWindow.ShowDialog();
             var active = _clinicalReviewHost == null ? null : _clinicalReviewHost.CurrentViewModel;
-            if (active != null) { active.Analysis.BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode; active.RedrawImages(); }
+            if (active != null) { active.Analysis.BevDisplayMode = ClearPlan.Core.Settings.DisplayPreferences.Current.BevMode; active.ApplyDvhPreferences(); active.RedrawImages(); }
         }
 
         internal void HandleSharedConstraintSelection()

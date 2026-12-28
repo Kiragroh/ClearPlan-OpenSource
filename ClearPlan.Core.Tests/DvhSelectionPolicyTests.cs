@@ -95,7 +95,7 @@ namespace ClearPlan.Core.Tests
             string snapshot = File.ReadAllText(Path.Combine(root.FullName, "ClearPlan.Script", "Review", "EsapiReviewSnapshotBuilder.cs"));
             TestAssert.True(snapshot.Contains("BuildGoals(") && snapshot.Contains("RequiredForTargetReview"), "Shared GUI/report snapshot must add user goals and required curves.");
             TestAssert.True(snapshot.Contains("StructuresSelectedForDvh"), "Native Eclipse DVH selections must be read through the documented ESAPI API.");
-            TestAssert.True(snapshot.Contains("snapshot.PqmRows,") && snapshot.Contains("requestedStructureIds"), "Native goals and every resolved constraint must reach DVH selection, including unevaluated rows.");
+            TestAssert.True(snapshot.Contains("snapshot.PqmRows,") && snapshot.Contains("DvhSelectionPolicy.GoalStructures(pqmRows") && snapshot.Contains("EsapiDvhSelection.Read("), "Every active goal, reference points and the prescription must reach the DVH selection.");
             TestAssert.False(snapshot.Contains("targetKind.Length == 0 && item.IsSelected"), "An explicitly selected inner target must not disappear from the detached snapshot.");
             TestAssert.True(snapshot.Contains("not a general StructureSet visibility flag"), "Eclipse DVH activation must not be misrepresented as generic StructureSet display visibility.");
             var requiredIds = DvhSelectionPolicy.SelectTargetStructureIds(new[] {
@@ -107,12 +107,12 @@ namespace ClearPlan.Core.Tests
                 detached.DvhSeries.Add(new ReviewDvhSeries {
                     StableId = "dvh-" + id, StructureId = id,
                     RequiredForTargetReview = requiredIds.Contains(id),
-                    Selected = DvhSelectionPolicy.ShouldSelect(id, new[] { "SpinalCord" })
+                    Selected = DvhSelectionPolicy.ShouldSelect(id, new[] { "SpinalCord", "PTV60" })
                 });
             var report = new ClearPlan.Reporting.ReviewSnapshotReportMapper().Map(detached);
-            TestAssert.Equal("PTV50|PTV60|CTV|SpinalCord", string.Join("|",
+            TestAssert.Equal("PTV60|SpinalCord", string.Join("|",
                 report.DvhSeries.Where(row => row.Selected).Select(row => row.StructureId)),
-                "An OAR-only request must retain every required PTV and the largest contained inner target in the shared report.");
+                "The report shows what is ticked; the coverage rule for all targets adds no curve.");
             TestAssert.Equal(6, report.DvhSeries.Count, "Unselected curves remain cached for later manual selection.");
             report.HiddenStructureIds.Add("CTV");
             TestAssert.False(report.VisibleDvhSeries().Any(row => row.StructureId == "CTV"),
@@ -175,9 +175,9 @@ namespace ClearPlan.Core.Tests
 
         public static void RequiredTargetsSurviveUiAndReportSelectionAndNativeD98()
         {
-            var series = new ReviewDvhSeries { StableId = "dvh-PTV", StructureId = "PTV", TargetKind = "PTV", Role = "target", RequiredForTargetReview = true, Selected = false, D98DoseGy = 60.1234 };
+            var series = new ReviewDvhSeries { StableId = "dvh-PTV", StructureId = "PTV", TargetKind = "PTV", Role = "target", RequiredForTargetReview = true, Selected = true, SelectionReason = DvhSelectionPolicy.Prescription, D98DoseGy = 60.1234 };
             var vm = new ClearPlan.Presentation.ViewModels.ReviewDvhSeriesViewModel(series);
-            TestAssert.True(vm.IsSelected, "Required targets are selected by default.");
+            TestAssert.True(vm.IsSelected, "Prescribed targets are selected by default.");
             vm.IsSelected = false;
             TestAssert.False(vm.IsSelected, "Explicit legend selection controls display, not capture or evaluation.");
             var snapshot = new ReviewSnapshot { Synthetic = false };
