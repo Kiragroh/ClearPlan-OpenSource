@@ -83,7 +83,8 @@ namespace ClearPlan.Core.Tests
                 "Direct PDF/HTML exports must share the GUI default.");
             TestAssert.False(report.VisiblePqmRows().Any(r => r.StableId == snapshot.PqmRows[0].StableId));
             TestAssert.True(report.VisiblePqmRows().Any(r => r.StableId == snapshot.PqmRows[1].StableId));
-            TestAssert.True(report.VisibilityDisclosure().Contains("unmatched"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en")) TestAssert.True(report.VisibilityDisclosure().Contains("unmatched"));
+            using (ClearPlan.Core.Localization.ReviewLanguage.Scope("de")) TestAssert.True(report.VisibilityDisclosure().Contains("nicht zugeordnet"));
             report.HideUnmatched = false;
             TestAssert.Equal(snapshot.PqmRows.Count, report.VisiblePqmRows().Count);
         }

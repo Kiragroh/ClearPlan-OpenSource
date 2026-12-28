@@ -1,6 +1,15 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 using ClearPlan.Core.Simulation;
+using ClearPlan.Reporting;
+using ClearPlan.Reporting.MigraDoc;
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.IO;
 
 namespace ClearPlan.Core.Tests
 {
@@ -23,5 +32,40 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(states.Values.Contains(ReviewGoalStates.Duplicate), "The cord limit is already an Eclipse goal.");
             TestAssert.Equal("-2,-3,5", string.Join(",", new[] { snapshot.TreatmentSetup.Shifts[0].LateralCm, snapshot.TreatmentSetup.Shifts[0].LongitudinalCm, snapshot.TreatmentSetup.Shifts[0].VerticalCm.Value * -1 }.Select(value => ((int)value.Value).ToString())));
         }
+
+        private static readonly Regex German = new Regex(@"\b(nicht|wird|ist|und|oder|der|die|das|mit|keine?|Vorgabe|Verschreibung|Benutzerursprung|Lagerung|Ziele?|Plans)\b|[äöüß]", RegexOptions.IgnoreCase);
+
+        public static void ReportHasOneLanguage()
+        {
+            foreach (string language in new[] { "en", "de" })
+            {
+                var data = new ReviewSnapshotReportMapper().Map(SyntheticGoalSourceScenario.Create()); data.LanguageCode = language;
+                var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new ReportPdf(), new object[] { data });
+                string html = Regex.Replace(new HtmlReviewReportRenderer().Render(data), @"<(style|script|svg)\b.*?</\1>|<[^>]+>", " ", RegexOptions.Singleline);
+                foreach (string text in new[] { Regex.Replace(DdlWriter.WriteToString(document), @"[A-Za-z0-9+/=]{60,}", " "), System.Net.WebUtility.HtmlDecode(html) })
+                {
+                    if (language == "en") { Match found = German.Match(text); TestAssert.False(found.Success, "German text in the English report: " + Around(text, found)); }
+                    else TestAssert.False(text.Contains("Not assessed as passed") || text.Contains("goal hidden"), "English note in the German report.");
+                }
+            }
+        }
+
+        public static void EverySetupAndPrescriptionMessageIsTranslated()
+        {
+            var messages = new List<string>();
+            var field = new[] { new CouchShiftField { Id = "1", IsocenterMm = new double[] { 1, 2, 3 } } };
+            foreach (var setup in new[]
+            {
+                CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", false, null, field), CouchShiftCalculator.Build("Sitting", "HeadFirstSupine", true, new double[] { 1, 1, 1 }, field),
+                CouchShiftCalculator.Build("HeadFirstSupine", "FeetFirstSupine", true, new double[] { 0, 0, 0 }, new CouchShiftField[0]), CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, null, field),
+                CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, new double[] { 1, 1, 1 }, field)
+            }) { messages.Add(setup.Reason); messages.AddRange(CouchShiftCalculator.Checks(setup).Select(row => row.Message)); }
+            using (ReviewLanguage.Scope("en"))
+                foreach (string message in messages.Where(item => item != null).Distinct())
+                    TestAssert.False(German.IsMatch(ReviewLanguage.Text(message)), "Not translated: " + message);
+        }
+
+        private static string Around(string text, Match found)
+        { return found.Success ? text.Substring(Math.Max(0, found.Index - 60), Math.Min(140, text.Length - Math.Max(0, found.Index - 60))) : string.Empty; }
     }
 }

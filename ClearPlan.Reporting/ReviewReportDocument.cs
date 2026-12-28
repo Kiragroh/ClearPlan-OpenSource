@@ -200,12 +200,12 @@ namespace ClearPlan.Reporting
         {
             int hidden = HideUnmatched ? (PqmRows ?? new List<ReviewReportPqmRow>()).Count(row => row != null && string.IsNullOrWhiteSpace(row.ResolvedStructureId)) : 0;
             var parts = new List<string>();
-            if (hidden > 0) parts.Add(hidden + (hidden == 1 ? " unmatched goal hidden" : " unmatched goals hidden"));
+            if (hidden > 0) parts.Add(hidden + (hidden == 1 ? ReviewLanguage.Label(" nicht zugeordnetes Ziel ausgeblendet", " unmatched goal hidden") : ReviewLanguage.Label(" nicht zugeordnete Ziele ausgeblendet", " unmatched goals hidden")));
             int hiddenMappings = HideUnmatched ? (StructureMappings ?? new List<ReviewReportStructureMappingRow>())
                 .Count(row => row != null && string.IsNullOrWhiteSpace(row.SelectedStructureId)) : 0;
-            if (hiddenMappings > 0) parts.Add(hiddenMappings + (hiddenMappings == 1 ? " unmatched mapping hidden" : " unmatched mappings hidden"));
-            if (DisabledCheckCount > 0) parts.Add(DisabledCheckCount + (DisabledCheckCount == 1 ? " check disabled" : " checks disabled"));
-            return parts.Count == 0 ? "" : string.Join("; ", parts) + ". Not assessed as passed.";
+            if (hiddenMappings > 0) parts.Add(hiddenMappings + (hiddenMappings == 1 ? ReviewLanguage.Label(" offene Zuordnung ausgeblendet", " unmatched mapping hidden") : ReviewLanguage.Label(" offene Zuordnungen ausgeblendet", " unmatched mappings hidden")));
+            if (DisabledCheckCount > 0) parts.Add(DisabledCheckCount + (DisabledCheckCount == 1 ? ReviewLanguage.Label(" Prüfung abgeschaltet", " check disabled") : ReviewLanguage.Label(" Prüfungen abgeschaltet", " checks disabled")));
+            return parts.Count == 0 ? "" : string.Join("; ", parts) + ReviewLanguage.Label(". Nicht als erfüllt gewertet.", ". Not assessed as passed.");
         }
     }
 

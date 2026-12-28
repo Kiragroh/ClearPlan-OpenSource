@@ -70,6 +70,8 @@ namespace ClearPlan.Core.Tests
                 new TestCase("GoalPresentation.GuiRowsShowPriorityAndSourceKind", GoalPresentationTests.GuiRowsShowPriorityAndSourceKind),
                 new TestCase("GoalPresentation.ConfiguredGoalsOnlySubstitute", GoalPresentationTests.ConfiguredGoalsOnlySubstituteForEclipseGoals),
                 new TestCase("GoalPresentation.GuiSwitchesConfiguredGoals", GoalPresentationTests.GuiSwitchesConfiguredGoalsOnRequest),
+                new TestCase("GoalSourceScenario.ReportHasOneLanguage", GoalSourceScenarioTests.ReportHasOneLanguage),
+                new TestCase("GoalSourceScenario.EverySetupAndPrescriptionMessageIsTranslated", GoalSourceScenarioTests.EverySetupAndPrescriptionMessageIsTranslated),
                 new TestCase("PrescriptionGoal.LevelWordMayFollowTheLimit", PrescriptionGoalTests.LevelWordMayFollowTheLimit),
                 new TestCase("GoalSourceScenario.IsValidAndShowsEverySource", GoalSourceScenarioTests.IsValidAndShowsEverySource),
                 new TestCase("GoalSelectionGui.EverySourceHasASwitchAndACount", GoalSelectionGuiTests.EverySourceHasASwitchAndACount),

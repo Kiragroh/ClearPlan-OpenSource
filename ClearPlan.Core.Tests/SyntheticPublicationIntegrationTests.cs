@@ -17,7 +17,7 @@ namespace ClearPlan.Core.Tests
         public static void ScenarioCatalogAndCliAgree()
         {
             var repository = new SimulatorScenarioRepository(Path.Combine(RepositoryRoot(), "ClearPlan.Simulator"));
-            TestAssert.Equal(9, repository.ScenarioIds.Count, "GUI must expose the unchanged seven examples and two explicit publication fixtures.");
+            TestAssert.Equal(10, repository.ScenarioIds.Count, "GUI must expose the unchanged seven examples, two explicit publication fixtures and the goal-source example.");
             foreach (string id in new[] { "publication-single-layer", "publication-dual-layer" })
             {
                 var args = SimulatorArguments.Parse(new[] { "--scenario", id, "--tab", "dvh", "--capture", "fixture.png", "--report", "fixture.pdf" });

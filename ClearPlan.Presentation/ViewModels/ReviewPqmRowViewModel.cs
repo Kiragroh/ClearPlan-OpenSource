@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.ComponentModel;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 
 namespace ClearPlan.Presentation.ViewModels
@@ -111,7 +112,7 @@ namespace ClearPlan.Presentation.ViewModels
         public string VariationText { get { return WithUnit(Variation); } }
         public string AchievedText { get { return WithUnit(AchievedValue); } }
         public string StructureText { get { return string.IsNullOrWhiteSpace(ResolvedStructureId) ? "Nicht zugeordnet" : ResolvedStructureId; } }
-        public string DetailsText { get { return TemplateCode + " · " + SeverityText + "\n" + MappingDescription + "\n" + SourceLabel + "\n" + Explanation; } }
+        public string DetailsText { get { return TemplateCode + " · " + SeverityText + "\n" + ReviewLanguage.Display(MappingDescription) + "\n" + ReviewLanguage.Display(SourceLabel) + "\n" + ReviewLanguage.Display(Explanation); } }
 
         private string WithUnit(string value)
         { return value == "—" || string.IsNullOrWhiteSpace(Unit) ? value : value + " " + Unit; }
