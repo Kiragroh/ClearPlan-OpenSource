@@ -72,6 +72,8 @@
     <Compile Include="ViewModels\RelayCommand.cs" />
     <Compile Include="ViewModels\DisplayPreferenceActions.cs" />
     <Compile Include="ViewModels\PrescriptionSyntaxEditorViewModel.cs" />
+    <Compile Include="ViewModels\GoalSelectionViewModel.cs" />
+    <Compile Include="ViewModels\CouchShiftViewModel.cs" />
     <Compile Include="ViewModels\ReviewDvhSeriesViewModel.cs" />
     <Compile Include="ViewModels\ReviewPqmRowViewModel.cs" />
     <Compile Include="ViewModels\ReviewWorkspaceHostController.cs" />

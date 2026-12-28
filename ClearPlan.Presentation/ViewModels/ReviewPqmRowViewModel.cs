@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.ComponentModel;
 using ClearPlan.Core.Review;
 
 namespace ClearPlan.Presentation.ViewModels
 {
-    public sealed class ReviewPqmRowViewModel
+    public sealed class ReviewPqmRowViewModel : INotifyPropertyChanged
     {
         public ReviewPqmRowViewModel(ReviewPqmRow row)
         {
@@ -36,7 +37,35 @@ namespace ClearPlan.Presentation.ViewModels
             Priority = row.Priority;
             SourceKind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
             SourceText = ReviewGoalPresentation.SourceShortName(SourceKind);
+            Reference = ReviewGoalRef.From(row);
         }
+
+        internal ReviewGoalRef Reference { get; private set; }
+        internal Action<ReviewPqmRowViewModel, bool> TakenChanged { get; set; }
+        internal string SearchText { get { return string.Join(" ", TemplateStructure, ResolvedStructureId, Objective, Priority, SourceText); } }
+
+        /// <summary>One of <see cref="ReviewGoalStates"/>; only active goals count in overview, summary and report.</summary>
+        public string State { get; private set; } = ReviewGoalStates.Active;
+        public string StateText
+        {
+            get
+            {
+                return State == ReviewGoalStates.Ignored ? "Ignoriert" : State == ReviewGoalStates.Duplicate ? "Schon abgedeckt"
+                    : State == ReviewGoalStates.SourceOff ? "Quelle aus" : "Im Bericht";
+            }
+        }
+        public string IgnoreReason { get; private set; }
+        public bool IsTaken
+        {
+            get { return State == ReviewGoalStates.Active; }
+            set { if (value != IsTaken && TakenChanged != null) TakenChanged(this, value); }
+        }
+        internal void SetState(string state, string reason)
+        {
+            State = state; IgnoreReason = reason;
+            var handler = PropertyChanged; if (handler != null) handler(this, new PropertyChangedEventArgs(string.Empty));
+        }
+        public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>P1 to P4 or R, as set in Eclipse or the RefDB; empty when the source has none.</summary>
         public string Priority { get; private set; }
@@ -78,7 +107,7 @@ namespace ClearPlan.Presentation.ViewModels
         public string SourceLabel { get; private set; }
         public string MappingDescription { get; private set; }
 
-        public string GoalText { get { return (string.IsNullOrWhiteSpace(Comparator) ? string.Empty : Comparator + " ") + WithUnit(Goal); } }
+        public string GoalText { get { return (string.IsNullOrWhiteSpace(Comparator) ? string.Empty : Comparator.Replace("<=", "≤").Replace(">=", "≥") + " ") + WithUnit(Goal); } }
         public string VariationText { get { return WithUnit(Variation); } }
         public string AchievedText { get { return WithUnit(AchievedValue); } }
         public string StructureText { get { return string.IsNullOrWhiteSpace(ResolvedStructureId) ? "Nicht zugeordnet" : ResolvedStructureId; } }

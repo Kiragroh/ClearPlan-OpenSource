@@ -844,7 +844,8 @@ namespace ClearPlan
             planSum.ApplyTo(document, chapter => {
                 chapter.IncludeBeamEyeViews = document.IncludeBeamEyeViews; chapter.SoftwareVersion = document.SoftwareVersion;
                 chapter.BevDisplayMode = document.BevDisplayMode; chapter.HideUnmatched = document.HideUnmatched;
-                chapter.IncludeConfiguredGoals = document.IncludeConfiguredGoals; chapter.HiddenStructureIds = document.HiddenStructureIds.ToList();
+                // Goal IDs repeat between plans: a chapter follows the source switches, never a decision about one goal of the sum.
+                chapter.GoalSelection = new ClearPlan.Core.Review.ReviewGoalSelection(document.GoalSelection.ToDefaults()); chapter.PageLayout = document.PageLayout; chapter.HiddenStructureIds = document.HiddenStructureIds.ToList();
             });
         }
 
@@ -855,7 +856,8 @@ namespace ClearPlan
             document.BevDisplayMode = workspace.Analysis.BevDisplayMode;
             document.BevTargetIds = workspace.Analysis.BevTargetIds;
             document.HideUnmatched = workspace.HideUnmatched;
-            document.IncludeConfiguredGoals = workspace.IncludeConfiguredGoals;
+            document.GoalSelection = workspace.Goals.Selection.Clone();
+            document.PageLayout = workspace.ReportPageLayout;
             document.HiddenStructureIds = workspace.HiddenStructureIds.ToList();
             document.PlanImages = workspace.PlanImages.ApplyToReport(document.PlanImages);
         }

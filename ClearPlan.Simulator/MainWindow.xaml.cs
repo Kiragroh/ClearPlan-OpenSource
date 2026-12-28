@@ -374,7 +374,8 @@ namespace ClearPlan.Simulator
             document.BevDisplayMode = workspaceViewModel.Analysis.BevDisplayMode;
             document.BevTargetIds = workspaceViewModel.Analysis.BevTargetIds;
             document.HideUnmatched = workspaceViewModel.HideUnmatched;
-            document.IncludeConfiguredGoals = workspaceViewModel.IncludeConfiguredGoals;
+            document.GoalSelection = workspaceViewModel.Goals.Selection.Clone();
+            document.PageLayout = workspaceViewModel.ReportPageLayout;
             document.HiddenStructureIds = workspaceViewModel.HiddenStructureIds.ToList();
         }
 

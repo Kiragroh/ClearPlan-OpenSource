@@ -23,6 +23,8 @@ namespace ClearPlan.Presentation.Views
                 if (review == null) return;
                 ClearPlan.Presentation.Plot.ReviewPlotFactory.RefreshLanguage(review.OverviewPlotModel);
                 ClearPlan.Presentation.Plot.ReviewPlotFactory.RefreshLanguage(review.DetailPlotModel);
+                review.Goals.Refresh();
+                review.CouchShift.Refresh();
             }));
         }
 

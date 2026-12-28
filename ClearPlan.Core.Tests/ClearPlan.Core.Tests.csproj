@@ -151,6 +151,7 @@
     <Compile Include="SandboxSnapshotTests.cs" />
     <Compile Include="ReportPresentationTests.cs" />
     <Compile Include="GoalPresentationTests.cs" />
+    <Compile Include="GoalSelectionGuiTests.cs" />
     <Compile Include="PlanReportLayoutTests.cs" />
     <Compile Include="PrescriptionSyntaxEditorTests.cs" />
     <Compile Include="PrescriptionSyntaxTests.cs" />

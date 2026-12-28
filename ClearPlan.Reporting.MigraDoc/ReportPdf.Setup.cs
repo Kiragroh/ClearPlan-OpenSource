@@ -122,15 +122,8 @@ namespace ClearPlan.Reporting.MigraDoc
             }
         }
 
-        internal static string CouchShiftUnavailable(ReviewTreatmentSetup setup)
-        {
-            if (setup == null) return ReviewLanguage.Label("Tischverschiebung nicht verfügbar: Dieser Datenstand enthält keine Lagerungsdaten.", "Couch shift unavailable: this snapshot contains no positioning data.");
-            if (setup.Status == ReviewStatusCodes.Available && setup.Shifts.Count > 0) return null;
-            return ReviewLanguage.Label("Tischverschiebung nicht verfügbar. ", "Couch shift unavailable. ") + ReviewLanguage.Text(setup.Reason);
-        }
-
-        internal static string CouchShiftHint()
-        { return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers."); }
+        internal static string CouchShiftUnavailable(ReviewTreatmentSetup setup) { return CouchShiftText.Unavailable(setup); }
+        internal static string CouchShiftHint() { return CouchShiftText.Hint(); }
 
         internal static string CouchShiftOrigin(ReviewTreatmentSetup setup)
         {

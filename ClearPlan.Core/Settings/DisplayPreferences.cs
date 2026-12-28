@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using ClearPlan.Core.Review;
 using Newtonsoft.Json;
 
 namespace ClearPlan.Core.Settings
@@ -41,11 +42,16 @@ namespace ClearPlan.Core.Settings
         [JsonProperty] public string BevMode { get; set; }
         /// <summary>Collision playback: the MLC inset follows the control point nearest to the arc angle.</summary>
         [JsonProperty] public bool CollisionFollowMlc { get; set; }
+        /// <summary>Goal sources switched on for every plan; null keeps the automatic rule. Never single goals.</summary>
+        [JsonProperty] public ReviewGoalSourceDefaults GoalSources { get; set; }
+        /// <summary>Every report page wide instead of upright text pages with wide image pages.</summary>
+        [JsonProperty] public bool ReportLandscape { get; set; }
 
         public DisplayPreferences Copy()
         {
             return new DisplayPreferences { SchemaVersion = SchemaVersion, ZoomIsodosePercent = ZoomIsodosePercent,
-                ZoomMarginMillimeters = ZoomMarginMillimeters, BevMode = BevMode, CollisionFollowMlc = CollisionFollowMlc };
+                ZoomMarginMillimeters = ZoomMarginMillimeters, BevMode = BevMode, CollisionFollowMlc = CollisionFollowMlc,
+                GoalSources = GoalSources == null ? null : new ReviewGoalSelection(GoalSources).ToDefaults(), ReportLandscape = ReportLandscape };
         }
 
         /// <summary>Clamps to safe display ranges; unknown modes fall back to DRR + MLC.</summary>

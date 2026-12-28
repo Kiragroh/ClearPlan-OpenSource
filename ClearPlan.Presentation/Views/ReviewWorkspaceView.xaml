@@ -306,6 +306,8 @@
                               ToolTip="{lang:Translate Value='Bildhintergrund in Ansicht und Bericht einblenden.'}"/>
                     <CheckBox Content="{lang:Translate Value='PTV-Konturen'}" IsEnabled="{Binding IncludeBeamEyeViews}" IsChecked="{Binding Analysis.ShowPtvLayer, Mode=TwoWay}" FontSize="12"
                               ToolTip="{lang:Translate Value='Ein Umriss je zugeordnetem PTV am Feldstart. Die Auswahl gilt auch für den Bericht.'}"/>
+                    <CheckBox Content="{lang:Translate Value='Bericht quer'}" IsChecked="{Binding ReportLandscape, Mode=TwoWay}" FontSize="12" Margin="16,0,0,0"
+                              ToolTip="{lang:Translate Value='Alle Seiten quer. Sonst stehen Textseiten hochkant und Bildseiten quer.'}"/>
                 </StackPanel>
                 </StackPanel>
             </Grid>
@@ -506,6 +508,30 @@
                                         </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="CouchShiftCard" Style="{StaticResource ClinicalBlueprintCard}" Margin="0,0,0,16" DataContext="{Binding CouchShift}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Orientation}" Style="{StaticResource WorkspaceMutedText}"/>
+                                    <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Message}" Style="{StaticResource WorkspaceBodyText}" TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding Isocenters}"><ItemsControl.ItemTemplate><DataTemplate>
+                                    <StackPanel Margin="0,10,0,0">
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource WorkspaceMutedText}" TextWrapping="Wrap"/>
+                                        <ItemsControl ItemsSource="{Binding Moves}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Width="270" Margin="0,6,12,0">
+                                                    <Image Source="{Binding Image}" Width="96" Height="60" Margin="0,0,10,0"/>
+                                                    <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Text}" FontWeight="SemiBold" Style="{StaticResource WorkspaceBodyText}"/><TextBlock Text="{Binding Name}" Style="{StaticResource WorkspaceMutedText}"/></StackPanel>
+                                                </StackPanel>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                             </StackPanel>
                         </Border>
 
@@ -715,9 +741,6 @@
                                    Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
                         <TextBlock Text="{lang:Translate Value='Template, feste Strukturzuordnung und dosimetrische Bewertung bleiben gemeinsam sichtbar.'}" Style="{StaticResource ClinicalBlueprintPageSubtitle}"/>
                     <CheckBox Content="{lang:Translate Value='Nicht zugeordnete Kriterien ausblenden (GUI + Report)'}" IsChecked="{Binding HideUnmatched, Mode=TwoWay}" Margin="0,12,0,0"/>
-                    <CheckBox Content="{lang:Translate Value='RefDB-Zielvorgaben zusätzlich zu den Eclipse Clinical Goals zeigen (GUI + Report)'}"
-                              ToolTip="{lang:Translate Value='Hat der Plan Eclipse Clinical Goals, gelten diese. Die RefDB springt sonst nur ein, wenn der Plan keine Eclipse Clinical Goals hat.'}"
-                              IsChecked="{Binding IncludeConfiguredGoals, Mode=TwoWay}" IsEnabled="{Binding HasEclipseGoals}" Margin="0,6,0,0"/>
                         <TextBlock Text="{lang:Translate Path=PqmVisibilityText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,4,0,0"/>
                     </StackPanel>
                     <Border Style="{StaticResource ClinicalBlueprintCard}" Margin="0,0,0,16">
@@ -726,16 +749,56 @@
                                 <TextBlock DockPanel.Dock="Right" Text="{lang:Translate Path=PqmSummary}" Style="{StaticResource WorkspaceMutedText}"/>
                                 <TextBlock Text="{lang:Translate Value='Kriterien'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}"/>
                             </DockPanel>
+                            <WrapPanel x:Name="GoalSourceSwitches" Margin="0,0,0,10">
+                                <TextBlock Text="{lang:Translate Value='Quellen:'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,12,0"/>
+                                <ItemsControl ItemsSource="{Binding Goals.Sources}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}" IsEnabled="{Binding IsAvailable}" Margin="0,0,20,0" VerticalContentAlignment="Center">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="{lang:Translate Path=Name}"/><TextBlock Text="{Binding Count, StringFormat='  {0}'}" Style="{StaticResource WorkspaceMutedText}"/></StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <CheckBox Content="{lang:Translate Value='Doppelte Vorgaben zeigen'}" IsChecked="{Binding Goals.ShowDuplicates, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,20,0"
+                                          ToolTip="{lang:Translate Value='Vorgaben der Verschreibung, die ein gezeigtes Ziel schon mit gleicher Grenze prüft.'}"/>
+                                <Button Content="{lang:Translate Value='Als mein Standard'}" Command="{Binding Goals.SaveDefaultsCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3"
+                                        ToolTip="{lang:Translate Value='Merkt sich nur die Quellen, nie einzelne Ziele.'}"/>
+                                <TextBlock Text="{Binding Goals.SaveMessage}" Style="{StaticResource WorkspaceMutedText}" Margin="12,0,0,0"/>
+                            </WrapPanel>
+                            <WrapPanel x:Name="GoalActions" Margin="0,0,0,10">
+                                <TextBlock Text="{lang:Translate Value='Suchen:'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,8,0"/>
+                                <TextBox Text="{Binding Goals.Search, UpdateSourceTrigger=PropertyChanged}" Width="150" Margin="0,2,12,2" VerticalContentAlignment="Center" AutomationProperties.Name="{lang:Translate Value='Ziele suchen'}"/>
+                                <ComboBox ItemsSource="{Binding Goals.Filters}" SelectedItem="{Binding Goals.Filter, Mode=TwoWay}" Width="190" Margin="0,2,20,2" AutomationProperties.Name="{lang:Translate Value='Ziele filtern'}">
+                                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{lang:Translate Path=Name}"/></DataTemplate></ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="{lang:Translate Value='Auswahl ignorieren'}" Command="{Binding Goals.IgnoreSelectedCommand}" CommandParameter="{Binding SelectedItems, ElementName=PqmDetailGrid}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"
+                                        ToolTip="{lang:Translate Value='Mehrere Zeilen mit Strg oder Umschalt markieren.'}"/>
+                                <Button Content="{lang:Translate Value='Auswahl übernehmen'}" Command="{Binding Goals.TakeSelectedCommand}" CommandParameter="{Binding SelectedItems, ElementName=PqmDetailGrid}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"/>
+                                <Button Content="{lang:Translate Value='Nur Auswahl'}" Command="{Binding Goals.OnlySelectedCommand}" CommandParameter="{Binding SelectedItems, ElementName=PqmDetailGrid}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"/>
+                                <Button Content="{lang:Translate Value='Nicht zugeordnete ignorieren'}" Command="{Binding Goals.IgnoreUnmatchedCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,6,2"
+                                        ToolTip="{lang:Translate Value='Zielvolumen ohne Zuordnung bleiben sichtbar.'}"/>
+                                <Button Content="{lang:Translate Value='Zurücksetzen'}" Command="{Binding Goals.ResetCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,3" Margin="0,2,20,2"/>
+                                <TextBlock Text="{lang:Translate Value='Grund (optional):'}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,8,0"/>
+                                <TextBox Text="{Binding Goals.Reason, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,2,0,2" VerticalContentAlignment="Center" AutomationProperties.Name="{lang:Translate Value='Grund für ignorierte Ziele'}"
+                                         ToolTip="{lang:Translate Value='Steht im Bericht neben den ignorierten Zielen. Keine Patientendaten eintragen.'}"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Goals.SummaryText}" Style="{StaticResource WorkspaceMutedText}" Margin="0,0,0,8"/>
                         <DataGrid x:Name="PqmDetailGrid"
                                   MaxHeight="560"
-                                  ItemsSource="{Binding VisiblePqmRows}"
+                                  ItemsSource="{Binding Goals.View}"
                                   AutoGenerateColumns="False"
-                                  IsReadOnly="True">
+                                  IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow">
+                            <DataGrid.RowStyle><Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}"><Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTaken}" Value="False"><Setter Property="Opacity" Value="0.55"/></DataTrigger>
+                            </Style.Triggers></Style></DataGrid.RowStyle>
                             <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="{lang:Translate Value='An'}" Width="44"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsTaken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{lang:Translate Path=StateText}" AutomationProperties.Name="{lang:Translate Value='Ziel übernehmen'}"/>
+                                    </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                                     <DataGridTextColumn Header="{lang:Translate Value='Prio.'}" Binding="{Binding Priority}" Width="52"/>
                                     <DataGridTemplateColumn Header="{lang:Translate Value='Struktur'}" Width="1.2*" MinWidth="170">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
+                                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{lang:Translate Path=DetailsText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource WorkspaceBodyText}"><Style.Triggers><DataTrigger Binding="{Binding State}" Value="ignored"><Setter Property="TextDecorations" Value="Strikethrough"/></DataTrigger></Style.Triggers></Style></TextBlock.Style><Run Text="{Binding TemplateStructure, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding StructureText, Mode=OneWay}" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/></TextBlock>
                                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="{lang:Translate Value='Kriterium'}" Binding="{Binding Objective}" Width="90"/>
@@ -746,6 +809,7 @@
                                     <DataGridTextColumn Header="{lang:Translate Value='Quelle'}" Binding="{lang:Translate Path=SourceText}" Width="1*" MinWidth="115">
                                         <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style></DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
+                                    <DataGridTextColumn Header="{lang:Translate Value='Auswahl'}" Binding="{lang:Translate Path=StateText}" Width="115"/>
                                 </DataGrid.Columns>
                         </DataGrid>
                         </StackPanel>

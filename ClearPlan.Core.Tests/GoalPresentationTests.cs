@@ -234,7 +234,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(all, workspace.VisiblePqmRows.Cast<object>().Count(), "Switching on shows the RefDB goals too.");
             TestAssert.False(onlyEclipse == workspace.PqmSummary, "Summary follows the active goals.");
             string xaml = System.IO.File.ReadAllText(System.IO.Path.Combine("ClearPlan.Presentation", "Views", "ReviewWorkspaceView.xaml"));
-            TestAssert.True(xaml.Contains("IncludeConfiguredGoals"), "The switch is in the GUI.");
+            TestAssert.True(xaml.Contains("Goals.Sources"), "The source switches are in the GUI.");
         }
         private static ReviewPqmRow Row(string id, string source, string priority)
         {

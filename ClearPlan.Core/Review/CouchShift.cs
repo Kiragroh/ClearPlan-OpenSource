@@ -142,6 +142,15 @@ namespace ClearPlan.Core.Review
     /// <summary>Direction words for the couch movement; anything that prints as 0.00 cm has no direction.</summary>
     public static class CouchShiftText
     {
+        public static string Hint()
+        { return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers."); }
+        /// <summary>Why no shift is given; null when there is one.</summary>
+        public static string Unavailable(ReviewTreatmentSetup setup)
+        {
+            if (setup == null) return ReviewLanguage.Label("Tischverschiebung nicht verfügbar: Dieser Datenstand enthält keine Lagerungsdaten.", "Couch shift unavailable: this snapshot contains no positioning data.");
+            if (setup.Status == ReviewStatusCodes.Available && setup.Shifts.Count > 0) return null;
+            return ReviewLanguage.Label("Tischverschiebung nicht verfügbar. ", "Couch shift unavailable. ") + ReviewLanguage.Text(setup.Reason);
+        }
         public static int Sign(double value) { double rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero); return rounded > 0 ? 1 : rounded < 0 ? -1 : 0; }
         public static string Lateral(double value) { return Word(value, "Rechts", "Right", "Links", "Left"); }
         public static string Vertical(double value) { return Word(value, "Aufwärts", "Up", "Abwärts", "Down"); }

@@ -20,7 +20,6 @@ namespace ClearPlan.Presentation.ViewModels
         private bool showSelectedDvhOnly;
         private bool updatingDvhSelections;
         private bool hideUnmatched = true;
-        private bool includeConfiguredGoals;
         private bool includeBeamEyeViews = true;
         private bool ariaEnabled, ariaBusy;
         private string ariaStatus = "ARIA-Upload ist nicht eingerichtet. Pfad unter Einstellungen hinterlegen.";
@@ -99,9 +98,11 @@ namespace ClearPlan.Presentation.ViewModels
                 ReviewGoalPresentation.Order(snapshot.PqmRows ?? new List<ReviewPqmRow>())
                     .Select(row => new ReviewPqmRowViewModel(row)));
             VisiblePqmRows = CollectionViewSource.GetDefaultView(PqmRows);
-            HasEclipseGoals = PqmRows.Any(row => row.SourceKind == ReviewGoalPresentation.EclipseKind);
-            VisiblePqmRows.Filter = row => (!HideUnmatched || !string.IsNullOrWhiteSpace(((ReviewPqmRowViewModel)row).ResolvedStructureId)) &&
-                IsGoalActive((ReviewPqmRowViewModel)row);
+            Func<ReviewPqmRowViewModel, bool> listed = row => !HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId);
+            var goalPlan = (snapshot.Plans ?? new List<ReviewPlanRow>()).FirstOrDefault(row => row != null && row.PlanKey == snapshot.ActivePlanKey);
+            Goals = new GoalSelectionViewModel(PqmRows, goalPlan == null ? null : goalPlan.TotalDoseGy, listed, OnGoalSelectionChanged);
+            VisiblePqmRows.Filter = row => listed((ReviewPqmRowViewModel)row) && ((ReviewPqmRowViewModel)row).IsTaken;
+            CouchShift = new CouchShiftViewModel(snapshot.TreatmentSetup);
             PlanCheckRows =
                 new ObservableCollection<ReviewCheckRowViewModel>(
                     (snapshot.PlanCheckRows ?? new List<ReviewCheckRow>())
@@ -449,7 +450,7 @@ namespace ClearPlan.Presentation.ViewModels
         {
             get { return hideUnmatched; }
             set { if (hideUnmatched == value) return; hideUnmatched = value;
-                VisiblePqmRows.Refresh(); VisibleStructureMappings.Refresh();
+                VisiblePqmRows.Refresh(); Goals.Refresh(); VisibleStructureMappings.Refresh();
                 OnPropertyChanged("HideUnmatched"); OnPropertyChanged("PqmVisibilityText"); }
         }
         public bool IncludeBeamEyeViews
@@ -457,31 +458,37 @@ namespace ClearPlan.Presentation.ViewModels
             get { return includeBeamEyeViews; }
             set { includeBeamEyeViews = value; OnPropertyChanged("IncludeBeamEyeViews"); }
         }
+        /// <summary>Goal sources and single goals taken or ignored for this plan.</summary>
+        public GoalSelectionViewModel Goals { get; private set; }
+        public CouchShiftViewModel CouchShift { get; private set; }
         /// <summary>True when the plan has Eclipse Clinical Goals; configured (RefDB) goals then only show when switched on.</summary>
-        public bool HasEclipseGoals { get; private set; }
+        public bool HasEclipseGoals { get { return Goals.HasEclipseGoals; } }
 
         /// <summary>Show configured (RefDB) goals next to Eclipse Clinical Goals, in the GUI and the report.</summary>
         public bool IncludeConfiguredGoals
         {
-            get { return includeConfiguredGoals; }
-            set
-            {
-                if (includeConfiguredGoals == value) return;
-                includeConfiguredGoals = value;
-                VisiblePqmRows.Refresh();
-                UpdateGoalSummaries();
-                OnPropertyChanged("IncludeConfiguredGoals"); OnPropertyChanged("PqmVisibilityText");
-            }
+            get { return Goals.Selection.Source(ReviewGoalPresentation.ConfiguredKind) == true; }
+            set { if (IncludeConfiguredGoals != value) Goals.SetSource(ReviewGoalPresentation.ConfiguredKind, value ? true : (bool?)null); }
         }
 
-        private bool IsGoalActive(ReviewPqmRowViewModel row)
+        /// <summary>Every report page wide; otherwise text pages upright and image pages wide.</summary>
+        public bool ReportLandscape
         {
-            return ReviewGoalPresentation.IsActive(row.SourceKind, HasEclipseGoals, IncludeConfiguredGoals);
+            get { return ClearPlan.Core.Settings.DisplayPreferences.Current.ReportLandscape; }
+            set { ClearPlan.Core.Settings.DisplayPreferences.Update(p => p.ReportLandscape = value); OnPropertyChanged("ReportLandscape"); }
+        }
+        public string ReportPageLayout { get { return ReportLandscape ? "landscape" : "portrait"; } }
+
+        private void OnGoalSelectionChanged()
+        {
+            VisiblePqmRows.Refresh();
+            UpdateGoalSummaries();
+            OnPropertyChanged("IncludeConfiguredGoals"); OnPropertyChanged("PqmVisibilityText");
         }
 
         private IEnumerable<ReviewPqmRowViewModel> ActivePqmRows()
         {
-            return PqmRows.Where(IsGoalActive);
+            return PqmRows.Where(row => row.IsTaken);
         }
 
         private void UpdateGoalSummaries()
@@ -511,7 +518,7 @@ namespace ClearPlan.Presentation.ViewModels
         {
             if (previous == null || previous.IsSynthetic != IsSynthetic || previous.ActivePlanKey != ActivePlanKey) return;
             HideUnmatched = previous.HideUnmatched;
-            IncludeConfiguredGoals = previous.IncludeConfiguredGoals;
+            Goals.Restore(previous.Goals.Selection);
             IncludeBeamEyeViews = previous.IncludeBeamEyeViews;
             foreach (var pair in previous.structureVisibility) SetStructureVisibility(pair.Key, pair.Value);
             PlanImages.ShowStructures = previous.PlanImages.ShowStructures;
