@@ -30,6 +30,29 @@ namespace ClearPlan.Core.Tests
             Expect(Read(Oar("Cord", "MaximumDvhDose", "0,1", "cc", "45", "Gy")), "D0.1cm3", "<=", 45, null, "Gy");
         }
 
+        public static void EveryMetricIsMeasuredInTheUnitOfItsLimit()
+        {
+            var asked = new List<string>();
+            var dose = new PrescriptionDoseReader
+            {
+                DoseAtVolumeGy = (volume, relative) => { asked.Add("D" + volume + (relative ? "%" : "cm3")); return 57; },
+                VolumeAtDoseGy = (gray, relative) => { asked.Add("V" + gray + "Gy" + (relative ? "%" : "cm3")); return 12.5; },
+                StatisticGy = kind => { asked.Add(kind); return 40; }
+            };
+            TestAssert.Equal<double?>(57, PrescriptionGoalMeasure.Evaluate(Read(Oar("Cord", "MaximumDvhDose", "45", "Gy", "0.1", "cc")), dose));
+            TestAssert.Equal<double?>(95, PrescriptionGoalMeasure.Evaluate(Read(new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose",
+                Value1 = "95", Unit1 = "%", Value2 = "98", Unit2 = "%", TargetDoseGy = 60 }), dose));
+            TestAssert.Equal<double?>(40, PrescriptionGoalMeasure.Evaluate(Read(Oar("Lung", "MaximumMeanDose", "20", "Gy")), dose));
+            TestAssert.Equal<double?>(12.5, PrescriptionGoalMeasure.Evaluate(new PrescriptionGoal { Metric = Parsed("V20Gy"), Unit = "%" }, dose));
+            TestAssert.Equal<double?>(12.5, PrescriptionGoalMeasure.Evaluate(new PrescriptionGoal { Metric = Parsed("V95%"), Unit = "cm3", ReferenceDoseGy = 60 }, dose));
+            TestAssert.Equal("D0.1cm3|D98%|Dmean|V20Gy%|V57Gycm3", string.Join("|", asked).Replace(',', '.'));
+            TestAssert.False(PrescriptionGoalMeasure.Evaluate(new PrescriptionGoal { Metric = Parsed("V95%"), Unit = "%" }, dose).HasValue, "Percent of an unknown dose is not measured.");
+            dose.StatisticGy = kind => double.NaN;
+            TestAssert.False(PrescriptionGoalMeasure.Evaluate(Read(Oar("Lung", "MaximumMeanDose", "20", "Gy")), dose).HasValue);
+        }
+
+        private static GoalMetric Parsed(string text) { GoalMetric metric; TestAssert.True(GoalMetric.TryParse(text, out metric)); return metric; }
+
         public static void TargetPercentRefersToItsOwnPrescribedDose()
         {
             var target = new PrescriptionLimit { Structure = "PTV_60", IsTarget = true, Type = "MinimumDvhDose", Value1 = "95", Unit1 = "%", Value2 = "98", Unit2 = "%", TargetDoseGy = 60 };

@@ -85,6 +85,14 @@ namespace ClearPlan.Review
             ReviewSourceStatus nativeGoalSource;
             snapshot.PqmRows.AddRange(new EsapiClinicalGoalBuilder().Build(source.ActivePlanningItem.PlanningItemObject, out nativeGoalSource));
             snapshot.Sources.Add(nativeGoalSource);
+            string syntaxMessage;
+            var syntax = PrescriptionSyntax.Load(string.IsNullOrWhiteSpace(settings.Paths.PrescriptionSyntaxJsonPath)
+                ? null : settings.ResolvePath(settings.Paths.PrescriptionSyntaxJsonPath), out syntaxMessage);
+            ReviewSourceStatus prescriptionSource;
+            snapshot.PqmRows.AddRange(EsapiPrescriptionGoalBuilder.Build(source.ActivePlanningItem.PlanningItemObject,
+                source.ConstraintCatalogStatus == null || source.ConstraintCatalogStatus.Catalog == null ? null : source.ConstraintCatalogStatus.Catalog.Structures,
+                syntax, syntaxMessage, out prescriptionSource));
+            snapshot.Sources.Add(prescriptionSource);
             ReviewSourceStatus userTargetSource;
             List<ReviewPqmRow> userTargetRows = targetBuilder.BuildGoals(
                 source.ActivePlanningItem.PlanningItemObject, targetReview,
@@ -127,6 +135,9 @@ namespace ClearPlan.Review
                 snapshot.PlanCheckRows.Add(new ReviewCheckRow { CheckCode = "plancheck-selection-config", Category = "Configuration",
                     Status = ReviewStatusCodes.NotEvaluated, Severity = ReviewSeverityCodes.Warning, Unit = ReviewUnitCodes.Text,
                     Message = checkSelection.Message, ObservedValue = "unavailable", ExpectedValue = "Valid inclusion configuration" });
+            // Setup findings are advisory and independent of the legacy check selection.
+            snapshot.TreatmentSetup = EsapiTreatmentSetupBuilder.Build(source.ActivePlanningItem.PlanningItemObject);
+            snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
             var activeSum = source.ActivePlanningItem.PlanningItemObject as PlanSum;
             if (activeSum != null)
             {

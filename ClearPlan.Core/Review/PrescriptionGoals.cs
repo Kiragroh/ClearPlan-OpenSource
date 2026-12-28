@@ -250,6 +250,37 @@ namespace ClearPlan.Core.Review
         public IList<string> StructureOptions { get; set; }
     }
 
+    /// <summary>Dose queries of the planning system; doses in Gy, volumes in percent or cm3.</summary>
+    public sealed class PrescriptionDoseReader
+    {
+        public Func<double, bool, double?> DoseAtVolumeGy { get; set; }
+        public Func<double, bool, double?> VolumeAtDoseGy { get; set; }
+        /// <summary>Dmax, Dmin or Dmean.</summary>
+        public Func<string, double?> StatisticGy { get; set; }
+    }
+
+    public static class PrescriptionGoalMeasure
+    {
+        /// <summary>Achieved value in the unit of the goal; percent of dose always refers to the prescribed target dose.</summary>
+        public static double? Evaluate(PrescriptionGoal goal, PrescriptionDoseReader dose)
+        {
+            GoalMetric metric = goal == null ? null : goal.Metric;
+            if (metric == null || dose == null) return null;
+            double? value;
+            if (metric.Kind == GoalMetric.VolumeAtDose)
+            {
+                double? level = metric.ParameterUnit == ReviewUnitCodes.Percent ? metric.Parameter * goal.ReferenceDoseGy / 100.0 : metric.Parameter;
+                value = level.HasValue ? dose.VolumeAtDoseGy(level.Value, goal.Unit == ReviewUnitCodes.Percent) : null;
+            }
+            else
+            {
+                value = metric.Kind == GoalMetric.DoseAtVolume ? dose.DoseAtVolumeGy(metric.Parameter.Value, metric.ParameterUnit == ReviewUnitCodes.Percent) : dose.StatisticGy(metric.Kind);
+                if (goal.Unit == ReviewUnitCodes.Percent) value = goal.ReferenceDoseGy > 0 ? value / goal.ReferenceDoseGy * 100.0 : null;
+            }
+            return value.HasValue && !double.IsNaN(value.Value) && !double.IsInfinity(value.Value) && value.Value >= 0 ? value : null;
+        }
+    }
+
     public static class PrescriptionGoalRows
     {
         public const string StableIdPrefix = "rx-goal-";

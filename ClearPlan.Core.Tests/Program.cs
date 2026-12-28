@@ -70,6 +70,7 @@ namespace ClearPlan.Core.Tests
                 new TestCase("GoalPresentation.GuiRowsShowPriorityAndSourceKind", GoalPresentationTests.GuiRowsShowPriorityAndSourceKind),
                 new TestCase("GoalPresentation.ConfiguredGoalsOnlySubstitute", GoalPresentationTests.ConfiguredGoalsOnlySubstituteForEclipseGoals),
                 new TestCase("GoalPresentation.GuiSwitchesConfiguredGoals", GoalPresentationTests.GuiSwitchesConfiguredGoalsOnRequest),
+                new TestCase("PrescriptionGoal.EveryMetricIsMeasuredInTheUnitOfItsLimit", PrescriptionGoalTests.EveryMetricIsMeasuredInTheUnitOfItsLimit),
                 new TestCase("PlanReportLayout.LongFieldNamesStayInsideTheirColumn", PlanReportLayoutTests.LongFieldNamesStayInsideTheirColumn),
                 new TestCase("PlanReportLayout.ComparatorsUseMathematicalSigns", PlanReportLayoutTests.ComparatorsUseMathematicalSigns),
                 new TestCase("PlanReportLayout.SetupPrescriptionAndFieldsComeBeforeGoals", PlanReportLayoutTests.SetupPrescriptionAndFieldsComeBeforeGoals),
