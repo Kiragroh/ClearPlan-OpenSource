@@ -33,7 +33,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal("-2,-3,5", string.Join(",", new[] { snapshot.TreatmentSetup.Shifts[0].LateralCm, snapshot.TreatmentSetup.Shifts[0].LongitudinalCm, snapshot.TreatmentSetup.Shifts[0].VerticalCm.Value * -1 }.Select(value => ((int)value.Value).ToString())));
         }
 
-        private static readonly Regex German = new Regex(@"\b(nicht|wird|ist|und|oder|der|die|das|mit|keine?|Vorgabe|Verschreibung|Benutzerursprung|Lagerung|Ziele?|Plans)\b|[äöüß]", RegexOptions.IgnoreCase);
+        private static readonly Regex German = new Regex(@"\b(nicht|wird|ist|und|oder|der|die|das|mit|keine?|Vorgabe|Verschreibung|Benutzerursprung|Lagerung|Ziele?|des Plans|Fehler|Warnung|Hinweis|Szenario|Kriterien|zugeordnete)\b|[äöüß]", RegexOptions.IgnoreCase);
 
         public static void ReportHasOneLanguage()
         {
@@ -63,6 +63,32 @@ namespace ClearPlan.Core.Tests
             using (ReviewLanguage.Scope("en"))
                 foreach (string message in messages.Where(item => item != null).Distinct())
                     TestAssert.False(German.IsMatch(ReviewLanguage.Text(message)), "Not translated: " + message);
+        }
+
+        /// <summary>Every page of the workspace, as shown in the documentation, uses one language.</summary>
+        public static void EnglishWorkspaceShowsNoGermanText()
+        {
+            string original = ReviewLanguage.Code; var found = new List<string>();
+            try
+            {
+                ReviewLanguage.Code = "en";
+                var view = new ClearPlan.Presentation.Views.ReviewWorkspaceView { DataContext = new ClearPlan.Presentation.ViewModels.ReviewWorkspaceViewModel(SyntheticGoalSourceScenario.Create()) };
+                var tabs = (System.Windows.Controls.TabControl)view.FindName("WorkspaceNavigation");
+                foreach (var tab in tabs.Items.OfType<System.Windows.Controls.TabItem>().Where(item => item.IsEnabled && item.Name != "CollisionTab"))
+                {
+                    tabs.SelectedItem = tab;
+                    view.Measure(new System.Windows.Size(1500, 2600)); view.Arrange(new System.Windows.Rect(0, 0, 1500, 2600)); view.UpdateLayout();
+                    var pending = new Queue<System.Windows.DependencyObject>(); pending.Enqueue(view);
+                    while (pending.Count > 0)
+                    {
+                        var item = pending.Dequeue(); var block = item as System.Windows.Controls.TextBlock;
+                        if (block != null && German.IsMatch(block.Text ?? "")) found.Add(tab.Name + ": " + block.Text);
+                        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(item); i++) pending.Enqueue(System.Windows.Media.VisualTreeHelper.GetChild(item, i));
+                    }
+                }
+            }
+            finally { ReviewLanguage.Code = original; }
+            TestAssert.Equal("", string.Join(" | ", found.Distinct()));
         }
 
         private static string Around(string text, Match found)

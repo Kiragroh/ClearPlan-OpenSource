@@ -19,7 +19,7 @@ namespace ClearPlan.Core.Tests
             {
                 ClearPlan.Core.Localization.ReviewLanguage.Code = "en";
                 TestAssert.Equal("Managed · version 3", ClearPlan.Core.Localization.ReviewLanguage.Display("Verwaltet · Version 3"));
-                TestAssert.Equal("Overview: 4 check families. Descriptions remain in memory only.",
+                TestAssert.Equal("Overview: 4 check families. Descriptions are retained in memory only.",
                     ClearPlan.Core.Localization.ReviewLanguage.Display("Übersicht: 4 Check-Familien. Beschreibungen bleiben nur im Arbeitsspeicher."));
                 ClearPlan.Core.Localization.ReviewLanguage.Code = "de";
                 TestAssert.Equal("Verwaltet · Version 3", ClearPlan.Core.Localization.ReviewLanguage.Display("Verwaltet · Version 3"));

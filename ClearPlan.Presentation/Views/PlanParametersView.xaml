@@ -36,7 +36,7 @@
     </DataGrid.Columns>
    </DataGrid>
    <Expander Header="{lang:Translate Value='Definitionen und Bezugsvolumen'}" Margin="0,8,0,24">
-    <TextBlock Text="{Binding TargetQualityNote}" TextWrapping="Wrap" Foreground="{StaticResource ClinicalBlueprintTextMuted}" Margin="0,8,0,0"/>
+    <TextBlock Text="{lang:Translate Path=TargetQualityNote}" TextWrapping="Wrap" Foreground="{StaticResource ClinicalBlueprintTextMuted}" Margin="0,8,0,0"/>
    </Expander>
    <Border Background="White" BorderBrush="{StaticResource ClinicalBlueprintBorder}" BorderThickness="0,1" Padding="16,12" Margin="0,0,0,24">
     <UniformGrid Columns="4">
@@ -98,7 +98,7 @@
      <DataGridTextColumn Header="{lang:Translate Value='Nominal [MU/min]'}" Binding="{Binding NominalDoseRateMuPerMin, TargetNullValue=—}" Width="125"/>
      <DataGridTextColumn Header="{lang:Translate Value='BAM'}" Binding="{Binding Pam, StringFormat={}{0:0.000}, TargetNullValue=—}" Width="70"/>
      <DataGridTextColumn Header="{lang:Translate Value='Fläche [cm²]'}" Binding="{Binding MeanApertureAreaCm2, StringFormat={}{0:0.00}, TargetNullValue=—}" Width="100"/>
-     <DataGridTextColumn Header="{lang:Translate Value='Geometrie'}" Binding="{Binding GeometryReason}" Width="2*"/>
+     <DataGridTextColumn Header="{lang:Translate Value='Geometrie'}" Binding="{lang:Translate Path=GeometryReason}" Width="2*"/>
     </DataGrid.Columns>
    </DataGrid>
    <Grid Margin="0,24,0,0">
@@ -106,8 +106,8 @@
     <StackPanel>
      <TextBlock Text="{lang:Translate Value='Metriken &amp; Definitionen'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}" Margin="0,0,0,12"/>
      <DataGrid ItemsSource="{Binding Metrics}" IsReadOnly="True" AutoGenerateColumns="False"><DataGrid.Columns>
-      <DataGridTextColumn Header="{lang:Translate Value='Metrik'}" Binding="{Binding Name}" Width="1.5*"/><DataGridTextColumn Header="{lang:Translate Value='Wert'}" Binding="{Binding ValueText}" Width="80"/><DataGridTextColumn Header="{lang:Translate Value='Einheit'}" Binding="{Binding Unit}" Width="65"/>
-      <DataGridTextColumn Header="{lang:Translate Value='Definition'}" Binding="{Binding Note}" Width="2*"/>
+      <DataGridTextColumn Header="{lang:Translate Value='Metrik'}" Binding="{lang:Translate Path=Name}" Width="1.5*"/><DataGridTextColumn Header="{lang:Translate Value='Wert'}" Binding="{Binding ValueText}" Width="80"/><DataGridTextColumn Header="{lang:Translate Value='Einheit'}" Binding="{Binding Unit}" Width="65"/>
+      <DataGridTextColumn Header="{lang:Translate Value='Definition'}" Binding="{lang:Translate Path=Note}" Width="2*"/>
      </DataGrid.Columns></DataGrid>
     </StackPanel>
     <StackPanel Grid.Column="2">

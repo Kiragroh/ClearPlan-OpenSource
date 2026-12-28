@@ -117,7 +117,7 @@ namespace ClearPlan.Views
 
         private void StagePrescriptionSyntaxClicked(object sender, RoutedEventArgs e)
         {
-            if (_viewModel.Configuration == null) { PrescriptionSyntaxStatusText.Text = "Versionsablage nicht zugänglich."; return; }
+            if (_viewModel.Configuration == null) { PrescriptionSyntaxStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Versionsablage nicht zugänglich."); return; }
             if (!ConfirmDiscardConfiguration()) return;
             try { _viewModel.Configuration.StageJson("prescription-syntax", _viewModel.PrescriptionSyntaxEditor.ToJson()); SettingsTabs.SelectedIndex = 0; }
             catch (FormatException exception) { PrescriptionSyntaxStatusText.Text = ClearPlan.Core.Localization.ReviewLanguage.Display(exception.Message); }

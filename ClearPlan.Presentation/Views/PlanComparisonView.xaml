@@ -15,7 +15,7 @@
    </DockPanel>
    <Border Background="White" BorderBrush="{StaticResource ClinicalBlueprintBorder}" BorderThickness="0,1" Padding="16" Margin="0,0,0,14">
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <StackPanel><TextBlock Text="{lang:Translate Value='Referenz · gestrichelt'}" FontWeight="SemiBold" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/><TextBlock Text="{Binding Comparison.ReferenceLabel}" FontSize="16" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
+     <StackPanel><TextBlock Text="{lang:Translate Value='Referenz · gestrichelt'}" FontWeight="SemiBold" Foreground="{StaticResource ClinicalBlueprintTextMuted}"/><TextBlock Text="{lang:Translate Path=Comparison.ReferenceLabel}" FontSize="16" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
      <StackPanel Grid.Column="2"><TextBlock Text="{lang:Translate Value='Aktueller Plan · durchgezogen'}" FontWeight="SemiBold" Foreground="{StaticResource ClinicalBlueprintTeal}"/><TextBlock Text="{Binding Comparison.CurrentLabel}" FontSize="16" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
     </Grid>
    </Border>
@@ -36,12 +36,12 @@
     <DataGridTextColumn Header="{lang:Translate Value='Struktur'}" Binding="{Binding Structure}" Width="1.2*"/><DataGridTextColumn Header="{lang:Translate Value='Kriterium'}" Binding="{Binding Objective}" Width="0.8*"/>
     <DataGridTextColumn Header="{lang:Translate Value='Referenz'}" Binding="{Binding ReferenceValue}" Width="85"/><DataGridTextColumn Header="{lang:Translate Value='Aktuell'}" Binding="{Binding CurrentValue}" Width="85"/><DataGridTextColumn Header="Δ" Binding="{Binding Difference}" Width="80"/>
     <DataGridTextColumn Header="{lang:Translate Value='Einheit'}" Binding="{Binding Unit}" Width="60"/><DataGridTextColumn Header="{lang:Translate Value='Ziel Ref.'}" Binding="{Binding ReferenceGoal}" Width="90"/><DataGridTextColumn Header="{lang:Translate Value='Ziel aktuell'}" Binding="{Binding CurrentGoal}" Width="90"/>
-    <DataGridTextColumn Header="{lang:Translate Value='Einordnung'}" Binding="{Binding Note}" Width="2*"/>
+    <DataGridTextColumn Header="{lang:Translate Value='Einordnung'}" Binding="{lang:Translate Path=Note}" Width="2*"/>
    </DataGrid.Columns></DataGrid>
    <TextBlock Text="{lang:Translate Value='Planparameter im Vergleich'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}" Margin="0,24,0,12"/>
    <DataGrid ItemsSource="{Binding Comparison.Parameters}" AutoGenerateColumns="False" IsReadOnly="True" MinHeight="90"><DataGrid.Columns>
-    <DataGridTextColumn Header="{lang:Translate Value='Metrik'}" Binding="{Binding Label}" Width="1.5*"/><DataGridTextColumn Header="{lang:Translate Value='Referenz'}" Binding="{Binding Reference}" Width="*"/><DataGridTextColumn Header="{lang:Translate Value='Aktuell'}" Binding="{Binding Current}" Width="*"/>
-    <DataGridTextColumn Header="Δ" Binding="{Binding Difference}" Width="*"/><DataGridTextColumn Header="{lang:Translate Value='Einheit'}" Binding="{Binding Unit}" Width="0.7*"/><DataGridTextColumn Header="{lang:Translate Value='Einordnung'}" Binding="{Binding Note}" Width="2*"/>
+    <DataGridTextColumn Header="{lang:Translate Value='Metrik'}" Binding="{lang:Translate Path=Label}" Width="1.5*"/><DataGridTextColumn Header="{lang:Translate Value='Referenz'}" Binding="{Binding Reference}" Width="*"/><DataGridTextColumn Header="{lang:Translate Value='Aktuell'}" Binding="{Binding Current}" Width="*"/>
+    <DataGridTextColumn Header="Δ" Binding="{Binding Difference}" Width="*"/><DataGridTextColumn Header="{lang:Translate Value='Einheit'}" Binding="{Binding Unit}" Width="0.7*"/><DataGridTextColumn Header="{lang:Translate Value='Einordnung'}" Binding="{lang:Translate Path=Note}" Width="2*"/>
    </DataGrid.Columns></DataGrid>
   </StackPanel>
  </ScrollViewer>

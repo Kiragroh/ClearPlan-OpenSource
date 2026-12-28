@@ -454,7 +454,7 @@
                                             <DataGridTemplateColumn.CellTemplate><StaticResource ResourceKey="WorkspaceStatusCellTemplate"/></DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="{lang:Translate Value='Meldung'}"
-                                                            Binding="{Binding Message}"
+                                                            Binding="{lang:Translate Path=Message}"
                                                             Width="2*"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
@@ -517,7 +517,7 @@
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding Orientation}" Style="{StaticResource WorkspaceMutedText}"/>
                                     <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" Style="{StaticResource ClinicalBlueprintSubsectionTitle}"/>
                                 </DockPanel>
-                                <TextBlock Text="{Binding Message}" Style="{StaticResource WorkspaceBodyText}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{lang:Translate Path=Message}" Style="{StaticResource WorkspaceBodyText}" TextWrapping="Wrap"/>
                                 <ItemsControl ItemsSource="{Binding Isocenters}"><ItemsControl.ItemTemplate><DataTemplate>
                                     <StackPanel Margin="0,10,0,0">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource WorkspaceMutedText}" TextWrapping="Wrap"/>
@@ -586,11 +586,11 @@
                                           IsReadOnly="True"
                                           MaxHeight="300">
                                     <DataGrid.Columns>
-                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{Binding Message}" Width="*" MinWidth="300">
+                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="*" MinWidth="300">
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{Binding SeverityText}" Width="110"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{lang:Translate Path=SeverityText}" Width="110"/>
                                 <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding CheckCode}" Width="170"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckCode}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
                                 <DataGridTextColumn Header="{lang:Translate Value='Kategorie'}" Binding="{Binding Category}" Width="130"/>
                             </DataGrid.Columns>
@@ -681,7 +681,7 @@
                                             <DataGridTemplateColumn.CellTemplate><StaticResource ResourceKey="WorkspaceStatusCellTemplate"/></DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="{lang:Translate Value='Hinweis'}"
-                                                            Binding="{Binding Message}"
+                                                            Binding="{lang:Translate Path=Message}"
                                                             Width="2.4*"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
@@ -855,7 +855,7 @@
                                         <DataGridTemplateColumn.CellTemplate><StaticResource ResourceKey="WorkspaceStatusCellTemplate"/></DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="{lang:Translate Value='Hinweis'}"
-                                                        Binding="{Binding Message}"
+                                                        Binding="{lang:Translate Path=Message}"
                                                         IsReadOnly="True"
                                                         Width="2.1*"/>
                                 </DataGrid.Columns>
@@ -890,11 +890,11 @@
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{Binding Message}" Width="*" MinWidth="300">
+                                <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="*" MinWidth="300">
                                     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="ToolTip" Value="{Binding DetailsText}"/><Setter Property="Margin" Value="0,2"/></Style></DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
                                 <DataGridTemplateColumn Header="{lang:Translate Value='Status'}" Width="140" CellTemplate="{StaticResource WorkspaceStatusCellTemplate}"/>
-                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{Binding SeverityText}" Width="110"/>
+                                <DataGridTextColumn Header="{lang:Translate Value='Schweregrad'}" Binding="{lang:Translate Path=SeverityText}" Width="110"/>
                                 <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding CheckCode}" Width="170"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding CheckCode}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
                                 <DataGridTextColumn Header="{lang:Translate Value='Kategorie'}" Binding="{Binding Category}" Width="130"/>
                             </DataGrid.Columns>
@@ -1161,7 +1161,7 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{lang:Translate Value='Code'}" Binding="{Binding ObservedValue}" Width="1.2*"/>
                             <DataGridTextColumn Header="{lang:Translate Value='Status'}" Binding="{Binding StatusCode}" Width="1*"/>
-                            <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{Binding Message}" Width="5*">
+                            <DataGridTextColumn Header="{lang:Translate Value='Meldung'}" Binding="{lang:Translate Path=Message}" Width="5*">
                                 <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                         </DataGrid.Columns>

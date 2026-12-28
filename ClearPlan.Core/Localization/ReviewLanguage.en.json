@@ -1,4 +1,6 @@
 {
+  "Lokale, reproduzierbare Demonstration": "Local, reproducible demonstration",
+  "Szenario": "Scenario",
   "Benutzerursprung im CT nicht gesetzt; die Verschiebung wird nicht berechnet.": "User origin not set in the CT; the shift is not calculated.",
   "Lagerung des Plans wird nicht unterstützt; die Verschiebung wird nicht berechnet.": "The treatment orientation is not supported; the shift is not calculated.",
   "Der Plan enthält keine Felder.": "The plan has no fields.",
@@ -260,7 +262,7 @@
   "PAM: verdeckter Anteil der Zielprojektion (0–1), innerhalb eines Feldes mit Kontrollpunkt-Meterset gewichtet. ": "PAM: blocked fraction of the target projection (0–1), weighted within each beam by control-point meterset. ",
   "Feldaggregation wie PlanCheck mit nativen Beam.WeightFactor-Werten. ": "Beam aggregation follows PlanCheck using native Beam.WeightFactor values. ",
   "Feldaggregation mit MU. ": "Beam aggregation weighted by MU. ",
-  "Höher bedeutet stärkere Aperturmodulation, nicht automatisch schlechtere Planqualität.\\n\\n": "Higher values indicate greater aperture modulation, not necessarily poorer plan quality.\\n\\n",
+  "Höher bedeutet stärkere Aperturmodulation, nicht automatisch schlechtere Planqualität.": "Higher values indicate greater aperture modulation, not necessarily poorer plan quality.",
   "Keine gemessenen Lieferdaten. Fehlende Werte werden nicht als Null dargestellt.": "Not measured delivery data. Missing values are not shown as zero.",
   "Geschätzter Planverlauf · keine gemessene Abgabe": "Estimated plan profile · Not measured delivery",
   "Gelieferte Planwerte · keine gemessene Abgabe": "Provided plan values · Not measured delivery",

@@ -11,6 +11,8 @@ namespace ClearPlan.Core.Tests
         [STAThread]
         private static int Main(string[] args)
         {
+            // A disconnected remote session has no display device and WPF then returns empty images. Test process only.
+            AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
             if (args.Length >= 2 &&
                 args[0].Equals("RefDbContract", StringComparison.OrdinalIgnoreCase))
             {
@@ -70,6 +72,7 @@ namespace ClearPlan.Core.Tests
                 new TestCase("GoalPresentation.GuiRowsShowPriorityAndSourceKind", GoalPresentationTests.GuiRowsShowPriorityAndSourceKind),
                 new TestCase("GoalPresentation.ConfiguredGoalsOnlySubstitute", GoalPresentationTests.ConfiguredGoalsOnlySubstituteForEclipseGoals),
                 new TestCase("GoalPresentation.GuiSwitchesConfiguredGoals", GoalPresentationTests.GuiSwitchesConfiguredGoalsOnRequest),
+                new TestCase("GoalSourceScenario.EnglishWorkspaceShowsNoGermanText", GoalSourceScenarioTests.EnglishWorkspaceShowsNoGermanText),
                 new TestCase("PlanReportLayout.SharedReasonsBecomeOneFootnote", PlanReportLayoutTests.SharedReasonsBecomeOneFootnote),
                 new TestCase("PrescriptionGoal.EmptyTemplateRowsAreNoLimits", PrescriptionGoalTests.EmptyTemplateRowsAreNoLimits),
                 new TestCase("GoalSourceScenario.ReportHasOneLanguage", GoalSourceScenarioTests.ReportHasOneLanguage),

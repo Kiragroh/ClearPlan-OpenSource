@@ -69,7 +69,7 @@ namespace ClearPlan.Core.Localization
         }
         private static readonly Lazy<Regex> displayPattern = new Lazy<Regex>(() => new Regex(
             string.Join("|", translations.Value.Keys.Where(k => k.Length >= 5 && !k.Contains("{") && !k.Contains("\\"))
-              .OrderByDescending(k=>k.Length).Select(k => "(?<![\\p{L}\\p{N}_])" + Regex.Escape(k) + "(?![\\p{L}\\p{N}_])")), RegexOptions.CultureInvariant));
+              .OrderByDescending(k=>k.Length).Select(k => (char.IsLetterOrDigit(k[0]) ? "(?<![\\p{L}\\p{N}_])" : "") + Regex.Escape(k) + (char.IsLetterOrDigit(k[k.Length-1]) ? "(?![\\p{L}\\p{N}_])" : ""))), RegexOptions.CultureInvariant));
         public static string Format(string template, params object[] values)
         { return string.Format(CultureInfo.InvariantCulture,Text(template),values); }
         public static IDisposable Scope(string language) { return new RenderScope(Normalize(language)); }
