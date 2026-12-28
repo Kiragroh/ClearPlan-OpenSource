@@ -24,7 +24,7 @@
             ToolTip="{lang:Translate Value='Zoom-Isodose und BEV-Anzeige als persönliche Einstellung speichern. Löschen unter Einstellungen › Anzeige.'}"/>
     <CheckBox x:Name="BevDetailZoom" Content="{lang:Translate Value='Details vergrößern'}" VerticalAlignment="Center" Margin="0,0,18,0" ToolTip="{lang:Translate Value='Standard: gesamte Feldöffnung sichtbar. Detailansicht: vergrößert und scrollbar.'}"/>
     <TextBlock Text="{lang:Translate Value='Feld'}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-    <ComboBox ItemsSource="{Binding Beams}" SelectedItem="{Binding SelectedBeam}" DisplayMemberPath="BeamId" MinWidth="150" MaxWidth="260" Padding="8,5" AutomationProperties.Name="{lang:Translate Value='Feld für Beam’s-eye View'}"/>
+    <ComboBox ItemsSource="{Binding BevFields}" SelectedItem="{Binding SelectedBevField}" DisplayMemberPath="SelectionLabel" MinWidth="150" MaxWidth="260" Padding="8,5" AutomationProperties.Name="{lang:Translate Value='Feld für Beam’s-eye View'}"/>
    </StackPanel>
    <TextBlock Text="{lang:Translate Value='BEV &amp; MLC'}" Style="{StaticResource ClinicalBlueprintSectionTitle}"/>
   </DockPanel>

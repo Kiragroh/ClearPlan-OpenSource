@@ -106,6 +106,8 @@ namespace ClearPlan.Review
                     try { row.NativeGeometryFingerprint=EsapiNativeGeometryFingerprint.CaptureBeam(beam); }
                     catch(Exception) { row.NativeGeometryFingerprint=null; }
                     ExtractBeam(beam, target, targetReason, row);
+                    try { if (Finite(beam.SSD) && beam.SSD > 0) row.SsdMm = beam.SSD; }
+                    catch (Exception) { row.SsdMm = null; }
                     EsapiNativeMlcAdapter.ApplyToBeam(beam, row, nativeProfiles);
                 }
                 catch (Exception)
@@ -129,6 +131,8 @@ namespace ClearPlan.Review
                     catch (Exception) { result.Warnings.Add("A field-start PTV outline was unavailable."); }
                 }
             }
+            try { result.SetupFields = EsapiSetupFieldBuilder.Build(plan); }
+            catch (Exception) { result.Warnings.Add("Setup fields could not be read."); }
             PlanAnalysisCalculator.Calculate(result);
             foreach (var row in result.Beams) DoseRateEstimator.Apply(row, doseRateProfiles);
             try { EsapiTargetQualityBuilder.Populate(plan, result); }

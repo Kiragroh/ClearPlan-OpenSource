@@ -3,10 +3,11 @@
 ## [Unreleased] Goals from three sources, couch shift, new report layout
 - Clinical goals now come from Eclipse, the linked prescription and the configuration. Each source and each goal can be switched on or off; ignored goals are named in the report. See docs/CLINICAL_GOALS_AND_COUCH_SHIFT.md.
 - Prescription limits, including free text, are read through ESAPI. The local wording is configurable in the settings; ambiguous limits are quoted, not evaluated. Local organ names can point to one or several plan structures.
-- Added the couch shift from the user origin to each isocenter, with drawings, and two setup checks. ClearPlan cannot check whether the user origin lies on the CT markers. The reference point is a site setting (`CouchShiftReference`).
+- Added the couch shift from the user origin to each isocenter, with drawings, and two setup checks. ClearPlan cannot check whether the user origin lies on the CT markers. Without a user origin, a site setting (`CouchShiftReference`) can allow the DICOM origin or a named marker structure as reference; a missing or ambiguous marker gives no shift.
+- Setup fields for isocenter verification: listed in the field table with field size and SSD; stored DRRs are shown in the report and the interface with jaws, scale, isocenter and the reference point of the shift. ClearPlan does not calculate these images.
 - New report layout: plain tables, setup and fields on the first page, text pages portrait and image pages landscape. A landscape option remains.
 - The review pages are fully available in English. Added an interface gallery (docs/gui-gallery.md).
-- Run read-only in Eclipse. The shift agreed with Eclipse for 16 isocenters in three orientations, with the DICOM origin as reference. Not yet tested in Eclipse: a plan with a user origin and a plan with Eclipse Clinical Goals.
+- Run read-only in Eclipse. The shift agreed with Eclipse for 16 isocenters in three orientations, with the DICOM origin as reference. The position of 45 stored DRRs was compared with the planning CT (head first and feet first, supine). Not yet tested in Eclipse: a plan with a user origin, the marker setting, and a plan with Eclipse Clinical Goals.
 
 ## [3.6.0.0] Plan sum report and appointment preview
 - Added a report for plan sums: the sum with dose goals, CT planes with isodoses, and dose-volume histogram first, then one chapter per plan with prescription, checks, field views, and collision. Dose goals are read on the sum only for a sequential boost; otherwise the report gives the reason and lists the goals per plan. Physical dose, no EQD2 conversion. See docs/PLAN_SUM_REPORT.md.

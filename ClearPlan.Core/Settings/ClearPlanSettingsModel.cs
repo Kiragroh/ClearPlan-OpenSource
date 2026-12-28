@@ -49,8 +49,10 @@ namespace ClearPlan.Core.Settings
         public string CtCompatibilityJsonPath { get; set; }
         public string LocalPlanRulesJsonPath { get; set; }
         public string PrescriptionSyntaxJsonPath { get; set; }
-        /// <summary>UserOrigin (default), UserOriginOrDicomOrigin or Off.</summary>
+        /// <summary>UserOrigin (default), UserOriginOrDicomOrigin, UserOriginOrMarker or Off.</summary>
         public string CouchShiftReference { get; set; }
+        /// <summary>Structure names for UserOriginOrMarker, separated by semicolons; * stands for any text.</summary>
+        public string CouchShiftMarker { get; set; }
         public string FieldNamingRulesJsonPath { get; set; }
         public string IsodoseDisplayJsonPath { get; set; }
         public string ConstraintTemplatesDirectory { get; set; }

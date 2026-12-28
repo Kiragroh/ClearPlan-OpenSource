@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,6 +25,24 @@ namespace ClearPlan.Presentation.ViewModels
         private readonly Func<ReviewBeamAnalysis, ReviewControlPointSample, BeamEyeViewImage> syntheticDrrProvider;
         public ImageSource BevImageSource { get; private set; }
 
+        private ReviewBeamAnalysis selectedSetupField;
+        private List<ReviewBeamAnalysis> bevFields;
+        /// <summary>Treatment fields first, then the setup fields with their stored image.</summary>
+        public List<ReviewBeamAnalysis> BevFields { get { return bevFields ?? (bevFields = Beams.Concat(Analysis.SetupFields ?? new List<ReviewBeamAnalysis>()).ToList()); } }
+        /// <summary>Field shown in the viewer. A setup field leaves plots, tables and the selected treatment field alone.</summary>
+        public ReviewBeamAnalysis SelectedBevField
+        {
+            get { return selectedSetupField ?? selectedBeam; }
+            set
+            {
+                if (value == null) return;
+                if (!value.IsSetupField) { SelectedBeam = value; return; }
+                selectedSetupField = value;
+                Changed("SelectedBevField");
+                ResetBevSelection();
+            }
+        }
+        public bool ShowsSetupField { get { return selectedSetupField != null; } }
         public string[] BevTargetIds { get; set; }
         public bool ShowDrrLayer
         {
@@ -64,10 +83,10 @@ namespace ClearPlan.Presentation.ViewModels
         public ICommand NextControlPointCommand { get; private set; }
         public string BevStatusText { get; private set; }
         public string BevStatusSummary { get; private set; }
-        public int MaximumControlPointPosition { get { return Math.Max(0, selectedBeam == null || selectedBeam.ControlPoints == null ? 0 : selectedBeam.ControlPoints.Count - 1); } }
+        public int MaximumControlPointPosition { get { return Math.Max(0, SelectedBevField == null || SelectedBevField.ControlPoints == null ? 0 : SelectedBevField.ControlPoints.Count - 1); } }
         public ReviewControlPointSample SelectedControlPoint
         {
-            get { return selectedBeam == null || selectedBeam.ControlPoints == null || selectedBeam.ControlPoints.Count == 0 ? null : selectedBeam.ControlPoints[controlPointPosition]; }
+            get { return SelectedBevField == null || SelectedBevField.ControlPoints == null || SelectedBevField.ControlPoints.Count == 0 ? null : SelectedBevField.ControlPoints[controlPointPosition]; }
         }
         public int ControlPointPosition
         {
@@ -87,7 +106,7 @@ namespace ClearPlan.Presentation.ViewModels
             bevSynthetic = synthetic;
             PreviousControlPointCommand = new RelayCommand(p => ControlPointPosition--, p => ControlPointPosition > 0);
             NextControlPointCommand = new RelayCommand(p => ControlPointPosition++, p => ControlPointPosition < MaximumControlPointPosition);
-            GenerateDrrCommand = new RelayCommand(async p => await GenerateSyntheticDrrAsync(), p => bevSynthetic && !CapturedProjectionsOnly && SelectedControlPoint != null && !generatingDrr);
+            GenerateDrrCommand = new RelayCommand(async p => await GenerateSyntheticDrrAsync(), p => bevSynthetic && !ShowsSetupField && !CapturedProjectionsOnly && SelectedControlPoint != null && !generatingDrr);
         }
 
         private void ResetBevSelection()
@@ -101,13 +120,13 @@ namespace ClearPlan.Presentation.ViewModels
         {
             bevActive = true;
             RenderBevPreview();
-            if (CapturedProjectionsOnly || !ShowDrrLayer) return;
+            if (CapturedProjectionsOnly || !ShowDrrLayer || ShowsSetupField) return;
             if (bevSynthetic && SelectedControlPoint != null && SelectedControlPoint.BevImage == null)
                 await GenerateSyntheticDrrAsync();
             else if (!bevSynthetic && !initialNativeDrrRequested && SelectedControlPoint != null &&
                 (SelectedControlPoint.BevImage == null ||
                  string.Equals(SelectedControlPoint.BevImage.SourceStatus, "available", StringComparison.OrdinalIgnoreCase) &&
-                 !BeamEyeViewRenderer.InspectState(selectedBeam, SelectedControlPoint, SelectedControlPoint.BevImage, false).ImageAvailable) &&
+                 !BeamEyeViewRenderer.InspectState(SelectedBevField, SelectedControlPoint, SelectedControlPoint.BevImage, false).ImageAvailable) &&
                 GenerateDrrCommand != null && GenerateDrrCommand.CanExecute(null))
             {
                 // The host owns ESAPI capture, cancellation and snapshot freshness. One initial
@@ -120,14 +139,14 @@ namespace ClearPlan.Presentation.ViewModels
         public void RenderBevPreview()
         {
             var cp = SelectedControlPoint;
-            byte[] bytes = BeamEyeViewRenderer.RenderGui(selectedBeam, cp, cp == null ? null : cp.BevImage, bevSynthetic, compactStatus: true, displayMode: BevDisplayMode, targetIds: BevTargetIds);
+            byte[] bytes = BeamEyeViewRenderer.RenderGui(SelectedBevField, cp, cp == null ? null : cp.BevImage, bevSynthetic, compactStatus: true, displayMode: BevDisplayMode, targetIds: BevTargetIds);
             using (var stream = new MemoryStream(bytes, false))
             {
                 var image = new BitmapImage();
                 image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze();
                 BevImageSource = image;
             }
-            var state = BeamEyeViewRenderer.InspectState(selectedBeam, cp, cp == null ? null : cp.BevImage, bevSynthetic);
+            var state = BeamEyeViewRenderer.InspectState(SelectedBevField, cp, cp == null ? null : cp.BevImage, bevSynthetic);
             BevStatusSummary = state.ImageAvailable ? "CT-Projektion verfügbar · Details" : "CT-Projektion fehlt · Details";
             BevStatusText = state.ImageAvailable ? cp.BevImage.ProjectionDescription :
                 cp != null && cp.BevImage == null ?
@@ -136,6 +155,8 @@ namespace ClearPlan.Presentation.ViewModels
             if (!state.GeometryAvailable) BevStatusText += "\nMLC / Blenden: " + state.GeometryMessage;
             if (CapturedProjectionsOnly && !state.ImageAvailable)
                 BevStatusText = ClearPlan.Core.Localization.ReviewLanguage.Label("Nur die gespeicherte Projektion am Feldstart ist verfügbar.", "Only the stored field-start projection is available.");
+            else if (ShowsSetupField && !state.ImageAvailable)
+                BevStatusText = ClearPlan.Core.Localization.ReviewLanguage.Label("An diesem Setup-Feld ist in Eclipse keine DRR hinterlegt.", "No DRR is stored at this setup field in Eclipse.");
             else if (!state.ImageAvailable && cp != null) BevStatusText += "\nMit „DRR laden“ die CT-Projektion für diesen Kontrollpunkt anfordern.";
             Changed("BevImageSource"); Changed("BevStatusText"); Changed("BevStatusSummary");
         }
@@ -150,7 +171,7 @@ namespace ClearPlan.Presentation.ViewModels
         private async Task GenerateSyntheticDrrCoreAsync()
         {
             if (!bevSynthetic || CapturedProjectionsOnly || generatingDrr || SelectedControlPoint == null) return;
-            var beam = selectedBeam; var cp = SelectedControlPoint;
+            var beam = SelectedBevField; var cp = SelectedControlPoint;
             generatingDrr = true;
             BevStatusSummary = "CT-Projektion wird berechnet · Details";
             BevStatusText = "Synthetische CT-Projektion wird berechnet …"; Changed("BevStatusText"); Changed("BevStatusSummary");
@@ -159,7 +180,7 @@ namespace ClearPlan.Presentation.ViewModels
                 // Detached synthetic DTOs only; this path has no vendor or patient access.
                 var image = await Task.Run(() => syntheticDrrProvider(beam, cp));
                 cp.BevImage = image;
-                if (ReferenceEquals(selectedBeam, beam) && ReferenceEquals(SelectedControlPoint, cp)) RenderBevPreview();
+                if (ReferenceEquals(SelectedBevField, beam) && ReferenceEquals(SelectedControlPoint, cp)) RenderBevPreview();
             }
             catch (Exception)
             {

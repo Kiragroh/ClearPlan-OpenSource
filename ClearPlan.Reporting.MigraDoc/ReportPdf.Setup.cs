@@ -21,7 +21,7 @@ namespace ClearPlan.Reporting.MigraDoc
             AddHeading(section, "Patient and plan");
             AddPairs(section, PatientPairs(data, plan, setup));
             AddHeading(section, "Dose prescription");
-            AddPairs(section, PrescriptionPairs(plan, setup));
+            AddPairs(section, PrescriptionPairs(plan, setup, data.PlanAnalysis));
             AddCouchShift(section, setup);
             AddFieldTable(section, data.PlanAnalysis, setup);
         }
@@ -41,10 +41,17 @@ namespace ClearPlan.Reporting.MigraDoc
                 Pair(pairs, ReviewLanguage.Label("Planstatus:", "Plan status:"), CouchShiftText.Approval(setup.ApprovalStatus));
             }
             Pair(pairs, ReviewLanguage.Label("Plan erstellt:", "Plan created:"), FormatLocal(plan.CreatedUtc));
+            if (setup != null)
+            {
+                bool names = !(data.PatientDisplayLabel ?? "").StartsWith("Pseudonym", StringComparison.OrdinalIgnoreCase);
+                Pair(pairs, ReviewLanguage.Label("Struktursatz:", "Structure set:"), setup.StructureSetId);
+                Pair(pairs, ReviewLanguage.Label("Freigabe Planung:", "Planning approval:"), Approval(setup.PlanningApprovalDate, names ? setup.PlanningApprover : null));
+                Pair(pairs, ReviewLanguage.Label("Freigabe Behandlung:", "Treatment approval:"), Approval(setup.TreatmentApprovalDate, names ? setup.TreatmentApprover : null));
+            }
             return pairs;
         }
 
-        internal static List<KeyValuePair<string, string>> PrescriptionPairs(ReviewReportPlanRow plan, ReviewTreatmentSetup setup)
+        internal static List<KeyValuePair<string, string>> PrescriptionPairs(ReviewReportPlanRow plan, ReviewTreatmentSetup setup, ReviewPlanAnalysis analysis = null)
         {
             string missing = ReviewLanguage.Label("nicht verfügbar", "unavailable");
             Func<double?, string> dose = value => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) + " Gy" : missing;
@@ -54,8 +61,20 @@ namespace ClearPlan.Reporting.MigraDoc
                 (plan.DosePerFractionGy.HasValue ? " (" + dose(plan.DosePerFractionGy) + ReviewLanguage.Label(" / Fraktion)", " / fraction)") : ""));
             Pair(pairs, ReviewLanguage.Label("Verschreibung:", "Prescription:"), setup == null ? null : setup.PrescriptionName);
             Pair(pairs, ReviewLanguage.Label("Fraktionen:", "Fractions:"), plan.FractionCount.HasValue ? plan.FractionCount.Value.ToString(CultureInfo.InvariantCulture) : missing);
+            if (analysis != null && analysis.PlanNormalizationPercent.HasValue) Pair(pairs, ReviewLanguage.Label("Normierung:", "Normalization:"), Percent(analysis.PlanNormalizationPercent.Value));
+            if (setup == null) return pairs;
+            if (setup.PrescribedPercent.HasValue) Pair(pairs, ReviewLanguage.Label("Verordnete Isodose:", "Prescribed isodose:"), Percent(setup.PrescribedPercent.Value));
+            Pair(pairs, ReviewLanguage.Label("Referenzpunkt:", "Reference point:"), setup.PrimaryReferencePointId);
+            Pair(pairs, ReviewLanguage.Label("Berechnung:", "Calculation:"), string.Join(" · ", new[] { setup.CalculationModel,
+                setup.DoseGridMm.HasValue ? ReviewLanguage.Label("Raster ", "grid ") + setup.DoseGridMm.Value.ToString("0.0#", CultureInfo.InvariantCulture) + " mm" : null }.Where(text => !string.IsNullOrWhiteSpace(text))));
+            if (setup.BolusIds != null && setup.BolusIds.Count > 0) Pair(pairs, "Bolus:", string.Join(", ", setup.BolusIds));
+            if (setup.UseGating) Pair(pairs, "Gating:", ReviewLanguage.Label("ja", "yes"));
             return pairs;
         }
+
+        private static string Percent(double value) { return value.ToString("0.0#", CultureInfo.InvariantCulture) + " %"; }
+        private static string Approval(string date, string person)
+        { return string.IsNullOrWhiteSpace(date) ? null : string.IsNullOrWhiteSpace(person) ? date : date + ", " + person; }
 
         internal static string PatientIdentity(ReviewReportDocument data)
         {
@@ -104,6 +123,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 title.AddText(CouchShiftFields(shift));
                 title.Format.SpaceBefore = Unit.FromPoint(3);
                 title.Format.KeepWithNext = true;
+                string coordinates = CouchShiftCoordinates(setup, shift);
+                if (coordinates != null) Note(section, coordinates, 9);
                 if (!shift.Available) { Note(section, ReviewLanguage.Label("Isozentrum nicht verfügbar; keine Verschiebung angegeben.", "Isocenter unavailable; no shift given."), 9); continue; }
                 Table table = CreateTable(section, 1, 1, 1);
                 table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.3);
@@ -129,7 +150,14 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             string origin = setup.UserOriginCm == null || setup.UserOriginCm.Length != 3 ? "" : string.Format(CultureInfo.InvariantCulture,
                 ReviewLanguage.Label("Benutzerursprung (DICOM): X {0:0.00} · Y {1:0.00} · Z {2:0.00} cm. ", "User origin (DICOM): X {0:0.00} · Y {1:0.00} · Z {2:0.00} cm. "), setup.UserOriginCm[0], setup.UserOriginCm[1], setup.UserOriginCm[2]).Replace("-", "−");
-            return origin + ReviewLanguage.Label((setup.FromDicomOrigin ? "Tischbewegung ab DICOM-Ursprung" : "Tischbewegung ab Benutzerursprung") + ", Blick vom Fußende des Tisches zur Gantry.", (setup.FromDicomOrigin ? "Couch movement from the DICOM origin" : "Couch movement from the user origin") + ", seen from the foot end of the couch towards the gantry.");
+            return origin + ReviewLanguage.Label("Tischbewegung ab " + CouchShiftText.ReferenceName(setup) + ", Blick vom Fußende des Tisches zur Gantry.", "Couch movement from the " + CouchShiftText.ReferenceName(setup) + ", seen from the foot end of the couch towards the gantry.");
+        }
+
+        internal static string CouchShiftCoordinates(ReviewTreatmentSetup setup, ReviewCouchShift shift)
+        {
+            string values = CouchShiftText.UserCoordinates(shift);
+            return values == null ? null : (setup.HasUserOrigin ? ReviewLanguage.Label("Isozentrum in Benutzerkoordinaten: ", "Isocenter in user coordinates: ")
+                : ReviewLanguage.Label("Isozentrum ab " + CouchShiftText.ReferenceName(setup) + ": ", "Isocenter from the " + CouchShiftText.ReferenceName(setup) + ": ")) + values;
         }
 
         internal static string CouchShiftTitle(ReviewCouchShift shift)
@@ -153,23 +181,25 @@ namespace ClearPlan.Reporting.MigraDoc
             };
         }
 
-        internal static readonly string[] FieldHeadings = { "Field", "Machine", "Technique", "Energy", "MU", "Gantry", "Collimator", "Couch", "Iso" };
+        internal static readonly string[] FieldHeadings = { "Field", "Machine", "Technique", "Energy", "MU", "X × Y [cm]", "Gantry", "Collimator", "Couch", "SSD [cm]", "Iso" };
 
         private void AddFieldTable(Section section, ReviewPlanAnalysis analysis, ReviewTreatmentSetup setup)
         {
             AddHeading(section, "Fields");
             var rows = FieldLines(analysis, setup);
             if (rows.Count == 0) { Note(section, ReviewLanguage.Label("Keine Felddaten in diesem Datenstand.", "No field data in this snapshot."), 9); return; }
-            Table table = CreateTable(section, 3.0, 2.8, 2.2, 1.9, 1.4, 2.7, 1.9, 1.2, 0.9);
+            Table table = CreateTable(section, 2.2, 2.65, 1.5, 1.4, 1.6, 1.95, 2.2, 1.6, 1.1, 1.0, 0.8);
             AddHeader(table, FieldHeadings);
             foreach (var row in rows) SetFittedCells(table.AddRow(), row);
+            string note = SetupFieldNote(analysis);
+            if (note != null) Note(section, note, 9);
         }
 
-        /// <summary>One line per treatment field: machine, technique, energy, MU, angles and isocenter number.</summary>
+        /// <summary>One line per field, setup fields first: machine, technique, energy, MU, size at field start, angles, SSD and isocenter number.</summary>
         internal static List<string[]> FieldLines(ReviewPlanAnalysis analysis, ReviewTreatmentSetup setup)
         {
             var lines = new List<string[]>();
-            foreach (var beam in (analysis == null ? null : analysis.Beams) ?? new List<ReviewBeamAnalysis>())
+            foreach (var beam in SetupFields(analysis).Concat((analysis == null ? null : analysis.Beams) ?? new List<ReviewBeamAnalysis>()))
             {
                 if (beam == null) continue;
                 var points = (beam.ControlPoints ?? new List<ReviewControlPointSample>()).Where(item => item != null).ToList();
@@ -178,13 +208,80 @@ namespace ClearPlan.Reporting.MigraDoc
                 if (last != null && last != first && Angle(last.GantryAngleDegrees) != gantry) gantry += " → " + Angle(last.GantryAngleDegrees);
                 var shift = setup == null || setup.Shifts == null ? null : setup.Shifts.FirstOrDefault(item => item.FieldIds != null && item.FieldIds.Contains(beam.BeamId));
                 lines.Add(new[] { beam.BeamId, Dash(beam.MachineId), Dash(beam.Technique), Dash(beam.EnergyDisplay),
-                    beam.MetersetMu.HasValue ? beam.MetersetMu.Value.ToString("0.0", CultureInfo.InvariantCulture) : "–", gantry,
-                    first == null ? "–" : Angle(first.CollimatorAngleDegrees), first == null ? "–" : Angle(first.PatientSupportAngleDegrees),
+                    beam.IsSetupField ? ReviewLanguage.Label("Setup-Feld", "Setup field") : beam.MetersetMu.HasValue ? beam.MetersetMu.Value.ToString("0.0", CultureInfo.InvariantCulture) : "–", FieldSize(first), gantry,
+                    first == null ? "–" : Angle(first.CollimatorAngleDegrees), first == null ? "–" : Angle(first.PatientSupportAngleDegrees), Ssd(beam),
                     shift == null ? "–" : (shift.Label ?? "").Replace("Iso ", "") });
             }
             return lines;
         }
 
+        internal static List<ReviewBeamAnalysis> SetupFields(ReviewPlanAnalysis analysis)
+        { return ((analysis == null ? null : analysis.SetupFields) ?? new List<ReviewBeamAnalysis>()).Where(field => field != null).ToList(); }
+        internal static bool HasStoredImage(ReviewBeamAnalysis field)
+        {
+            var cp = field.ControlPoints == null ? null : field.ControlPoints.FirstOrDefault();
+            return cp != null && cp.BevImage != null && BeamEyeViewRenderer.InspectState(field, cp, cp.BevImage, cp.BevImage.Synthetic).ImageAvailable;
+        }
+        /// <summary>Says why there is no picture page; null when there is one.</summary>
+        internal static string SetupFieldNote(ReviewPlanAnalysis analysis)
+        {
+            if (analysis == null) return null;
+            var fields = SetupFields(analysis);
+            return fields.Count == 0 ? ReviewLanguage.Label("Der Plan enthält keine Setup-Felder.", "The plan contains no setup fields.")
+                : fields.Any(HasStoredImage) ? null : ReviewLanguage.Label("An den Setup-Feldern ist keine DRR hinterlegt.", "No DRR is stored at the setup fields.");
+        }
+        internal static string SetupFieldHeading() { return ReviewLanguage.Label("Setup-Felder | Isozentrumsverifikation", "Setup fields | Isocenter verification"); }
+        internal static string SetupFieldHint()
+        {
+            return ReviewLanguage.Label("Am Setup-Feld in Eclipse hinterlegte DRR, Maßstab in der Isozentrumsebene. Gelb: Blenden. Kreis: Isozentrum. Türkises Kreuz: Bezugspunkt der Tischverschiebung. Teilung 1 cm.",
+                "DRR stored at the setup field in Eclipse, scale in the isocenter plane. Yellow: jaws. Circle: isocenter. Turquoise cross: reference point of the couch shift. Ticks 1 cm.");
+        }
+        internal static string SetupFieldsWithoutImage(ReviewPlanAnalysis analysis)
+        {
+            var missing = SetupFields(analysis).Where(field => !HasStoredImage(field)).Select(field => field.BeamId).ToList();
+            return missing.Count == 0 ? null : ReviewLanguage.Label("Ohne hinterlegte DRR: ", "Without a stored DRR: ") + string.Join(", ", missing);
+        }
+        internal static string SetupFieldData(ReviewBeamAnalysis field)
+        {
+            var cp = field.ControlPoints[0];
+            return string.Join(" · ", new[] { field.MachineId, field.EnergyDisplay, "Gantry " + Angle(cp.GantryAngleDegrees), ReviewLanguage.Label("Kollimator ", "Collimator ") + Angle(cp.CollimatorAngleDegrees),
+                ReviewLanguage.Label("Tisch ", "Couch ") + Angle(cp.PatientSupportAngleDegrees), "X × Y " + FieldSize(cp) + " cm", field.SsdMm.HasValue ? "SSD " + Ssd(field) + " cm" : null }.Where(text => !string.IsNullOrWhiteSpace(text)));
+        }
+
+        /// <summary>Wide pages with two pictures each: what the image at the linac is compared with.</summary>
+        private void AddSetupFieldImages(Section section, ReviewReportDocument data)
+        {
+            var fields = SetupFields(data.PlanAnalysis).Where(HasStoredImage).ToList();
+            if (!data.IncludeSetupFields || fields.Count == 0) return;
+            for (int index = 0; index < fields.Count; index += 2)
+            {
+                NewPage(section);
+                AddHeading(section, SetupFieldHeading());
+                Note(section, SetupFieldHint(), 9);
+                string missing = SetupFieldsWithoutImage(data.PlanAnalysis);
+                if (missing != null) Note(section, missing, 9);
+                Table table = CreateTable(section, 13.6, 13.6);
+                table.Borders.Visible = false;
+                Row texts = table.AddRow(), pictures = table.AddRow();
+                texts.KeepWith = 1;
+                for (int side = 0; side < 2 && index + side < fields.Count; side++)
+                {
+                    var field = fields[index + side];
+                    texts.Cells[side].AddParagraph(field.BeamId ?? "–").Format.Font.Bold = true;
+                    texts.Cells[side].AddParagraph(SetupFieldData(field)).Format.Font.Size = 8.5;
+                    var image = pictures.Cells[side].AddImage("base64:" + Convert.ToBase64String(BeamEyeViewRenderer.RenderSetupField(field, data.Synthetic)));
+                    image.Width = Unit.FromCentimeter(12.4);
+                    image.LockAspectRatio = true;
+                }
+            }
+        }
+
+        private static string FieldSize(ReviewControlPointSample cp)
+        {
+            var opening = cp == null || cp.Aperture == null ? null : cp.Aperture.Jaws ?? cp.Aperture.FixedBoundingBox;
+            return opening == null ? "–" : ((opening.X2 - opening.X1) / 10).ToString("0.0", CultureInfo.InvariantCulture) + " × " + ((opening.Y2 - opening.Y1) / 10).ToString("0.0", CultureInfo.InvariantCulture);
+        }
+        private static string Ssd(ReviewBeamAnalysis beam) { return beam.SsdMm.HasValue ? (beam.SsdMm.Value / 10).ToString("0.0", CultureInfo.InvariantCulture) : "–"; }
         private static string Dash(string value) { return string.IsNullOrWhiteSpace(value) ? "–" : value; }
         private static string Angle(double? value) { return value.HasValue ? value.Value.ToString("0.#", CultureInfo.InvariantCulture) + "°" : "–"; }
     }

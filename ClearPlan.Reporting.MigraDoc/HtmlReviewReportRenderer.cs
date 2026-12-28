@@ -214,7 +214,7 @@ namespace ClearPlan.Reporting.MigraDoc
             bool hidden = setup != null && setup.ShiftHidden;
             Section(html, "setup", hidden ? "Patient and plan" : "Couch shift");
             html.Append("<dl class=\"pairs\">");
-            foreach (var pair in ReportPdf.PatientPairs(document, plan, setup).Concat(ReportPdf.PrescriptionPairs(plan, setup)).Skip(2))
+            foreach (var pair in ReportPdf.PatientPairs(document, plan, setup).Concat(ReportPdf.PrescriptionPairs(plan, setup, document.PlanAnalysis)).Skip(2))
                 html.Append("<div><dt>").Append(E(pair.Key)).Append("</dt><dd>").Append(E(pair.Value)).Append("</dd></div>");
             html.Append("</dl>");
             string unavailable = ReportPdf.CouchShiftUnavailable(setup);
@@ -226,6 +226,8 @@ namespace ClearPlan.Reporting.MigraDoc
                 foreach (var shift in setup.Shifts)
                 {
                     html.Append("<h3>").Append(E(ReportPdf.CouchShiftTitle(shift) + ReportPdf.CouchShiftFields(shift))).Append("</h3>");
+                    string coordinates = ReportPdf.CouchShiftCoordinates(setup, shift);
+                    if (coordinates != null) Paragraph(html, coordinates, "note");
                     if (!shift.Available) { Paragraph(html, ReviewLanguage.Label("Isozentrum nicht verfügbar; keine Verschiebung angegeben.", "Isocenter unavailable; no shift given."), "note"); continue; }
                     html.Append("<div class=\"moves\">");
                     foreach (var move in ReportPdf.Moves(shift))
@@ -239,7 +241,30 @@ namespace ClearPlan.Reporting.MigraDoc
             var fields = ReportPdf.FieldLines(document.PlanAnalysis, setup);
             Table(html, ReportPdf.FieldHeadings);
             foreach (var field in fields) Row(html, field);
-            EndTable(html, fields.Count, ReportPdf.FieldHeadings.Length); html.Append("</section>");
+            EndTable(html, fields.Count, ReportPdf.FieldHeadings.Length);
+            string setupNote = ReportPdf.SetupFieldNote(document.PlanAnalysis);
+            if (setupNote != null) Paragraph(html, setupNote, "note");
+            html.Append("</section>");
+            SetupFieldImages(html, document);
+        }
+
+        private static void SetupFieldImages(StringBuilder html, ReviewReportDocument document)
+        {
+            var fields = ReportPdf.SetupFields(document.PlanAnalysis).Where(ReportPdf.HasStoredImage).ToList();
+            if (!document.IncludeSetupFields || fields.Count == 0) return;
+            Section(html, "setup-fields", ReportPdf.SetupFieldHeading());
+            Paragraph(html, ReportPdf.SetupFieldHint(), "note");
+            string missing = ReportPdf.SetupFieldsWithoutImage(document.PlanAnalysis);
+            if (missing != null) Paragraph(html, missing, "note");
+            html.Append("<div class=\"setup-images\">");
+            foreach (var field in fields)
+            {
+                html.Append("<article><h3>").Append(E(field.BeamId)).Append("</h3>");
+                Paragraph(html, ReportPdf.SetupFieldData(field), "note");
+                Image(html, "base64:" + Convert.ToBase64String(BeamEyeViewRenderer.RenderSetupField(field, document.Synthetic)), T(field.BeamId) + " DRR", "setup-image");
+                html.Append("</article>");
+            }
+            html.Append("</div></section>");
         }
 
         private static void Goals(StringBuilder html, ReviewReportDocument document)

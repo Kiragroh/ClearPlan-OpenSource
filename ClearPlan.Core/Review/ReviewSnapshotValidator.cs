@@ -599,7 +599,7 @@ namespace ClearPlan.Core.Review
                         Add(issues, "analysis.numeric.invalid", "$.planAnalysis", "Plan metrics must be nonnegative finite numbers or unavailable.");
                 if (analysis.Pam > 1 || analysis.SmallApertureFraction > 1)
                     Add(issues, "analysis.fraction.invalid", "$.planAnalysis", "Dimensionless modulation fractions must be in [0,1].");
-                foreach (var beam in analysis.Beams ?? new List<PlanAnalysis.ReviewBeamAnalysis>())
+                foreach (var beam in (analysis.Beams ?? new List<PlanAnalysis.ReviewBeamAnalysis>()).Concat(analysis.SetupFields ?? new List<PlanAnalysis.ReviewBeamAnalysis>()))
                 foreach (var cp in beam.ControlPoints ?? new List<PlanAnalysis.ReviewControlPointSample>())
                     if (cp.BevImage != null && cp.BevImage.Synthetic != snapshot.Synthetic)
                         Add(issues, "bev.mode.mismatch", "$.planAnalysis", "Clinical and synthetic BEV pixels must remain separate.");

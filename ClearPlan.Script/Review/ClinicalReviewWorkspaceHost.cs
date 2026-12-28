@@ -471,7 +471,7 @@ namespace ClearPlan.Review
             if (IsSyntheticDemo || disposed || analysisCancellation != null || imageCancellation != null) return;
             var plan = source.ActivePlanningItem.PlanningItemObject as PlanSetup;
             var selection = CurrentViewModel.Analysis;
-            if (plan == null || selection.SelectedBeam == null || !selection.SelectedBeam.BeamNumber.HasValue || selection.SelectedControlPoint == null) return;
+            if (plan == null || selection.ShowsSetupField || selection.SelectedBeam == null || !selection.SelectedBeam.BeamNumber.HasValue || selection.SelectedControlPoint == null) return;
             var original = controller.CurrentSnapshot;
             if (!CanExportCurrentSnapshot(original)) { owner.ShowAnalysisStatus("Plankontext veraltet; bitte Ansicht aktualisieren.", MainView.AnalysisStatusSeverity.Warning); return; }
             string expectedUid = plan.UID;

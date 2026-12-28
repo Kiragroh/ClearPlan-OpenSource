@@ -306,6 +306,8 @@
                               ToolTip="{lang:Translate Value='Bildhintergrund in Ansicht und Bericht einblenden.'}"/>
                     <CheckBox Content="{lang:Translate Value='PTV-Konturen'}" IsEnabled="{Binding IncludeBeamEyeViews}" IsChecked="{Binding Analysis.ShowPtvLayer, Mode=TwoWay}" FontSize="12"
                               ToolTip="{lang:Translate Value='Ein Umriss je zugeordnetem PTV am Feldstart. Die Auswahl gilt auch für den Bericht.'}"/>
+                    <CheckBox Content="{lang:Translate Value='Setup-Felder'}" IsChecked="{Binding IncludeSetupFields, Mode=TwoWay}" FontSize="12" Margin="16,0,0,0"
+                              ToolTip="{lang:Translate Value='Seite mit den hinterlegten DRRs der Setup-Felder für die Isozentrumsverifikation.'}"/>
                     <CheckBox Content="{lang:Translate Value='Bericht quer'}" IsChecked="{Binding ReportLandscape, Mode=TwoWay}" FontSize="12" Margin="16,0,0,0"
                               ToolTip="{lang:Translate Value='Alle Seiten quer. Sonst stehen Textseiten hochkant und Bildseiten quer.'}"/>
                 </StackPanel>

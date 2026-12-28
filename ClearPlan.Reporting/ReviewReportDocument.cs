@@ -28,6 +28,7 @@ namespace ClearPlan.Reporting
             DvhSeries = new List<ReviewReportDvhSeries>();
             PlanImages = new List<ReviewPlanImage>();
             IncludeBeamEyeViews = true;
+            IncludeSetupFields = true;
             HideUnmatched = true;
             HiddenStructureIds = new List<string>();
         }
@@ -69,6 +70,8 @@ namespace ClearPlan.Reporting
         public List<ClearPlan.Core.Review.CollisionReportBeam> CollisionBeams { get; set; } = new List<ClearPlan.Core.Review.CollisionReportBeam>();
         public ReviewPlanAnalysis PlanAnalysis { get; set; }
         public bool IncludeBeamEyeViews { get; set; }
+        /// <summary>Page with the stored DRR of every setup field for the isocenter verification.</summary>
+        public bool IncludeSetupFields { get; set; }
         public string BevDisplayMode { get; set; } = "drr";
         public string[] BevTargetIds { get; set; }
         public bool HideUnmatched { get; set; }

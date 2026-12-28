@@ -73,9 +73,9 @@ namespace ClearPlan.Presentation.ViewModels
             get { return selectedBeam; }
             set
             {
-                selectedBeam = value;
+                selectedBeam = value; selectedSetupField = null;
                 RefreshPlots();
-                Changed("SelectedBeam"); Changed("BeamText"); Changed("NominalDoseRateText"); Changed("DoseRateText");
+                Changed("SelectedBeam"); Changed("SelectedBevField"); Changed("BeamText"); Changed("NominalDoseRateText"); Changed("DoseRateText");
                 ResetBevSelection();
             }
         }

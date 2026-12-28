@@ -340,11 +340,27 @@
                 <StackPanel>
                     <TextBlock Text="{lang:Translate Value='Tischverschiebung'}" FontSize="17" FontWeight="SemiBold"
                                Foreground="#1E3A8A" Margin="0,0,0,10"/>
-                    <ComboBox ItemsSource="{Binding CouchShiftReferences, Mode=OneWay}" SelectedValue="{Binding CouchShiftReference, Mode=TwoWay}"
+                    <ComboBox x:Name="CouchShiftReferenceBox" ItemsSource="{Binding CouchShiftReferences, Mode=OneWay}" SelectedValue="{Binding CouchShiftReference, Mode=TwoWay}"
                               SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="300" HorizontalAlignment="Left"
                               AutomationProperties.Name="{lang:Translate Value='Tischverschiebung'}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedValue, ElementName=CouchShiftReferenceBox}" Value="UserOriginOrMarker">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{lang:Translate Value='Strukturname des Markers'}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBox Text="{Binding CouchShiftMarker, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="260"
+                                 AutomationProperties.Name="{lang:Translate Value='Strukturname des Markers'}"
+                                 ToolTip="{lang:Translate Value='Mehrere Namen mit Semikolon trennen, * steht für beliebigen Text.'}"/>
+                    </StackPanel>
                     <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#64748B"
-                               Text="{lang:Translate Value='Ein gesetzter Benutzerursprung hat immer Vorrang. Der DICOM-Ursprung passt nur, wenn die Laser vor Ort darauf eingestellt sind.'}"/>
+                               Text="{lang:Translate Value='Ein gesetzter Benutzerursprung hat immer Vorrang. DICOM-Ursprung oder Marker passen nur, wenn die Laser vor Ort darauf eingestellt sind. Fehlt der Marker oder ist er nicht eindeutig, gibt es keine Verschiebung.'}"/>
                 </StackPanel>
             </Border>
 

@@ -76,9 +76,16 @@ supine, prone, or on either side. Other orientations give no shift.
 |---|---|
 | `UserOrigin` (default) | Without a user origin there is no shift, and PlanCheck reports it |
 | `UserOriginOrDicomOrigin` | Without a user origin the shift starts from the DICOM origin of the CT. Choose this only where the lasers are set to it |
+| `UserOriginOrMarker` | Without a user origin the shift starts from the center of a marker structure in the CT, named in `CouchShiftMarker` |
 | `Off` | Overview and report leave the shift out |
 
 A user origin that is set always takes precedence. The report names the reference it used.
+
+`CouchShiftMarker` holds the structure name of the marker. Several names are separated by semicolons and
+tried in order; `*` stands for any text, for example `Marker_Iso; REF*`. A name must fit exactly one
+structure. If the marker is missing or ambiguous, there is no shift, and PlanCheck gives the reason.
+ClearPlan does not fall back to the DICOM origin in this case. The marker option has been tested with
+calculated examples only.
 
 **ClearPlan cannot see whether the user origin lies on the CT markers.** The report says so next to
 the shift. PlanCheck adds two findings: user origin not set or at the DICOM origin, and treatment
@@ -91,6 +98,22 @@ have been tested with calculated examples only.
 
 The couch angle is not part of the shift. Before clinical use, compare the shift with the printed
 report of your own system for every orientation you treat.
+
+## Setup fields for isocenter verification
+
+Setup fields are listed first in the field table, with field size and source-to-skin distance (SSD). If a
+setup field has a stored digitally reconstructed radiograph (DRR), the report prints it with jaws, a
+centimeter scale, the isocenter, and the reference point of the couch shift. Two images share a page. The
+**BEV / MLC** page shows the same images. Fields without a stored DRR, such as CBCT, are named in the
+report. **Setup fields** next to the report button switches these pages off.
+
+ClearPlan reads the DRR stored in Eclipse and does not calculate a new one. ESAPI returned no image
+position for these DRRs, so ClearPlan centers the image on the isocenter, in the isocenter plane and not
+turned with the collimator. Read-only Eclipse runs
+compared 45 stored DRRs of eight plans (head first and feet first, supine) with a projection of the
+planning CT. All 45 matched best in this position; mirrored, turned, or rescaled positions fitted worse.
+Every setup field in these runs had a collimator angle of 0°. Prone and lateral positions have not been
+compared. Check the images against your own Eclipse prints before use.
 
 ## Report layout
 

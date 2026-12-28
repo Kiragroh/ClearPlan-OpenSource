@@ -83,6 +83,37 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(ReviewStatusCodes.Unavailable, setup.Status); TestAssert.True(setup.Reason.Contains("Lagerung"), setup.Reason);
         }
 
+        public static void ReferenceCanFallBackToANamedMarker()
+        {
+            var fields = new[] { new CouchShiftField { Id = "Arc 1", IsocenterMm = new double[] { 30, -70, 60 } } };
+            Func<bool, string, CouchShiftMarker, ReviewTreatmentSetup> build = (origin, rule, marker) => CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", origin, Origin, fields, rule, marker);
+            var found = CouchShiftMarker.Find("CT-Marker; REF*", new[] { "BODY", "Ref_1", "PTV" }); found.PositionMm = new double[] { 10, -20, 30 };
+            TestAssert.Equal("Ref_1", found.Id);
+            var setup = build(false, CouchShiftReference.UserOriginOrMarker, found);
+            TestAssert.Equal(ReviewStatusCodes.Available, setup.Status); TestAssert.Equal("Ref_1", setup.ReferenceMarkerId); TestAssert.False(setup.FromDicomOrigin);
+            TestAssert.Equal<double?>(-2, setup.Shifts[0].LateralCm); TestAssert.Equal<double?>(-5, setup.Shifts[0].VerticalCm);
+            TestAssert.True(CouchShiftText.Hint(setup).Contains("Ref_1") && CouchShiftText.ReferenceName(setup).Contains("Ref_1"));
+            TestAssert.True(CouchShiftCalculator.Checks(setup).Single(row => row.CheckCode == "user-origin").Message.Contains("Marker"));
+            setup = build(true, CouchShiftReference.UserOriginOrMarker, found);
+            TestAssert.True(setup.ReferenceMarkerId == null, "A user origin that is set always wins.");
+            TestAssert.True(build(false, CouchShiftReference.UserOriginOrDicomOrigin, found).ReferenceMarkerId == null && build(false, CouchShiftReference.UserOrigin, found).Status == ReviewStatusCodes.Unavailable, "Only the site setting allows a replacement.");
+            // Never another reference in silence: missing, ambiguous or without position means no shift.
+            foreach (var bad in new[] { null, CouchShiftMarker.Find("CT-Marker", new[] { "BODY" }), CouchShiftMarker.Find("Ref*", new[] { "Ref_1", "Ref_2" }), CouchShiftMarker.Find("", new[] { "Ref_1" }), new CouchShiftMarker { Id = "Ref_1" } })
+            {
+                setup = build(false, CouchShiftReference.UserOriginOrMarker, bad);
+                TestAssert.Equal(ReviewStatusCodes.Unavailable, setup.Status); TestAssert.True(setup.Reason.Contains("Marker") && !setup.Shifts[0].Available, setup.Reason);
+                TestAssert.Equal(ReviewStatusCodes.Variation, CouchShiftCalculator.Checks(setup).Single(row => row.CheckCode == "user-origin").Status);
+            }
+            TestAssert.Equal("Ref_1", CouchShiftMarker.Find("ref_1, Ref*", new[] { "Ref_2", "Ref_1" }).Id, "The first name in the list decides.");
+        }
+
+        public static void MarkerSettingSurvivesSaving()
+        {
+            var settings = new ClearPlan.Core.Settings.ClearPlanSettingsModel(); settings.Paths.CouchShiftReference = CouchShiftReference.UserOriginOrMarker; settings.Paths.CouchShiftMarker = "CT-Marker; Ref*";
+            string text = ClearPlan.Core.Settings.PathSettingsIni.Serialize(settings); var again = new ClearPlan.Core.Settings.ClearPlanSettingsModel(); ClearPlan.Core.Settings.PathSettingsIni.Apply(again, text);
+            TestAssert.Equal("CT-Marker; Ref*", again.Paths.CouchShiftMarker); TestAssert.Equal(CouchShiftReference.UserOriginOrMarker, again.Paths.CouchShiftReference);
+        }
+
         public static void ReferenceCanFallBackToTheDicomOrigin()
         {
             var fields = new[] { Field("1", false, 30, -70, 60) };

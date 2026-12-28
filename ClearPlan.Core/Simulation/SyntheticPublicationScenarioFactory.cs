@@ -259,6 +259,9 @@ namespace ClearPlan.Core.Simulation
             return ProjectDrr(CreateCtVolume(Structures()), cp);
         }
 
+        internal static BeamEyeViewImage CreateSetupDrr(ReviewControlPointSample cp) { return ProjectDrr(SetupVolume.Value, cp); }
+        private static readonly Lazy<CtVolume> SetupVolume = new Lazy<CtVolume>(() => CreateCtVolume(Structures()));
+
         private static BeamEyeViewImage ProjectDrr(CtVolume volume, ReviewControlPointSample cp)
         {
             var frame = SyntheticDrrFactory.CreateHfsFrame(cp.GantryAngleDegrees, cp.CollimatorAngleDegrees, cp.PatientSupportAngleDegrees, 1000);

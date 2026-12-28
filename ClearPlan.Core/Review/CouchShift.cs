@@ -24,12 +24,28 @@ namespace ClearPlan.Core.Review
         [JsonProperty("courseId", NullValueHandling = NullValueHandling.Ignore)] public string CourseId { get; set; }
         [JsonProperty("approvalStatus", NullValueHandling = NullValueHandling.Ignore)] public string ApprovalStatus { get; set; }
         [JsonProperty("prescriptionName", NullValueHandling = NullValueHandling.Ignore)] public string PrescriptionName { get; set; }
+        [JsonProperty("structureSetId", NullValueHandling = NullValueHandling.Ignore)] public string StructureSetId { get; set; }
+        [JsonProperty("calculationModel", NullValueHandling = NullValueHandling.Ignore)] public string CalculationModel { get; set; }
+        [JsonProperty("doseGridMm", NullValueHandling = NullValueHandling.Ignore)] public double? DoseGridMm { get; set; }
+        /// <summary>Prescribed isodose in percent.</summary>
+        [JsonProperty("prescribedPercent", NullValueHandling = NullValueHandling.Ignore)] public double? PrescribedPercent { get; set; }
+        [JsonProperty("primaryReferencePointId", NullValueHandling = NullValueHandling.Ignore)] public string PrimaryReferencePointId { get; set; }
+        [JsonProperty("useGating", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool UseGating { get; set; }
+        [JsonProperty("bolusIds")] public List<string> BolusIds { get; set; } = new List<string>();
+        public bool ShouldSerializeBolusIds() { return BolusIds != null && BolusIds.Count > 0; }
+        [JsonProperty("planningApprovalDate", NullValueHandling = NullValueHandling.Ignore)] public string PlanningApprovalDate { get; set; }
+        [JsonProperty("treatmentApprovalDate", NullValueHandling = NullValueHandling.Ignore)] public string TreatmentApprovalDate { get; set; }
+        // Staff names are printed in the local report only and never stored with a snapshot.
+        [JsonIgnore] public string PlanningApprover { get; set; }
+        [JsonIgnore] public string TreatmentApprover { get; set; }
         /// <summary>No user origin is set and the clinic chose the DICOM origin of the CT as reference.</summary>
         [JsonProperty("fromDicomOrigin", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool FromDicomOrigin { get; set; }
+        /// <summary>No user origin is set and the clinic chose this structure as reference.</summary>
+        [JsonProperty("referenceMarkerId", NullValueHandling = NullValueHandling.Ignore)] public string ReferenceMarkerId { get; set; }
         /// <summary>The clinic does not use the couch shift; overview and report leave it out.</summary>
         [JsonProperty("shiftHidden", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool ShiftHidden { get; set; }
         [JsonProperty("shifts")] public List<ReviewCouchShift> Shifts { get; set; } = new List<ReviewCouchShift>();
-        [OnDeserialized] internal void Restore(StreamingContext context) { Shifts = Shifts ?? new List<ReviewCouchShift>(); }
+        [OnDeserialized] internal void Restore(StreamingContext context) { Shifts = Shifts ?? new List<ReviewCouchShift>(); BolusIds = BolusIds ?? new List<string>(); }
     }
 
     /// <summary>Movement of the couch from the laser marks to one isocenter, seen from the couch foot towards the gantry.</summary>
@@ -59,13 +75,38 @@ namespace ClearPlan.Core.Review
     /// <summary>Site setting: the point the couch shift starts from.</summary>
     public static class CouchShiftReference
     {
-        public const string UserOrigin = "UserOrigin", UserOriginOrDicomOrigin = "UserOriginOrDicomOrigin", Off = "Off";
+        public const string UserOrigin = "UserOrigin", UserOriginOrDicomOrigin = "UserOriginOrDicomOrigin", UserOriginOrMarker = "UserOriginOrMarker", Off = "Off";
         /// <summary>Anything unknown keeps the strict rule: no user origin, no shift.</summary>
         public static string Normalize(string value)
         {
             string text = (value ?? string.Empty).Trim();
-            return new[] { UserOriginOrDicomOrigin, Off }.FirstOrDefault(item => item.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? UserOrigin;
+            return new[] { UserOriginOrDicomOrigin, UserOriginOrMarker, Off }.FirstOrDefault(item => item.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? UserOrigin;
         }
+    }
+
+    /// <summary>A structure that marks the laser position, chosen by name in the site settings.</summary>
+    public sealed class CouchShiftMarker
+    {
+        public string Id { get; set; }
+        /// <summary>Center in DICOM patient coordinates, mm.</summary>
+        public double[] PositionMm { get; set; }
+        public string Reason { get; set; }
+
+        /// <summary>First listed name that fits exactly one structure; * stands for any text. Several hits are never resolved by guessing.</summary>
+        public static CouchShiftMarker Find(string names, IEnumerable<string> structureIds)
+        {
+            var list = (names ?? string.Empty).Split(new[] { ';', ',' }).Select(name => name.Trim()).Where(name => name.Length > 0).ToList();
+            if (list.Count == 0) return new CouchShiftMarker { Reason = "Kein Markername eingestellt; die Verschiebung wird nicht berechnet." };
+            foreach (string name in list)
+            {
+                string pattern = "^" + System.Text.RegularExpressions.Regex.Escape(name).Replace("\\*", ".*") + "$";
+                var hits = (structureIds ?? Enumerable.Empty<string>()).Where(id => id != null && System.Text.RegularExpressions.Regex.IsMatch(id, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)).ToList();
+                if (hits.Count == 1) return new CouchShiftMarker { Id = hits[0] };
+                if (hits.Count > 1) return new CouchShiftMarker { Reason = "Eingestellter Marker ist nicht eindeutig; die Verschiebung wird nicht berechnet." };
+            }
+            return new CouchShiftMarker { Reason = NotFound };
+        }
+        internal const string NotFound = "Eingestellter Marker fehlt im Struktursatz; die Verschiebung wird nicht berechnet.";
     }
 
     public static class CouchShiftCalculator
@@ -95,15 +136,17 @@ namespace ClearPlan.Core.Review
         }
 
         public static ReviewTreatmentSetup Build(string treatmentOrientation, string imageOrientation, bool hasUserOrigin, double[] userOriginMm, IEnumerable<CouchShiftField> fields,
-            string reference = null)
+            string reference = null, CouchShiftMarker marker = null)
         {
             reference = CouchShiftReference.Normalize(reference);
             bool hidden = reference == CouchShiftReference.Off, fromDicom = !hasUserOrigin && reference == CouchShiftReference.UserOriginOrDicomOrigin;
             if (fromDicom) userOriginMm = new double[] { 0, 0, 0 };
-            bool hasReference = !hidden && (hasUserOrigin || fromDicom);
+            bool useMarker = !hasUserOrigin && reference == CouchShiftReference.UserOriginOrMarker, fromMarker = useMarker && marker != null && marker.Id != null && Usable(marker.PositionMm);
+            if (fromMarker) userOriginMm = marker.PositionMm;
+            bool hasReference = !hidden && (hasUserOrigin || fromDicom || fromMarker);
             var setup = new ReviewTreatmentSetup
             {
-                TreatmentOrientation = treatmentOrientation, ImageOrientation = imageOrientation, HasUserOrigin = hasUserOrigin, FromDicomOrigin = fromDicom, ShiftHidden = hidden,
+                TreatmentOrientation = treatmentOrientation, ImageOrientation = imageOrientation, HasUserOrigin = hasUserOrigin, FromDicomOrigin = fromDicom, ReferenceMarkerId = fromMarker ? marker.Id : null, ShiftHidden = hidden,
                 UserOriginCm = hasUserOrigin && Usable(userOriginMm) ? userOriginMm.Select(value => Clean(value / 10.0)).ToArray() : null
             };
             var groups = new List<List<CouchShiftField>>();
@@ -124,6 +167,7 @@ namespace ClearPlan.Core.Review
                 });
             }
             setup.Reason = hidden ? "Tischverschiebung ist in den Einstellungen ausgeschaltet."
+                : useMarker && !fromMarker ? (marker == null ? null : marker.Reason) ?? (marker == null ? CouchShiftMarker.NotFound : "Eingestellter Marker hat keine lesbare Position; die Verschiebung wird nicht berechnet.")
                 : !hasReference ? "Benutzerursprung im CT nicht gesetzt; die Verschiebung wird nicht berechnet."
                 : treatmentOrientation == null || !Room.ContainsKey(treatmentOrientation) ? "Lagerung des Plans wird nicht unterstützt; die Verschiebung wird nicht berechnet."
                 : setup.Shifts.Count == 0 ? "Der Plan enthält keine Felder."
@@ -139,6 +183,10 @@ namespace ClearPlan.Core.Review
             bool atZero = setup.HasUserOrigin && setup.UserOriginCm != null && setup.UserOriginCm.All(value => Math.Abs(value) < 0.001);
             if (!setup.ShiftHidden) rows.Add(setup.FromDicomOrigin
                 ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Kein Benutzerursprung gesetzt. Die Tischverschiebung gilt laut Einstellung ab dem DICOM-Ursprung des CT.")
+                : setup.ReferenceMarkerId != null
+                ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Kein Benutzerursprung gesetzt. Die Tischverschiebung gilt laut Einstellung ab dem Marker im CT.", setup.ReferenceMarkerId)
+                : !setup.HasUserOrigin && setup.Reason != null && setup.Reason.Contains("Marker")
+                ? Check("user-origin", ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning, setup.Reason)
                 : !setup.HasUserOrigin
                 ? Check("user-origin", ReviewStatusCodes.Variation, ReviewSeverityCodes.Warning, "Benutzerursprung im CT ist nicht gesetzt. Ohne ihn gibt es keine Tischverschiebung.")
                 : atZero ? Check("user-origin", ReviewStatusCodes.Info, ReviewSeverityCodes.Info, "Benutzerursprung liegt genau im DICOM-Ursprung. Bitte prüfen, ob er auf die CT-Markierungen gesetzt wurde.")
@@ -155,8 +203,8 @@ namespace ClearPlan.Core.Review
         }
 
         private static bool Known(string orientation) { return orientation != null && Room.ContainsKey(orientation); }
-        private static ReviewCheckRow Check(string code, string status, string severity, string message)
-        { return new ReviewCheckRow { CheckCode = code, Category = "Setup", Status = status, Severity = severity, Unit = ReviewUnitCodes.Text, Message = message }; }
+        private static ReviewCheckRow Check(string code, string status, string severity, string message, string observed = null)
+        { return new ReviewCheckRow { CheckCode = code, Category = "Setup", Status = status, Severity = severity, Unit = ReviewUnitCodes.Text, Message = message, ObservedValue = observed }; }
         private static bool Usable(double[] point) { return point != null && point.Length == 3 && point.All(value => !double.IsNaN(value) && !double.IsInfinity(value)); }
         private static bool SamePoint(double[] a, double[] b)
         { return Usable(a) && Usable(b) ? a.Zip(b, (x, y) => Math.Abs(x - y)).All(distance => distance <= SameIsocenterMm) : !Usable(a) && !Usable(b); }
@@ -170,7 +218,15 @@ namespace ClearPlan.Core.Review
         {
             if (setup != null && setup.FromDicomOrigin)
                 return ReviewLanguage.Label("Vor Gebrauch prüfen: Kein Benutzerursprung gesetzt. Die Werte gelten ab dem DICOM-Ursprung des CT.", "Check before use: no user origin is set. The values start from the DICOM origin of the CT.");
+            if (setup != null && setup.ReferenceMarkerId != null)
+                return ReviewLanguage.Label("Vor Gebrauch prüfen: Kein Benutzerursprung gesetzt. Die Werte gelten ab dem Marker „" + setup.ReferenceMarkerId + "“ im CT.", "Check before use: no user origin is set. The values start from the marker \"" + setup.ReferenceMarkerId + "\" in the CT.");
             return ReviewLanguage.Label("Vor Gebrauch prüfen: Der Benutzerursprung muss auf den CT-Markierungen liegen.", "Check before use: the user origin must lie on the CT markers.");
+        }
+        /// <summary>The point the couch shift starts from.</summary>
+        public static string ReferenceName(ReviewTreatmentSetup setup)
+        {
+            return setup.ReferenceMarkerId != null ? ReviewLanguage.Label("Marker „" + setup.ReferenceMarkerId + "“", "marker \"" + setup.ReferenceMarkerId + "\"")
+                : setup.FromDicomOrigin ? ReviewLanguage.Label("DICOM-Ursprung", "DICOM origin") : ReviewLanguage.Label("Benutzerursprung", "user origin");
         }
         /// <summary>Why no shift is given; null when there is one.</summary>
         public static string Unavailable(ReviewTreatmentSetup setup)
@@ -178,6 +234,13 @@ namespace ClearPlan.Core.Review
             if (setup == null) return ReviewLanguage.Label("Tischverschiebung nicht verfügbar: Dieser Datenstand enthält keine Lagerungsdaten.", "Couch shift unavailable: this snapshot contains no positioning data.");
             if (setup.Status == ReviewStatusCodes.Available && setup.Shifts.Count > 0) return null;
             return ReviewLanguage.Label("Tischverschiebung nicht verfügbar. ", "Couch shift unavailable. ") + ReviewLanguage.Text(setup.Reason);
+        }
+        /// <summary>Isocenter as Eclipse prints it: user coordinates turn with the patient position, exactly against the couch movement.</summary>
+        public static string UserCoordinates(ReviewCouchShift shift)
+        {
+            if (shift == null || !shift.Available) return null;
+            Func<double, string> number = value => { double rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero); return (rounded == 0 ? 0 : rounded).ToString("0.00", CultureInfo.InvariantCulture).Replace("-", "−"); };
+            return "X " + number(-shift.LateralCm.Value) + " · Y " + number(shift.VerticalCm.Value) + " · Z " + number(-shift.LongitudinalCm.Value) + " cm";
         }
         public static int Sign(double value) { double rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero); return rounded > 0 ? 1 : rounded < 0 ? -1 : 0; }
         public static string Lateral(double value) { return Word(value, "Rechts", "Right", "Links", "Left"); }

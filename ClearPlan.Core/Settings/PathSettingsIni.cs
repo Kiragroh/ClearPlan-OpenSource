@@ -39,6 +39,8 @@ namespace ClearPlan.Core.Settings
                 value => settings.Paths.PrescriptionSyntaxJsonPath = value);
             Apply(values, "CouchShiftReference",
                 value => settings.Paths.CouchShiftReference = value);
+            Apply(values, "CouchShiftMarker",
+                value => settings.Paths.CouchShiftMarker = value);
             Apply(values, "FieldNamingRulesJsonPath",
                 value => settings.Paths.FieldNamingRulesJsonPath = value);
             Apply(values, "IsodoseDisplayJsonPath",
@@ -113,6 +115,7 @@ namespace ClearPlan.Core.Settings
             Append(builder, "LocalPlanRulesJsonPath", settings.Paths.LocalPlanRulesJsonPath);
             Append(builder, "PrescriptionSyntaxJsonPath", settings.Paths.PrescriptionSyntaxJsonPath);
             Append(builder, "CouchShiftReference", ClearPlan.Core.Review.CouchShiftReference.Normalize(settings.Paths.CouchShiftReference));
+            Append(builder, "CouchShiftMarker", settings.Paths.CouchShiftMarker);
             Append(builder, "FieldNamingRulesJsonPath", settings.Paths.FieldNamingRulesJsonPath);
             Append(builder, "IsodoseDisplayJsonPath", settings.Paths.IsodoseDisplayJsonPath);
             Append(builder, "RefDbJsonPath",

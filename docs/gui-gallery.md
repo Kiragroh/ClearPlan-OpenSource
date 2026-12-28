@@ -53,6 +53,13 @@ The table follows the structures selected on the right.
 
 ![Dose-volume histogram with structure list and statistics](images/gui/gui-dvh.png)
 
+## Setup fields
+
+The BEV / MLC page also shows the setup fields: the stored DRR with jaws, isocenter, and the reference
+point of the couch shift. [What the report prints](CLINICAL_GOALS_AND_COUCH_SHIFT.md#setup-fields-for-isocenter-verification).
+
+![Setup field with jaws, isocenter, and user origin](images/gui/gui-setup-field.png)
+
 ## CT views
 
 Three planes with contours and isodoses. The section shows the full CT, the isocenter, or a chosen

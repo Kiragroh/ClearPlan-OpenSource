@@ -258,6 +258,7 @@
     <Compile Include="Review\EsapiClinicalGoalBuilder.cs" />
     <Compile Include="Review\EsapiPrescriptionGoalBuilder.cs" />
     <Compile Include="Review\EsapiTreatmentSetupBuilder.cs" />
+    <Compile Include="Review\EsapiSetupFieldBuilder.cs" />
     <Compile Include="Review\EsapiTargetReviewBuilder.cs" />
     <Compile Include="Review\TargetContourContainment.cs" />
     <Compile Include="Review\EsapiWarningsBuilder.cs" />

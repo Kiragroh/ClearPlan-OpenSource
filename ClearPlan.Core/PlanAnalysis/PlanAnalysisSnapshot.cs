@@ -15,9 +15,12 @@ namespace ClearPlan.Core.PlanAnalysis
             var copy=JsonConvert.DeserializeObject<ReviewPlanAnalysis>(JsonConvert.SerializeObject(source));
             copy.NativePlanFingerprint=source.NativePlanFingerprint;
             for(int b=0;b<source.Beams.Count;b++) copy.Beams[b].NativeGeometryFingerprint=source.Beams[b].NativeGeometryFingerprint;
-            for(int b=0;b<source.Beams.Count;b++) for(int c=0;c<source.Beams[b].ControlPoints.Count;c++)
+            var sourceFields=source.Beams.Concat(source.SetupFields ?? new List<ReviewBeamAnalysis>()).ToList();
+            var copyFields=copy.Beams.Concat(copy.SetupFields ?? new List<ReviewBeamAnalysis>()).ToList();
+            for(int b=0;b<sourceFields.Count;b++) for(int c=0;c<sourceFields[b].ControlPoints.Count;c++)
             {
-                var from=source.Beams[b].ControlPoints[c]; var to=copy.Beams[b].ControlPoints[c];
+                var from=sourceFields[b].ControlPoints[c]; var to=copyFields[b].ControlPoints[c];
+                to.ReferencePointName=from.ReferencePointName; to.ReferencePointMm=from.ReferencePointMm==null ? null : new BeamPoint(from.ReferencePointMm.X,from.ReferencePointMm.Y);
                 to.IsocenterMm=from.IsocenterMm==null ? null : (double[])from.IsocenterMm.Clone();
                 if (from.BevImage != null)
                 {

@@ -149,6 +149,20 @@ namespace ClearPlan.Rendering
         public static byte[] RenderReport(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width = 1500, int height = 1000, bool compactStatus = false, string displayMode = "drr", string[] targetIds = null)
         { return RenderCore(beam, cp, image, synthetic, width, height, compactStatus, false, displayMode, targetIds); }
 
+        /// <summary>Square picture of a setup field for the report: stored DRR, jaws, isocenter and user origin, without the information rail.</summary>
+        public static byte[] RenderSetupField(ReviewBeamAnalysis field, bool synthetic)
+        {
+            var cp = field.ControlPoints[0];
+            using (var stream = new MemoryStream(RenderCore(field, cp, cp.BevImage, synthetic, 1800, 1200, true, false, "drr", null)))
+            using (var full = new Bitmap(stream))
+            using (var square = full.Clone(new Rectangle(54, 58, 1092, 1092), PixelFormat.Format24bppRgb))
+            using (var result = new MemoryStream())
+            {
+                square.Save(result, ImageFormat.Png);
+                return result.ToArray();
+            }
+        }
+
         /// <summary>Native GUI BEV: compact status and the tight opening/jaw frame. Reports use Render.</summary>
         /// <param name="displayMode">GUI layer mode: "drr+ptv" (both), "drr" (DRR + MLC), "ptv" (PTV projection + MLC) or "mlc" (MLC only).</param>
         public static byte[] RenderGui(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, bool compactStatus, string displayMode = "drr", string[] targetIds = null)
@@ -217,7 +231,7 @@ namespace ClearPlan.Rendering
         private static byte[] RenderCore(ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, bool synthetic, int width, int height, bool compactStatus, bool fitToAperture, string displayMode = "drr", string[] targetIds = null)
         {
             bool drawImage = ShowsImage(displayMode);
-            bool drawTarget = displayMode == "ptv" || displayMode == "drr+ptv";
+            bool setup = beam != null && beam.IsSetupField, drawTarget = !setup && (displayMode == "ptv" || displayMode == "drr+ptv");
             var projections = drawTarget ? ResolveTargets(cp, targetIds) : new List<ProjectedTarget>();
             if (width < 640 || height < 400 || width > 6000 || height > 4000 || (long)width * height > 18000000)
                 throw new ArgumentOutOfRangeException("width", "BEV output must be 640..6000 by 400..4000 pixels, at most 18 megapixels.");
@@ -279,13 +293,15 @@ namespace ClearPlan.Rendering
                     OverlayLabel(graphics, targetDrawn ? "Lilac: PTV projection (display only)" : "PTV projection unavailable for this control point",
                         new RectangleF(436, 73, 500, 34), TargetProjectionColor, 21);
                 DrawRuler(graphics, extent);
+                if (cp != null) DrawReferencePoint(graphics, cp.ReferencePointMm, cp.ReferencePointName, extent, state.DisplayRotationDegrees);
                 graphics.Restore(clipping);
                 using (var pen = new Pen(Color.FromArgb(104, 121, 136), 1)) graphics.DrawRectangle(pen, Viewport.X, Viewport.Y, Viewport.Width, Viewport.Height);
 
                 // The native viewer exposes diagnostics in its accessible status control.
                 // Reports keep the full in-image notice by default.
                 if (drawImage && !state.ImageAvailable && !compactStatus) DrawUnavailable(graphics, state.ImageMessage);
-                if (state.GeometryAvailable) DrawApertureLegend(graphics, cp.Aperture, state);
+                if (setup) { if (state.PhysicalJawsVisible) OverlayLabel(graphics, "Solid yellow: jaws", new RectangleF(68, 874, 680, 34), JawColor, 22); }
+                else if (state.GeometryAvailable) DrawApertureLegend(graphics, cp.Aperture, state);
                 if (state.PhysicalJawsVisible) DrawJawLabelsWithReserve(graphics, cp.Aperture.Jaws, extent, state.DisplayRotationDegrees, fitToAperture ? 182f : 80f);
                 if (!state.GeometryAvailable)
                     OverlayLabel(graphics, "MLC / jaw geometry unavailable", new RectangleF(68, 73, 420, 40), Amber, 23);
@@ -555,6 +571,21 @@ namespace ClearPlan.Rendering
             OverlayLabel(g, "Ticks: 1 cm", new RectangleF(Viewport.Right-175,Viewport.Top+16,157,30),Color.White,20);
         }
 
+        private static readonly Color OriginColor = Color.FromArgb(64, 240, 255);
+        /// <summary>Reference point of the couch shift; outside the picture it is left out.</summary>
+        private static void DrawReferencePoint(Graphics g, BeamPoint origin, string name, double extent, double rotationDegrees)
+        {
+            if (origin == null || !Physical(origin.X) || !Physical(origin.Y)) return;
+            PointF point = RotatePoint(Map(origin.X, origin.Y, extent), rotationDegrees);
+            if (!Viewport.Contains(point)) return;
+            using (var pen = new Pen(OriginColor, 3f))
+            {
+                g.DrawLine(pen, point.X - 15, point.Y - 15, point.X + 15, point.Y + 15);
+                g.DrawLine(pen, point.X - 15, point.Y + 15, point.X + 15, point.Y - 15);
+            }
+            OverlayLabel(g, name ?? "User origin", new RectangleF(Math.Min(point.X + 18, Viewport.Right - 132), Math.Max(Viewport.Top + 4, Math.Min(point.Y + 6, Viewport.Bottom - 34)), 128, 30), OriginColor, 21);
+        }
+
         private static void DrawJawLabels(Graphics g, ApertureRectangle jaws, double extent, double rotationDegrees)
         { DrawJawLabelsWithReserve(g, jaws, extent, rotationDegrees, 80f); }
 
@@ -722,12 +753,12 @@ namespace ClearPlan.Rendering
 
         private static void DrawInformation(Graphics g, ReviewBeamAnalysis beam, ReviewControlPointSample cp, BeamEyeViewImage image, BeamEyeViewRenderState state, bool compactStatus, bool showImage)
         {
-            const float x = 1030, w = 440;
+            const float x = 1030, w = 440; bool setup = beam != null && beam.IsSetupField;
             string beamId = beam == null ? "No beam selected" : Clean(beam.BeamId, "Unnamed beam", 60);
             Text(g, beamId, new RectangleF(x, 26, w, 46), 34, Ink, true);
             // Missing CP0 is not permission to relabel a later aperture as the field start.
             var first = beam == null || beam.ControlPoints == null ? null : beam.ControlPoints.FirstOrDefault(p => p != null && p.Index == 0);
-            string selected = cp == null ? "Control point unavailable" : (cp.Index == 0 ? "Field start" : "Selected control point") + " · CP " + cp.Index.ToString(CultureInfo.InvariantCulture);
+            string selected = setup ? "Setup field" : cp == null ? "Control point unavailable" : (cp.Index == 0 ? "Field start" : "Selected control point") + " · CP " + cp.Index.ToString(CultureInfo.InvariantCulture);
             if (!state.Synthetic && beam != null && beam.BeamNumber.HasValue) selected += " · Beam #" + beam.BeamNumber.Value.ToString(CultureInfo.InvariantCulture);
             Text(g, selected, new RectangleF(x, 81, w, 32), 23, Teal, true);
             Rule(g, 123);
@@ -740,6 +771,13 @@ namespace ClearPlan.Rendering
                 var layout = state.FixedBoundsVisible ? "Fixed " + FieldSize(cp.Aperture.FixedBoundingBox) :
                     state.PhysicalJawsVisible ? "Physical jaws" : "Jawless";
                 Text(g, Clean(beam.MlcModel, "2 layers", 21) + " · " + layout, new RectangleF(x, 330, w, 28), 19, Muted);
+            }
+            else if (setup)
+            {
+                Text(g, "Setup field for isocenter verification", new RectangleF(x, 175, w, 43), 22, Muted);
+                Row(g, "Energy", beam.EnergyDisplay, 228);
+                Row(g, "SSD", Value(beam.SsdMm / 10, "0.0", " cm"), 260);
+                Row(g, "Field size", state.PhysicalJawsVisible ? FieldSize(cp.Aperture.Jaws) : null, 292);
             }
             else
             {
@@ -754,6 +792,7 @@ namespace ClearPlan.Rendering
             AngleRow(g, "Gantry", cp == null ? (double?)null : cp.GantryAngleDegrees, first == null ? (double?)null : first.GantryAngleDegrees, 408);
             AngleRow(g, "Collimator", cp == null ? (double?)null : cp.CollimatorAngleDegrees, first == null ? (double?)null : first.CollimatorAngleDegrees, 440);
             AngleRow(g, "Couch", cp == null ? (double?)null : cp.PatientSupportAngleDegrees, first == null ? (double?)null : first.PatientSupportAngleDegrees, 472);
+            if (setup) { DrawOrientation(g, cp, state); return; }
             bool estimate = beam != null && beam.DoseRateEstimateStatus == "Estimated" && cp != null && !cp.PlannedDoseRateMuPerMin.HasValue;
             if (estimate)
                 Row(g, "Est. rate", cp.Index == 0 ? "Start · no segment" :

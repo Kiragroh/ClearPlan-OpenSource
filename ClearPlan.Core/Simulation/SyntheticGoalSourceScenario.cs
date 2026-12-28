@@ -42,10 +42,13 @@ namespace ClearPlan.Core.Simulation
                 Measure = (structure, goal) => PrescriptionGoalMeasure.Evaluate(goal, dose[structure])
             }));
 
-            snapshot.TreatmentSetup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, new double[] { 10, -20, 30 },
-                snapshot.PlanAnalysis.Beams.Select(beam => new CouchShiftField { Id = beam.BeamId, IsocenterMm = new double[] { 30, -70, 60 } }));
+            double[] isocenter = { 30, -70, 60 }, origin = { 10, -20, 30 };
+            snapshot.PlanAnalysis.SetupFields = SyntheticSetupFieldFactory.Create(isocenter, origin, snapshot.PlanAnalysis.Beams[0].MachineId);
+            snapshot.TreatmentSetup = CouchShiftCalculator.Build("HeadFirstSupine", "HeadFirstSupine", true, origin, snapshot.PlanAnalysis.SetupFields.Concat(snapshot.PlanAnalysis.Beams)
+                .Select(beam => new CouchShiftField { Id = beam.BeamId, IsSetupField = beam.IsSetupField, IsocenterMm = isocenter }));
             snapshot.TreatmentSetup.CourseId = "C1"; snapshot.TreatmentSetup.ImageId = "CT_1";
             snapshot.TreatmentSetup.PrescriptionName = "HN 30 x 2 Gy"; snapshot.TreatmentSetup.ApprovalStatus = "PlanningApproved";
+            snapshot.TreatmentSetup.CalculationModel = "Analytical example"; snapshot.TreatmentSetup.DoseGridMm = 2.5; snapshot.TreatmentSetup.StructureSetId = "STR_1";
             snapshot.PlanCheckRows.AddRange(CouchShiftCalculator.Checks(snapshot.TreatmentSetup));
             return snapshot;
         }

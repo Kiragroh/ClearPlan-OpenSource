@@ -842,7 +842,7 @@ namespace ClearPlan
             if (planSum == null) return;
             // Target layers are chosen per plan automatically; all other report options apply to every chapter.
             planSum.ApplyTo(document, chapter => {
-                chapter.IncludeBeamEyeViews = document.IncludeBeamEyeViews; chapter.SoftwareVersion = document.SoftwareVersion;
+                chapter.IncludeBeamEyeViews = document.IncludeBeamEyeViews; chapter.IncludeSetupFields = document.IncludeSetupFields; chapter.SoftwareVersion = document.SoftwareVersion;
                 chapter.BevDisplayMode = document.BevDisplayMode; chapter.HideUnmatched = document.HideUnmatched;
                 // Goal IDs repeat between plans: a chapter follows the source switches, never a decision about one goal of the sum.
                 chapter.GoalSelection = new ClearPlan.Core.Review.ReviewGoalSelection(document.GoalSelection.ToDefaults()); chapter.PageLayout = document.PageLayout; chapter.HiddenStructureIds = document.HiddenStructureIds.ToList();
@@ -852,6 +852,7 @@ namespace ClearPlan
         private static void ApplyReportOptions(ReviewReportDocument document, ReviewWorkspaceViewModel workspace)
         {
             document.IncludeBeamEyeViews = workspace.IncludeBeamEyeViews;
+            document.IncludeSetupFields = workspace.IncludeSetupFields;
             document.SoftwareVersion = ClearPlan.Reporting.ReviewReportDocument.LocalBuildLabel;
             document.BevDisplayMode = workspace.Analysis.BevDisplayMode;
             document.BevTargetIds = workspace.Analysis.BevTargetIds;

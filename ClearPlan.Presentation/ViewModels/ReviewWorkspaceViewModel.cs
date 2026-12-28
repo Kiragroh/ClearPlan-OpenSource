@@ -21,6 +21,7 @@ namespace ClearPlan.Presentation.ViewModels
         private bool updatingDvhSelections;
         private bool hideUnmatched = true;
         private bool includeBeamEyeViews = true;
+        private bool includeSetupFields = true;
         private bool ariaEnabled, ariaBusy;
         private string ariaStatus = "ARIA-Upload ist nicht eingerichtet. Pfad unter Einstellungen hinterlegen.";
         private readonly Dictionary<string, bool> structureVisibility = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -458,6 +459,12 @@ namespace ClearPlan.Presentation.ViewModels
             get { return includeBeamEyeViews; }
             set { includeBeamEyeViews = value; OnPropertyChanged("IncludeBeamEyeViews"); }
         }
+        /// <summary>Report page with the stored setup images.</summary>
+        public bool IncludeSetupFields
+        {
+            get { return includeSetupFields; }
+            set { includeSetupFields = value; OnPropertyChanged("IncludeSetupFields"); }
+        }
         /// <summary>Goal sources and single goals taken or ignored for this plan.</summary>
         public GoalSelectionViewModel Goals { get; private set; }
         public CouchShiftViewModel CouchShift { get; private set; }
@@ -520,6 +527,7 @@ namespace ClearPlan.Presentation.ViewModels
             HideUnmatched = previous.HideUnmatched;
             Goals.Restore(previous.Goals.Selection);
             IncludeBeamEyeViews = previous.IncludeBeamEyeViews;
+            IncludeSetupFields = previous.IncludeSetupFields;
             foreach (var pair in previous.structureVisibility) SetStructureVisibility(pair.Key, pair.Value);
             PlanImages.ShowStructures = previous.PlanImages.ShowStructures;
             PlanImages.ShowDose = previous.PlanImages.ShowDose;

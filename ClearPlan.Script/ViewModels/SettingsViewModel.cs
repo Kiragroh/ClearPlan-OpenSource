@@ -39,6 +39,7 @@ namespace ClearPlan
         public string LocalPlanRulesJsonPath { get; set; }
         public string PrescriptionSyntaxJsonPath { get; set; }
         public string CouchShiftReference { get; set; }
+        public string CouchShiftMarker { get; set; }
         public List<KeyValuePair<string, string>> CouchShiftReferences
         {
             get
@@ -47,6 +48,7 @@ namespace ClearPlan
                 {
                     new KeyValuePair<string, string>(ClearPlan.Core.Review.CouchShiftReference.UserOrigin, ReviewLanguage.Label("nur mit gesetztem Benutzerursprung", "only with a user origin that is set")),
                     new KeyValuePair<string, string>(ClearPlan.Core.Review.CouchShiftReference.UserOriginOrDicomOrigin, ReviewLanguage.Label("sonst ab DICOM-Ursprung des CT", "otherwise from the DICOM origin of the CT")),
+                    new KeyValuePair<string, string>(ClearPlan.Core.Review.CouchShiftReference.UserOriginOrMarker, ReviewLanguage.Label("sonst ab Marker im CT", "otherwise from a marker in the CT")),
                     new KeyValuePair<string, string>(ClearPlan.Core.Review.CouchShiftReference.Off, ReviewLanguage.Label("nicht anzeigen", "do not show"))
                 };
             }
@@ -165,6 +167,7 @@ namespace ClearPlan
                 LocalPlanRulesJsonPath = settings.Paths.LocalPlanRulesJsonPath,
                 PrescriptionSyntaxJsonPath = settings.Paths.PrescriptionSyntaxJsonPath,
                 CouchShiftReference = ClearPlan.Core.Review.CouchShiftReference.Normalize(settings.Paths.CouchShiftReference),
+                CouchShiftMarker = settings.Paths.CouchShiftMarker,
                 FieldNamingRulesJsonPath = settings.Paths.FieldNamingRulesJsonPath,
                 IsodoseDisplayJsonPath = settings.Paths.IsodoseDisplayJsonPath,
                 ConfigurationDirectory = settings.Paths.ConfigurationDirectory,
@@ -217,6 +220,7 @@ namespace ClearPlan
             settings.Paths.LocalPlanRulesJsonPath = LocalPlanRulesJsonPath ?? string.Empty;
             settings.Paths.PrescriptionSyntaxJsonPath = PrescriptionSyntaxJsonPath ?? string.Empty;
             settings.Paths.CouchShiftReference = ClearPlan.Core.Review.CouchShiftReference.Normalize(CouchShiftReference);
+            settings.Paths.CouchShiftMarker = CouchShiftMarker;
             settings.Paths.FieldNamingRulesJsonPath = FieldNamingRulesJsonPath ?? string.Empty;
             settings.Paths.IsodoseDisplayJsonPath = IsodoseDisplayJsonPath ?? string.Empty;
             settings.Paths.ConfigurationDirectory = ConfigurationDirectory ?? "Configuration";

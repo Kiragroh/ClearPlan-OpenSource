@@ -46,6 +46,9 @@ namespace ClearPlan.Core.PlanAnalysis
         public List<ReviewTargetQuality> TargetQuality { get; set; }
         public string TargetQualityNote { get; set; }
         public List<string> Warnings { get; set; }
+        /// <summary>Setup fields of the plan: listed and shown for the isocenter verification, never part of a plan metric.</summary>
+        public List<ReviewBeamAnalysis> SetupFields { get; set; } = new List<ReviewBeamAnalysis>();
+        public bool ShouldSerializeSetupFields() { return SetupFields != null && SetupFields.Count > 0; }
     }
 
     public sealed class ReviewPamTargetCandidate
@@ -66,6 +69,10 @@ namespace ClearPlan.Core.PlanAnalysis
         }
 
         public string BeamId { get; set; }
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)] public bool IsSetupField { get; set; }
+        /// <summary>Source-to-skin distance at field start.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public double? SsdMm { get; set; }
+        [JsonIgnore] public string SelectionLabel { get { return IsSetupField ? BeamId + " · Setup" : BeamId; } }
         public int? BeamNumber { get; set; }
         public string MachineId { get; set; }
         public string MachineModelName { get; set; }
@@ -152,6 +159,11 @@ namespace ClearPlan.Core.PlanAnalysis
         public List<ApertureRectangle> TargetProjectionStrips { get; set; }
         [JsonIgnore]
         public double[] IsocenterMm { get; set; }
+        /// <summary>Reference point of the couch shift (user origin, DICOM origin or marker) in the isocenter plane of this field, beam-limiting-device mm.</summary>
+        [JsonIgnore]
+        public BeamPoint ReferencePointMm { get; set; }
+        [JsonIgnore]
+        public string ReferencePointName { get; set; }
         [JsonIgnore]
         public BeamEyeViewImage BevImage { get; set; }
     }

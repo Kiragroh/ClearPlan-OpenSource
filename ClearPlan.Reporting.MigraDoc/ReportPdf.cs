@@ -400,6 +400,7 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private void AddFieldsAndCollision(Section section, ReviewReportDocument data)
         {
+            AddSetupFieldImages(section, data);
             AddFieldReviewsWithNames(section, data.PlanAnalysis, data.Synthetic, data.IncludeBeamEyeViews, data.FieldRows, data.BevDisplayMode, data.BevTargetIds,
                 data.ScenarioId == Core.Simulation.SandboxSnapshotFile.ScenarioIdValue);
             if (data.CollisionBeams != null && data.CollisionBeams.Count > 0) AddCollisionSweeps(section, data.CollisionBeams);
