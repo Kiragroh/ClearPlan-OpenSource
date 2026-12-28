@@ -199,16 +199,19 @@ namespace ClearPlan.Core.Tests
                 {
                     var scene = Arc(180, 40, 0, 335, "TrueBeamHeadSource", 415); byte[] picture; var beam = RateBeam(scene); var view = DrawScene(scene, "rate_" + language, out picture, beam);
                     string legend = ((TextBlock)view.FindName("ModulationLegend")).Text;
-                    TestAssert.Equal(language == "de" ? "Säulen außen: Dosisrate (geschätzt) · 0–600 MU/min" : "Outer bars: dose rate (estimated) · 0–600 MU/min", legend);
-                    TestAssert.True(Texts((Canvas)view.FindName("HeadOverlay")).Contains("600 MU/min"), "The highest value is named at the scale.");
+                    TestAssert.Equal(language == "de" ? "Band außen: Dosisrate (geschätzt) · dunkel 0 bis hell 600 MU/min" : "Outer band: dose rate (estimated) · dark 0 to bright 600 MU/min", legend);
+                    TestAssert.False(Texts((Canvas)view.FindName("HeadOverlay")).Any(text => text.Contains("MU/min")), "The value stands in the legend only.");
                     var overlay = (Canvas)view.FindName("HeadOverlay"); var legendTop = ((System.Windows.FrameworkElement)view.FindName("SceneLegend")).TranslatePoint(new System.Windows.Point(), overlay).Y;
                     foreach (var label in overlay.Children.OfType<Border>()) TestAssert.True(Canvas.GetTop(label) + label.DesiredSize.Height <= legendTop + 0.5, "No label covers the legend: " + ((TextBlock)label.Child).Text);
-                    // The bars start outside every contour, and the height follows the rate.
-                    var bars = Bars(view); TestAssert.Equal(beam.ControlPoints.Count(p => p.EstimatedDoseRateMuPerMin > 0), bars.Count, "One bar per interval with dose.");
-                    var inner = bars.Select(b => b.Positions.Min(p => ((Vector3D)p).Length)).ToList(); var height = bars.Select((b, i) => b.Positions.Max(p => ((Vector3D)p).Length) - inner[i]).ToList();
-                    TestAssert.True(inner.Min() > Math.Sqrt(420 * 420 + 370 * 370), "Outside the contours: " + inner.Min());
-                    var rates = beam.ControlPoints.Where(p => p.EstimatedDoseRateMuPerMin > 0).Select(p => p.EstimatedDoseRateMuPerMin.Value).ToList();
-                    for (int i = 0; i < bars.Count; i++) Near(rates[i] / 600, height[i] / height.Max(), 0.02, "Bar " + i);
+                    // One narrow band of constant width outside every contour; only its brightness follows the rate.
+                    var bars = Bars(view); TestAssert.Equal(beam.ControlPoints.Count - 1, bars.Count, "The band has no gaps, beam off is dark.");
+                    foreach (var bar in bars)
+                    {
+                        var radii = ((MeshGeometry3D)bar.Geometry).Positions.Select(p => ((Vector3D)p).Length).ToList();
+                        TestAssert.True(radii.Min() > Math.Sqrt(420 * 420 + 370 * 370), "Outside the contours: " + radii.Min()); Near(40, radii.Max() - radii.Min(), 0.5, "Width");
+                    }
+                    var bright = bars.Select(Brightness).ToList(); double dark = bright.Min(), light = bright.Max();
+                    for (int i = 0; i < bars.Count; i++) Near(beam.ControlPoints[i + 1].EstimatedDoseRateMuPerMin.Value / 600, (bright[i] - dark) / (light - dark), 0.02, "Interval " + i);
                     TestAssert.Equal(29, ((Canvas)view.FindName("HeadOverlay")).Children.OfType<System.Windows.Shapes.Polygon>().Count(p => (string)p.Tag == "contour"), "The contours stay.");
                 }
             byte[] more; var full = Arc(181, 179, 0); DrawScene(full, "rate_voll", out more, RateBeam(full)); var turned = Arc(180, 20, 330, 335); DrawScene(turned, "rate_T330", out more, RateBeam(turned));
@@ -216,17 +219,21 @@ namespace ClearPlan.Core.Tests
             using (ReviewLanguage.Scope("de"))
             {
                 var scene = Arc(180, 40, 0); var beam = RateBeam(scene); beam.DoseRateEstimateStatus = "Unavailable"; var view = DrawScene(scene, "rate_ohne", out more, beam);
-                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Säulen außen: MU je Grad Gantrydrehung · 0–"), ((TextBlock)view.FindName("ModulationLegend")).Text); TestAssert.True(Bars(view).Count > 0);
+                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Band außen: MU je Grad Gantrydrehung · dunkel 0 bis hell "), ((TextBlock)view.FindName("ModulationLegend")).Text); TestAssert.True(Bars(view).Count > 0);
                 // The ring picture is unchanged.
                 scene = Arc(180, 40, 0, 0, "HalcyonBoreSource"); view = DrawScene(scene, "rate_ring", out more, RateBeam(scene));
                 TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Radiale Striche: MU je Grad"), "Ring"); TestAssert.Equal(0, Bars(view).Count);
             }
         }
 
-        private static List<MeshGeometry3D> Bars(CollisionView view)
+        private static double Brightness(GeometryModel3D bar)
+        {
+            var color = ((System.Windows.Media.SolidColorBrush)((MaterialGroup)bar.Material).Children.OfType<EmissiveMaterial>().Single().Brush).Color; return color.R + color.G + color.B;
+        }
+        private static List<GeometryModel3D> Bars(CollisionView view)
         {
             var content = (Model3DGroup)((ModelVisual3D)((Viewport3D)view.FindName("SceneViewport")).Children[0]).Content;
-            return content.Children.OfType<Model3DGroup>().SelectMany(g => g.Children.OfType<GeometryModel3D>()).Select(g => (MeshGeometry3D)g.Geometry).ToList();
+            return content.Children.OfType<Model3DGroup>().SelectMany(g => g.Children.OfType<GeometryModel3D>()).ToList();
         }
         /// <summary>A field with dose rates from 0 to 600 MU/min along the poses of the scene.</summary>
         private static ReviewBeamAnalysis RateBeam(CollisionScene scene)
