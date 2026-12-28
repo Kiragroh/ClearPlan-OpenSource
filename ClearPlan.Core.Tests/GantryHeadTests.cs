@@ -124,10 +124,79 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(System.Windows.Visibility.Collapsed, ((TextBlock)view.FindName("HeadLegend")).Visibility);
         }
 
-        private static CollisionView Draw(string kind, double angle, out byte[] picture)
+        public static void ArmIsAClosedBodyBehindTheHead()
+        {
+            var iso = new Point3D(1, 2, 3); var up = new Vector3D(0, -1, 0);
+            var mesh = (MeshGeometry3D)Static("GantryArm").Invoke(null, new object[] { iso, up, Reach });
+            double volume = 0;
+            for (int i = 0; i < mesh.TriangleIndices.Count; i += 3)
+                volume += Vector3D.DotProduct(Local(mesh, i), Vector3D.CrossProduct(Local(mesh, i + 1), Local(mesh, i + 2))) / 6;
+            TestAssert.True(volume > 0, "Faces look outward, so that only one translucent layer is drawn.");
+            foreach (var p in mesh.Positions)
+            {
+                double radial = Vector3D.DotProduct(p - iso, up);
+                TestAssert.True(radial >= Reach - 0.001 || p.Z - iso.Z >= 700, "The schematic arm never enters the space between head and patient: " + p);
+            }
+        }
+
+        public static void PictureShowsTheArmOnlyWithARotatedCouch()
+        {
+            foreach (string language in new[] { "de", "en" })
+                using (ReviewLanguage.Scope(language))
+                {
+                    byte[] picture; var view = Draw("TrueBeamHeadSource", 30, out picture, 60);
+                    var legend = (TextBlock)view.FindName("ArmLegend"); TestAssert.NotNull(legend);
+                    TestAssert.Equal(System.Windows.Visibility.Visible, legend.Visibility);
+                    TestAssert.Equal(language == "de" ? "Arm: Schema, nicht gerechnet" : "Arm: schematic, not calculated", legend.Text);
+                    TestAssert.True(Texts((Canvas)view.FindName("HeadOverlay")).Contains("Arm"));
+                    using (var pixels = new Bitmap(new MemoryStream(picture)))
+                    {
+                        int body = 0, all = 0;
+                        for (int y = 0; y < pixels.Height; y += 4) for (int x = 0; x < pixels.Width; x += 4)
+                        { var c = pixels.GetPixel(x, y); all++; if (c.G > c.R * 1.25 && c.B > c.R * 1.2 && c.G > 80) body++; }
+                        TestAssert.True(body > all * 0.02, "The patient stays visible: " + 100.0 * body / all + " %");
+                    }
+                    view = Draw("TrueBeamHeadSource", 30, out picture);
+                    TestAssert.Equal(System.Windows.Visibility.Collapsed, ((TextBlock)view.FindName("ArmLegend")).Visibility, "No arm without couch rotation.");
+                    TestAssert.False(Texts((Canvas)view.FindName("HeadOverlay")).Contains("Arm"));
+                    view = Draw("HalcyonBoreSource", 30, out picture, 60);
+                    TestAssert.Equal(System.Windows.Visibility.Collapsed, ((TextBlock)view.FindName("ArmLegend")).Visibility, "A ring has no arm.");
+                }
+            byte[] more;
+            foreach (var pose in new[] { Tuple.Create(330.0, 90.0), Tuple.Create(210.0, 315.0), Tuple.Create(0.0, 270.0), Tuple.Create(150.0, 20.0), Tuple.Create(270.0, 340.0) })
+            {
+                var overlay = (Canvas)Draw("TrueBeamHeadSource", pose.Item1, out more, pose.Item2).FindName("HeadOverlay");
+                var boxes = overlay.Children.OfType<Border>().Select(b => new System.Windows.Rect(Canvas.GetLeft(b), Canvas.GetTop(b), b.ActualWidth, b.ActualHeight)).ToList();
+                for (int i = 0; i < boxes.Count; i++) for (int j = 0; j < i; j++)
+                    TestAssert.False(boxes[i].IntersectsWith(boxes[j]), "Labels do not cover each other at gantry " + pose.Item1 + ", couch " + pose.Item2);
+            }
+        }
+
+        public static void ReportNamesTheArmAsNotCalculated()
+        {
+            foreach (string language in new[] { "de", "en" })
+                using (ReviewLanguage.Scope(language))
+                {
+                    string expected = language == "de" ? "Gantry-Arm nicht mitgerechnet" : "Gantry arm not included";
+                    var beam = new ClearPlan.Core.Review.CollisionReportBeam { HeadModelOnly = true, Rows = new List<ClearPlan.Core.Review.CollisionReportRow> { new ClearPlan.Core.Review.CollisionReportRow { CouchDegrees = 360 } } };
+                    TestAssert.False(beam.ScopeNote.Contains(expected), "Couch at 0°.");
+                    beam.Rows[0].CouchDegrees = 45; TestAssert.True(beam.ScopeNote.Contains(expected), beam.ScopeNote);
+                    beam.HeadModelOnly = false; TestAssert.False(beam.ScopeNote.Contains(expected), "Ring machine.");
+                    foreach (string kind in new[] { "TrueBeamHeadSource", "HalcyonBoreSource" })
+                    {
+                        var snapshot = SyntheticScenarioFactory.Create("baseline-pass"); snapshot.Synthetic = false;
+                        var scene = Scene(kind, 30, 60); scene.PlanKey = snapshot.ActivePlanKey;
+                        var model = new CollisionViewModel(snapshot); model.SetScene(scene, null, CollisionSweep.Evaluate(scene, CancellationToken.None)); model.IncludeInReport = true;
+                        CollisionView.CaptureReportSweep(model);
+                        TestAssert.Equal(kind == "TrueBeamHeadSource", snapshot.CollisionBeams.Single().ScopeNote.Contains(expected), kind);
+                    }
+                }
+        }
+
+        private static CollisionView Draw(string kind, double angle, out byte[] picture, double couch = 0)
         {
             var snapshot = SyntheticScenarioFactory.Create("baseline-pass"); snapshot.Synthetic = false; // native-mode contract, synthetic surfaces
-            var scene = Scene(kind, angle); scene.PlanKey = snapshot.ActivePlanKey;
+            var scene = Scene(kind, angle, couch); scene.PlanKey = snapshot.ActivePlanKey;
             var model = new CollisionViewModel(snapshot); model.SetScene(scene, null, CollisionSweep.Evaluate(scene, CancellationToken.None));
             model.IncludeInReport = true;
             var view = new CollisionView { DataContext = model };
@@ -137,19 +206,19 @@ namespace ClearPlan.Core.Tests
             typeof(CollisionView).GetMethod("DrawScene", flags).Invoke(view, null); view.UpdateLayout();
             picture = model.IllustrationPng; TestAssert.NotNull(picture);
             string folder = Environment.GetEnvironmentVariable("CLEARPLAN_TEST_PICTURES");
-            if (!string.IsNullOrEmpty(folder)) File.WriteAllBytes(Path.Combine(folder, kind + "_" + angle + "_" + ReviewLanguage.Code + ".png"), picture);
+            if (!string.IsNullOrEmpty(folder)) File.WriteAllBytes(Path.Combine(folder, kind + "_" + angle + (couch == 0 ? "" : "_T" + couch) + "_" + ReviewLanguage.Code + ".png"), picture);
             return view;
         }
 
-        internal static CollisionScene Scene(string kind, double angle)
+        internal static CollisionScene Scene(string kind, double angle, double couch = 0)
         {
             var scene = SyntheticCollisionFactory.Create("plan"); scene.Synthetic = false; scene.Profile = null; scene.NativeMachineId = "TEST";
             scene.PatientPosition = "HFS"; scene.NominalCoordinatesSupported = true; scene.SupportedCoordinates = true;
             // Fine triangles as in a real structure set: the reported lower bound then equals the drawn distance closely.
             foreach (var surface in scene.Surfaces) surface.Mesh = Refine(surface.Mesh, surface.Role == "Support" ? 6 : 2);
-            double a = angle * Math.PI / 180;
-            scene.Poses = new List<CollisionPose> { new CollisionPose { BeamId = "Field 1", GantryDegrees = angle, Isocenter = new BeamPoint3D(0, 0, 0),
-                Source = new BeamPoint3D(1000 * Math.Sin(a), -1000 * Math.Cos(a), 0) } };
+            double a = angle * Math.PI / 180, t = couch * Math.PI / 180;
+            scene.Poses = new List<CollisionPose> { new CollisionPose { BeamId = "Field 1", GantryDegrees = angle, PatientSupportAngleDegrees = couch, Isocenter = new BeamPoint3D(0, 0, 0),
+                Source = new BeamPoint3D(1000 * Math.Sin(a) * Math.Cos(t), -1000 * Math.Cos(a), -1000 * Math.Sin(a) * Math.Sin(t)) } };
             scene.SourceModel = new SourceCollisionModel { ModelId = "test", Kind = kind };
             if (kind == "TrueBeamHeadSource")
             {

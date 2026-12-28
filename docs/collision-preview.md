@@ -38,7 +38,10 @@ written back to the TPS.
    configured model; it is not a measured housing. The line joins the closest
    sampled surface point and the head, the value is the conservative lower
    bound from the table. The head color can be changed under
-   **Settings → Colors**. Green means the
+   **Settings → Colors**. When the couch is rotated, a translucent gantry arm is
+   drawn behind the head. It is a schematic with typical proportions. **The arm
+   is not part of the distance calculation**: a clear result covers the head
+   only. The picture legend and the note below the field table say so. Green means the
    displayed model-sample pass, captured surface-clear or radial-clear state;
    yellow means incomplete/uncertain, red a model overlap. Read the displayed
    scope before interpreting the color.

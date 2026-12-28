@@ -21,7 +21,7 @@ namespace ClearPlan.Reporting
                 OverviewPng = beam.OverviewPng == null ? null : (byte[])beam.OverviewPng.Clone(),
                 OrientationPng = beam.OrientationPng == null ? null : (byte[])beam.OrientationPng.Clone(),
                 FirstCapturedPoseWhenMinimumUnavailable = beam.FirstCapturedPoseWhenMinimumUnavailable,
-                CtCoverageIncomplete = beam.CtCoverageIncomplete,
+                CtCoverageIncomplete = beam.CtCoverageIncomplete, HeadModelOnly = beam.HeadModelOnly,
                 Rows = (beam.Rows ?? new List<CollisionReportRow>()).Where(row => row != null).Select(row => new CollisionReportRow { GantryDegrees = row.GantryDegrees,
                     CouchDegrees = row.CouchDegrees, MinimumDistanceMm = row.MinimumDistanceMm, CapturedControlPointIndex = row.CapturedControlPointIndex,
                     Interpolated = row.Interpolated, Status = row.Status, BodyDistance = row.BodyDistance,

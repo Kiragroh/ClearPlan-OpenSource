@@ -13,8 +13,12 @@ namespace ClearPlan.Core.Review
         public string Status { get; set; }
         public bool RadialOnly { get; set; }
         public bool BodyOnly { get; set; }
+        /// <summary>C-arm model: gantry head only. The gantry arm is not part of the calculation.</summary>
+        public bool HeadModelOnly { get; set; }
         public bool CtCoverageIncomplete { get; set; }
         [JsonIgnore] public string ScopeNote { get { return
+            (HeadModelOnly && Rows.Any(row => row != null && Math.Abs(Math.IEEERemainder(row.CouchDegrees, 360)) > 0.5)
+                ? ClearPlan.Core.Localization.ReviewLanguage.Label("Gantry-Arm nicht mitgerechnet, bei gedrehtem Tisch nur als Schema gezeichnet. ", "Gantry arm not included in the calculation; drawn as a schematic when the couch is rotated. ") : "") +
             (CtCoverageIncomplete ? ClearPlan.Core.Localization.ReviewLanguage.Label("Außerhalb des CT-Bildfelds bleiben Kollisionen möglich. ", "Outside the CT field of view, collisions remain possible. ") : "") +
             (BodyOnly ? ClearPlan.Core.Localization.ReviewLanguage.Label("Nur Körperkontur; kein eigenes Tischmodell.", "Body only; no separate table model.")
                       : ClearPlan.Core.Localization.ReviewLanguage.Label("Körperkontur und Lagerungshilfen erfasst.", "Captured body and support surfaces.")); } }

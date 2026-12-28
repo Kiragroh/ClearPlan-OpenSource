@@ -76,6 +76,7 @@
        <TextBlock x:Name="BodyLegend" Text="{lang:Translate Value='Körper'}" Foreground="#73C6BE" Margin="0,0,18,0"/>
       <TextBlock x:Name="CouchLegend" Text="{lang:Translate Value='Tisch'}" Foreground="#9DB1C7" Margin="0,0,18,0"/>
       <TextBlock x:Name="HeadLegend" Text="{lang:Translate Value='Gantry-Kopf'}" Foreground="#DAE6EE" Margin="0,0,18,0" Visibility="Collapsed"/>
+      <TextBlock x:Name="ArmLegend" Text="{lang:Translate Value='Arm: Schema, nicht gerechnet'}" Foreground="#A9B8C4" Margin="0,0,18,0" Visibility="Collapsed"/>
       <TextBlock x:Name="AxisLegend" Text="{lang:Translate Value='- - Strahlachse'}" Foreground="#EED794" Margin="0,0,18,0" Visibility="Collapsed"/>
       <TextBlock Text="{lang:Translate Value='Frei'}" Foreground="#69D391" Margin="0,0,12,0"/>
       <TextBlock Text="{lang:Translate Value='Ungewiss'}" Foreground="#F2C45C" Margin="0,0,12,0"/>
