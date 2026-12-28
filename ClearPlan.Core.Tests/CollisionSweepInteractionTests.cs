@@ -190,7 +190,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(model.IsPlaying);
             var repeat = typeof(CollisionViewModel).GetProperty("RepeatPlayback");
             TestAssert.NotNull(repeat); repeat.SetValue(model, true);
-            for (int i = 0; i < 37; i++) model.AdvancePlayback();
+            for (int i = 0; i < 73; i++) model.AdvancePlayback();
             TestAssert.Equal("SYNTHETIC ARC", model.SelectedBeamId);
             TestAssert.Equal(0, model.PosePosition); TestAssert.True(model.IsPlaying);
             model.SelectedBeamId = "SECOND";
@@ -210,7 +210,7 @@ namespace ClearPlan.Core.Tests
             foreach (var pose in model.Scene.Poses) beam.ControlPoints.Add(new ClearPlan.Core.PlanAnalysis.ReviewControlPointSample {
                 Index = pose.ControlPointIndex, GantryAngleDegrees = pose.GantryDegrees, PatientSupportAngleDegrees = pose.PatientSupportAngleDegrees });
             snapshot.PlanAnalysis = new ClearPlan.Core.PlanAnalysis.ReviewPlanAnalysis(); snapshot.PlanAnalysis.Beams.Add(beam);
-            model.PosePosition = 3; // 30 degrees = captured CP 6, not sampled row 3.
+            model.PosePosition = model.BeamFrames.FindIndex(f => f.Frame.Pose.GantryDegrees == 30); // captured CP 6 at 30 degrees
             var cp = (ClearPlan.Core.PlanAnalysis.ReviewControlPointSample)cpProperty.GetValue(model);
             TestAssert.NotNull(cp); TestAssert.Equal(6, cp.Index);
             beam.ControlPoints.Remove(cp);
@@ -283,14 +283,14 @@ namespace ClearPlan.Core.Tests
             var model = Create();
             model.PosePosition = 0;
             var frames = (IList)Property(model, "BeamFrames");
-            TestAssert.Equal(37, frames.Count);
+            TestAssert.Equal(73, frames.Count);
             var sweep = Property(model, "Sweep");
             Command(model, "PlayPauseCommand").Execute(null);
             TestAssert.Equal(true, Property(model, "IsPlaying"));
             Method(model, "AdvancePlayback").Invoke(model, null);
             TestAssert.Equal(1, model.PosePosition);
             TestAssert.True(ReferenceEquals(sweep, Property(model, "Sweep")), "Playback must not recalculate geometry.");
-            for (int i = 0; i < 50; i++) Method(model, "AdvancePlayback").Invoke(model, null);
+            for (int i = 0; i < 100; i++) Method(model, "AdvancePlayback").Invoke(model, null);
             TestAssert.Equal(model.MaximumPosePosition, model.PosePosition);
             TestAssert.Equal(false, Property(model, "IsPlaying"));
             Command(model, "PreviousPoseCommand").Execute(null);

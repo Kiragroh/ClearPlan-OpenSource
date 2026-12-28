@@ -21,7 +21,7 @@ written back to the TPS.
    fields. It is initially unchecked; changing it invalidates the scene and
    report image. This is operator assurance, not an API measurement. It does not
    capture treatment-day 6D corrections.
-4. Load geometry and select a field. Its actual planned arc is sampled every 10°
+4. Load geometry and select a field. Its actual planned arc is sampled every 5°
    plus exact endpoints. **Play / Pause**, **Previous / Next**, the slider,
    and table rows use the same cached states. **All beams** advances to the
    next field (on by default); **Loop** loops the selected sequence (off
@@ -29,7 +29,7 @@ written back to the TPS.
    Playback stops on manual selection or changing plans, tabs, or geometry.
    Static fields do not gain an invented rotation. No ESAPI queries or
    clearance recalculation run on ticks.
-5. **10° trajectory** is enabled by default: for a moving head, status markers trace
+5. **5° trajectory** is enabled by default: for a moving head, colored contours show
    the sampled positions. **All envelopes** optionally adds overlapping contours
    from the other positions and is initially off. The gantry head of
    the selected position is a translucent body with edges in the status color.
@@ -38,10 +38,12 @@ written back to the TPS.
    configured model; it is not a measured housing. The line joins the closest
    sampled surface point and the head, the value is the conservative lower
    bound from the table. The head color can be changed under
-   **Settings → Colors**. When the couch is rotated, a translucent gantry arm is
-   drawn behind the head. It is a schematic with typical proportions. **The arm
-   is not part of the distance calculation**: a clear result covers the head
-   only. The picture legend and the note below the field table say so. Green means the
+   **Settings → Colors**. Only the head is calculated.
+   For an arc, the front contour of the head is drawn for every sampled position,
+   complete and over the scene: green, yellow, or red for its result, red on top.
+   The report picture shows the head at the start of the field and names the
+   smallest distance with its gantry angle; the interface shows the head at the
+   selected position. Green means the
    displayed model-sample pass, captured surface-clear or radial-clear state;
    yellow means incomplete/uncertain, red a model overlap. Read the displayed
    scope before interpreting the color.
@@ -115,7 +117,7 @@ separate radial geometry validation. A point-only mesh cannot become a surface
 clear result.
 
 The MLC inset uses a stored captured CP index and captured gantry/couch angles,
-not the renumbered 10-degree row index. Interpolated angles explicitly label the
+not the renumbered 5-degree row index. Interpolated angles explicitly label the
 nearest bracketing captured CP as a reference. The aperture is not interpolated
 and no other CP's DRR is underlaid. Native plan/beam fingerprints and finite
 isocenter coordinates must match; missing or changed geometry clears the inset.

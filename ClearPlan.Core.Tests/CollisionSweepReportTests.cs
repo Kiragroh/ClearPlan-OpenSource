@@ -155,7 +155,7 @@ namespace ClearPlan.Core.Tests
             collision = collision.Substring(0, collision.IndexOf("</section>", StringComparison.Ordinal));
             TestAssert.Equal(2, typed.Count(b => collision.Contains(Convert.ToBase64String(b.OverviewPng))),
                 "Every field shows its own tightest position.");
-            foreach (string value in new[] { "10°", "Body [mm]", "Table [mm]", "Status", "Uncertain", "Hit", "Clear" })
+            foreach (string value in new[] { "every 5°", "Body [mm]", "Table [mm]", "Status", "Uncertain", "Hit", "Clear" })
                 TestAssert.True(visible.Contains(value), "Collision report missing " + value);
             TestAssert.True(collision.Contains("background:#daf2e0;color:#202b38\">Clear"));
             report.CollisionBeams[0].Status = "body-clear";

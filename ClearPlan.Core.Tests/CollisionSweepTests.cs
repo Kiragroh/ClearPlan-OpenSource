@@ -48,25 +48,23 @@ namespace ClearPlan.Core.Tests
             var arc = Scene(3,23); var sampled = CollisionSweep.Evaluate(arc,CancellationToken.None).Frames;
             var identity = typeof(CollisionSweepFrame).GetProperty("CapturedControlPointIndex");
             TestAssert.NotNull(identity);
-            TestAssert.Equal(0,identity.GetValue(sampled[1]));
-            TestAssert.Equal(1,identity.GetValue(sampled[2]));
-            TestAssert.Equal(1,identity.GetValue(sampled[3]));
+            TestAssert.Equal("0,0,0,1,1,1",string.Join(",",sampled.Select(f=>identity.GetValue(f))),"3, 5 and 10 degrees refer to the first captured CP; 15, 20 and 23 to the second.");
         }
 
         public static void DetachedContractExists()
         {
             var type = typeof(CollisionScene).Assembly.GetType("ClearPlan.Core.Collision.CollisionSweep");
-            TestAssert.NotNull(type, "A bounded detached 10-degree sweep with per-role signed distances is required.");
+            TestAssert.NotNull(type, "A bounded detached 5-degree sweep with per-role signed distances is required.");
             foreach (var name in new[] { "CtCoverageKnown", "ExternalTruncatedAtCtBoundary", "CtCoverageReason" })
                 TestAssert.NotNull(typeof(CollisionScene).GetProperty(name), "Explicit CT coverage metadata is required: " + name);
         }
 
         public static void ArcOrderEndpointsAndStaticDeduplication()
         {
-            AssertAngles(Scene(350, 10), 350, 0, 10);
-            AssertAngles(Scene(10, 350), 10, 0, 350);
-            AssertAngles(Scene(3, 23), 3, 10, 20, 23);
-            AssertAngles(Scene(23, 3), 23, 20, 10, 3);
+            AssertAngles(Scene(350, 10), 350, 355, 0, 5, 10);
+            AssertAngles(Scene(10, 350), 10, 5, 0, 355, 350);
+            AssertAngles(Scene(3, 23), 3, 5, 10, 15, 20, 23);
+            AssertAngles(Scene(23, 3), 23, 20, 15, 10, 5, 3);
             AssertAngles(Scene(40, 40, 40), 40);
             AssertAngles(Scene(0, 0), 0);
             AssertAngles(Scene(0, 360), 0, 360);
@@ -76,7 +74,7 @@ namespace ClearPlan.Core.Tests
                     "Sparse full-turn endpoints cannot prove static geometry or an unambiguous interpolated arc.");
             var full = SyntheticCollisionFactory.Create("sweep-test");
             var frames = Frames(Evaluate(full));
-            TestAssert.Equal(37, frames.Count, "Dense 0..360 fixture must keep ten-degree samples and both endpoints.");
+            TestAssert.Equal(73, frames.Count, "Dense 0..360 fixture must keep five-degree samples and both endpoints.");
             TestAssert.Equal(360.0, (double)frames.Last().Pose.GantryDegrees);
             var arc = Scene(3, 23); var original = arc.Poses[0];
             frames = Frames(Evaluate(arc));
@@ -91,7 +89,7 @@ namespace ClearPlan.Core.Tests
                 var s = pose.Source; pose.Source = new BeamPoint3D(s.X * 0.5, s.Y, s.X * Math.Sqrt(0.75));
             }
             var tiltedFrames = CollisionSweep.Evaluate(tilted, CancellationToken.None).Frames;
-            TestAssert.Equal(4, tiltedFrames.Count);
+            TestAssert.Equal(6, tiltedFrames.Count);
             TestAssert.True(tiltedFrames.All(f => f.Pose.PatientSupportAngleDegrees == 60), "Couch must survive copied and interpolated rows.");
             TestAssert.True(tiltedFrames.Where(f => f.Interpolated).All(f => Math.Abs(f.Pose.Source.Z - Math.Sqrt(3) * f.Pose.Source.X) < 1e-6), "Interpolation must stay in the native tilted gantry plane.");
             tilted.Poses[1].PatientSupportAngleDegrees = 80;
@@ -290,10 +288,10 @@ namespace ClearPlan.Core.Tests
             scene.CtCoverageKnown = true; scene.ExternalTruncatedAtCtBoundary = true;
             scene.Poses = Enumerable.Range(0, 37).Select(i => Pose(i, i * 10)).ToList();
             scene.Poses.AddRange(Enumerable.Range(0, 37).Select(i => { var p = Pose(i, 360 - i * 10); p.BeamId = "ARC2"; return p; }));
-            // More than 10M triangle/angle pairs, but only one stationary bore geometry.
+            // More than 20M triangle/angle pairs, but only one stationary bore geometry.
             scene.Surfaces[0].Mesh.TriangleIndices = Enumerable.Range(0, 150000).SelectMany(i => new[] { 0, 1, 2 }).ToArray();
             var result = CollisionSweep.Evaluate(scene, CancellationToken.None);
-            TestAssert.Equal(74, result.Frames.Count, "A stationary bore must not lose all angle rows to repeated geometry work.");
+            TestAssert.Equal(146, result.Frames.Count, "A stationary bore must not lose all angle rows to repeated geometry work.");
             TestAssert.True(result.Frames.All(f => f.Status == "uncertain" && f.BodyClearanceMm.HasValue && f.TableClearanceMm.HasValue),
                 "Every angle retains nominal distances and CT/coordinate uncertainty.");
             var first = result.Frames[0];
@@ -303,7 +301,7 @@ namespace ClearPlan.Core.Tests
             foreach (var pose in scene.Poses.Where(p => p.BeamId == "ARC2")) { pose.Isocenter.Z += 250; pose.Source.Z += 250; }
             scene.Surfaces[0].Mesh = Box(-1, -1, 240, 1, 1, 241);
             result = CollisionSweep.Evaluate(scene, CancellationToken.None);
-            TestAssert.True(result.Frames[0].BodyClearanceMm != result.Frames[37].BodyClearanceMm, "Bore cache must include all isocenter coordinates.");
+            TestAssert.True(result.Frames[0].BodyClearanceMm != result.Frames[73].BodyClearanceMm, "Bore cache must include all isocenter coordinates.");
             foreach (var frame in result.Frames)
             {
                 var saved = scene.Poses; scene.Poses = new List<CollisionPose> { frame.Pose };
@@ -315,7 +313,7 @@ namespace ClearPlan.Core.Tests
             scene.SourceModel = SourceScene().SourceModel;
             scene.Surfaces[0].Mesh.TriangleIndices = Enumerable.Range(0, 150000).SelectMany(i => new[] { 0, 1, 2 }).ToArray();
             var dense = CollisionSweep.Evaluate(scene, CancellationToken.None);
-            TestAssert.Equal(74, dense.Frames.Count);
+            TestAssert.Equal(146, dense.Frames.Count);
             var denseIndices = scene.Surfaces[0].Mesh.TriangleIndices;
             scene.Surfaces[0].Mesh.TriangleIndices = new[] { 0, 1, 2 };
             var simple = CollisionSweep.Evaluate(scene, CancellationToken.None);

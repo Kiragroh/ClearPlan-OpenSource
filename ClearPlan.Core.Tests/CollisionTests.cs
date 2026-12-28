@@ -208,15 +208,15 @@ namespace ClearPlan.Core.Tests
             var scene = SyntheticCollisionFactory.Create("SYNTHETIC");
             scene.Poses = Enumerable.Range(0,10000).Select(i => new CollisionPose { BeamId = "SYNTHETIC", ControlPointIndex = i,
                 Isocenter = new BeamPoint3D(0,0,0), Source = new BeamPoint3D(1000,0,0) }).ToList();
-            // Two body surfaces produce a workload above ten million triangle/pose pairs.
-            scene.Surfaces.Add(new CollisionSurface { Label = "SYNTHETIC extra", Role = "External", Mesh = scene.Surfaces[0].Mesh });
+            // Four body surfaces produce a workload above twenty million triangle/pose pairs.
+            for (int i = 0; i < 3; i++) scene.Surfaces.Add(new CollisionSurface { Label = "SYNTHETIC extra " + i, Role = "External", Mesh = scene.Surfaces[0].Mesh });
             Unavailable(scene);
             double originalX = scene.Surfaces[0].Mesh.Vertices[0].X;
             scene.Surfaces[0].Mesh.Vertices[0].X = double.NaN;
             TestAssert.True(CollisionEvaluator.Evaluate(scene,CancellationToken.None).Summary.Contains("workload"),
                 "Oversized work must be rejected before allocating/validating complete triangle topology.");
             scene.Surfaces[0].Mesh.Vertices[0].X = originalX;
-            scene.Surfaces.RemoveAt(2);
+            scene.Surfaces.RemoveRange(2, 3);
             using (var cancellation = new CancellationTokenSource())
             {
                 cancellation.CancelAfter(10);

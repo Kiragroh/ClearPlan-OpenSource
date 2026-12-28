@@ -54,8 +54,10 @@ namespace ClearPlan.Core.Collision
     {
         public const int MaximumInputPoses = 10000;
         public const int MaximumFrames = 2000;
-        public const long MaximumTrianglePosePairs = 10000000;
-        private const string Scope = "Research only; 10-degree states plus arc endpoints, not continuous-path or clinical clearance. Missing anatomy, accessories, setup and mesh self-intersections remain unverified.";
+        public const long MaximumTrianglePosePairs = 20000000;
+        /// <summary>Gantry spacing of the checked positions; start and end of the arc are always checked as well.</summary>
+        public const int StepDegrees = 5;
+        private const string Scope = "Research only; 5-degree states plus arc endpoints, not continuous-path or clinical clearance. Missing anatomy, accessories, setup and mesh self-intersections remain unverified.";
         private const double Epsilon = 1e-8;
 
         public static CollisionSweepResult Evaluate(CollisionScene scene, CancellationToken token)
@@ -315,15 +317,15 @@ namespace ClearPlan.Core.Collision
                     else if (Math.Abs(delta) > Epsilon)
                     {
                         double finish = unwrapped + delta;
-                        double milestone = delta > 0 ? (Math.Floor((unwrapped + Epsilon) / 10) + 1) * 10
-                            : (Math.Ceiling((unwrapped - Epsilon) / 10) - 1) * 10;
+                        double milestone = delta > 0 ? (Math.Floor((unwrapped + Epsilon) / StepDegrees) + 1) * StepDegrees
+                            : (Math.Ceiling((unwrapped - Epsilon) / StepDegrees) - 1) * StepDegrees;
                         while (delta > 0 ? milestone <= finish + Epsilon : milestone >= finish - Epsilon)
                         {
                             double fraction = (milestone - unwrapped) / delta;
                             bool atEnd = Math.Abs(fraction - 1) < 1e-8;
                             AddFrame(selected, atEnd ? end : Interpolate(start, end, fraction, Normalize(milestone)), !atEnd, null,
                                 fraction <= 0.5 ? start : end);
-                            milestone += delta > 0 ? 10 : -10;
+                            milestone += delta > 0 ? StepDegrees : -StepDegrees;
                         }
                         unwrapped = finish;
                     }

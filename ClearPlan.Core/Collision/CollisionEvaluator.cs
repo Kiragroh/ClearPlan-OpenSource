@@ -64,7 +64,7 @@ namespace ClearPlan.Core.Collision
                 triangles += surface.Mesh.TriangleIndices.Length / 3;
             }
             // Distance plus three containment rays, with bounded retries at edges/vertices.
-            if (triangles * scene.Poses.Count > 10000000L) Invalid("Geometry and pose workload exceeds the bounded preview budget.");
+            if (triangles * scene.Poses.Count > CollisionSweep.MaximumTrianglePosePairs) Invalid("Geometry and pose workload exceeds the bounded preview budget.");
             foreach (var surface in scene.Surfaces) ValidateMesh(surface.Mesh, token);
             var identities = new HashSet<string>(StringComparer.Ordinal);
             foreach (var pose in scene.Poses)

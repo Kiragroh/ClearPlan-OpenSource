@@ -19,8 +19,8 @@
    <CheckBox Content="{lang:Translate Value='Körper'}" IsChecked="{Binding BodyVisible}" VerticalAlignment="Center" Margin="0,0,12,0"/>
    <CheckBox Content="{lang:Translate Value='Tisch / Support'}" IsChecked="{Binding TableVisible}" VerticalAlignment="Center" Margin="0,0,12,0"/>
    <CheckBox Content="{lang:Translate Value='Gerätehülle'}" IsChecked="{Binding EnvelopeVisible}" VerticalAlignment="Center" Margin="0,0,18,0"/>
-   <CheckBox Content="{lang:Translate Value='10°-Verlauf'}" IsChecked="{Binding GhostsVisible}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-   <CheckBox Content="{lang:Translate Value='Alle Hüllen'}" IsChecked="{Binding HullsVisible}" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{lang:Translate Value='Optional: überlagerte Modellkonturen sämtlicher Winkel. Statusmarkierungen sind im 10°-Verlauf sichtbar.'}"/>
+   <CheckBox Content="{lang:Translate Value='5°-Verlauf'}" IsChecked="{Binding GhostsVisible}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+   <CheckBox Content="{lang:Translate Value='Alle Hüllen'}" IsChecked="{Binding HullsVisible}" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{lang:Translate Value='Optional: überlagerte Modellkonturen sämtlicher Winkel. Statusmarkierungen sind im 5°-Verlauf sichtbar.'}"/>
    <Button Content="{lang:Translate Value='Kleinster Modellabstand'}" Command="{Binding WorstPoseCommand}" Style="{StaticResource ClinicalBlueprintSecondaryButton}" Padding="9,5" Margin="0,0,12,0"/>
    <StackPanel Orientation="Horizontal">
     <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsSynthetic}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
@@ -76,13 +76,12 @@
        <TextBlock x:Name="BodyLegend" Text="{lang:Translate Value='Körper'}" Foreground="#73C6BE" Margin="0,0,18,0"/>
       <TextBlock x:Name="CouchLegend" Text="{lang:Translate Value='Tisch'}" Foreground="#9DB1C7" Margin="0,0,18,0"/>
       <TextBlock x:Name="HeadLegend" Text="{lang:Translate Value='Gantry-Kopf'}" Foreground="#DAE6EE" Margin="0,0,18,0" Visibility="Collapsed"/>
-      <TextBlock x:Name="ArmLegend" Text="{lang:Translate Value='Arm: Schema, nicht gerechnet'}" Foreground="#A9B8C4" Margin="0,0,18,0" Visibility="Collapsed"/>
       <TextBlock x:Name="AxisLegend" Text="{lang:Translate Value='- - Strahlachse'}" Foreground="#EED794" Margin="0,0,18,0" Visibility="Collapsed"/>
       <TextBlock Text="{lang:Translate Value='Frei'}" Foreground="#69D391" Margin="0,0,12,0"/>
       <TextBlock Text="{lang:Translate Value='Ungewiss'}" Foreground="#F2C45C" Margin="0,0,12,0"/>
       <TextBlock Text="{lang:Translate Value='Treffer'}" Foreground="#FF7B72" Margin="0,0,18,0"/>
       <TextBlock Text="{lang:Translate Path=ViewFrameText}" Foreground="#DCE5EC" Margin="0,0,12,0"/>
-       <TextBlock x:Name="SceneSamplingLegend" Text="{lang:Translate Value='10°: Statuspunkte · ISO: projiziert'}" Foreground="White"/>
+       <TextBlock x:Name="SceneSamplingLegend" Text="{lang:Translate Value='5°: Statuspunkte · ISO: projiziert'}" Foreground="White"/>
        <TextBlock x:Name="ModulationLegend" Foreground="#6ECDFF" Margin="0,3,0,0"/>
       <TextBlock Text="{Binding BoundaryNote}" Foreground="White" Margin="12,0,0,0"/>
      </WrapPanel>
@@ -116,7 +115,7 @@
      <TextBlock Text="{lang:Translate Value='No-fly-Zone → Oberfläche [mm]'}" FontWeight="SemiBold" Margin="0,0,0,5"/>
      <DataGrid x:Name="FrameTable" ItemsSource="{Binding AllFrames}" SelectedItem="{Binding SelectedFrame, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
         CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" MinHeight="150" MaxHeight="330" FontSize="11"
-        AutomationProperties.Name="{lang:Translate Value='Alle Felder: 10-Grad-Positionen, Status und Abstand zu Körper und Tisch'}">
+        AutomationProperties.Name="{lang:Translate Value='Alle Felder: 5-Grad-Positionen, Status und Abstand zu Körper und Tisch'}">
       <DataGrid.RowStyle><Style TargetType="DataGridRow"><Setter Property="ToolTip" Value="{Binding EvidenceText}"/></Style></DataGrid.RowStyle>
       <DataGrid.Columns>
        <DataGridTextColumn Header="{lang:Translate Value='Feld'}" Binding="{Binding Frame.Pose.BeamId}" Width="60"/>

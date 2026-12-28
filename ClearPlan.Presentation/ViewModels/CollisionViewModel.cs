@@ -143,7 +143,7 @@ namespace ClearPlan.Presentation.ViewModels
         public bool HasScene { get { return Scene != null && Scene.Surfaces != null && Scene.Surfaces.Count > 0; } }
         public bool IsLoading { get { return loading; } }
         public string StatusText { get { return Result == null ? message :
-            string.Format(CultureInfo.InvariantCulture, "{0} geprüfte 10°-Stichproben · {1} Oberflächen · {2}.",
+            string.Format(CultureInfo.InvariantCulture, "{0} geprüfte 5°-Stichproben · {1} Oberflächen · {2}.",
                 frames.Count, Scene.Surfaces.Count, StatusLabel); } }
         public string StatusDetail { get { return message; } }
         private CollisionReportBeam minimumReport;
@@ -158,7 +158,7 @@ namespace ClearPlan.Presentation.ViewModels
         public bool IsRadialReview { get { return SelectedFrame != null && SelectedFrame.Frame.RadialReview != null; } }
         public bool CtCoverageIncomplete { get { return Scene != null && Scene.ExternalTruncatedAtCtBoundary; } }
         public string ShortLimitations { get { return IsRadialReview ? "Radialer Abstand der erfassten Geometrie · Offene Röhre · Außerhalb des CT nicht bewertet"
-            : "Frei: Abstand der erfassten Flächen außerhalb des Warnabstands · 10°-Stichproben · Keine klinische Kollisionsfreigabe"; } }
+            : "Frei: Abstand der erfassten Flächen außerhalb des Warnabstands · 5°-Stichproben · Keine klinische Kollisionsfreigabe"; } }
         public string AssuranceText { get {
             if (Scene == null) return string.Empty;
             var gaps = new List<string>();
@@ -215,12 +215,12 @@ namespace ClearPlan.Presentation.ViewModels
         }
         public string IllustrationStatus { get { return (IsRadialReview ? "Radial (erfasst) · " : HasSourceModel && !UsesProfileGeometry ? "Quellmodell · " : "Gesamtbefund: ") +
             CollisionSweepFrameViewModel.Label(CollisionSweepFrameViewModel.Aggregate(BeamFrames.Select(f => f.StatusCode))) +
-            " · Aktiv: " + (SelectedFrame == null ? "Ungewiss" : SelectedFrame.StatusText) + " · " + BeamFrames.Count + " Positionen / 10°"; } }
+            " · Aktiv: " + (SelectedFrame == null ? "Ungewiss" : SelectedFrame.StatusText) + " · " + BeamFrames.Count + " Positionen / 5°"; } }
         public string IllustrationSummary { get { return (IsRadialReview ? "Radial (erfasst) · " : HasSourceModel && !UsesProfileGeometry ? "Quellmodell · " : "Feld: ") + CollisionSweepFrameViewModel.Label(CollisionSweepFrameViewModel.Aggregate(BeamFrames.Select(f=>f.StatusCode))); } }
         public string IllustrationSummaryColor { get { var status=CollisionSweepFrameViewModel.Aggregate(BeamFrames.Select(f=>f.StatusCode)); return status=="body-clear" ? "#B7E7C3" : CollisionSweepFrameViewModel.IsFullyClear(status) ? "#69D391" : status=="hit"||status=="model-hit" ? "#FF7B72" : "#F2C45C"; } }
-        public string SamplingText { get { return " · "+BeamFrames.Count+" Positionen / 10°"; } }
+        public string SamplingText { get { return " · "+BeamFrames.Count+" Positionen / 5°"; } }
         public string RoomAngles { get { return SelectedPose==null ? "" : "Gantry "+SelectedPose.GantryDegrees.ToString("0.#")+"°\nTisch "+SelectedPose.PatientSupportAngleDegrees.ToString("0.#")+"°"; } }
-        public const string Limitations = "Modell-Stichproben in 10°-Schritten, keine kontinuierliche Kollisionsfreigabe. Offener Körper / CT-Rand und fehlende Lagerungs- oder Modellnachweise bleiben ungewiss. Einfahrt, Zubehör und behandlungstägliche 6D-Korrekturen sind nicht freigegeben.";
+        public const string Limitations = "Modell-Stichproben in 5°-Schritten, keine kontinuierliche Kollisionsfreigabe. Offener Körper / CT-Rand und fehlende Lagerungs- oder Modellnachweise bleiben ungewiss. Einfahrt, Zubehör und behandlungstägliche 6D-Korrekturen sind nicht freigegeben.";
         public string LimitationsText { get { return Limitations; } }
         public string[] BeamIds { get { return beamIds; } }
         public string SelectedBeamId
@@ -283,7 +283,7 @@ namespace ClearPlan.Presentation.ViewModels
                 "CP {0} · G {1:0.#}° · C {2:0.#}°", cp.Index, cp.GantryAngleDegrees, cp.CollimatorAngleDegrees);
         } }
         public string MlcScope { get { return MlcControlPoint == null ? "Geometrie fehlt oder Kontrollpunkt stimmt nicht überein." :
-            SelectedFrame.Frame.Interpolated ? (FollowMlc ? "Nächster Kontrollpunkt zum Bogenwinkel · Kollimator in Winkelstellung · kein DRR" : "Erfasster Referenz-CP zum 10°-Schritt · Kollimator in Winkelstellung · kein DRR")
+            SelectedFrame.Frame.Interpolated ? (FollowMlc ? "Nächster Kontrollpunkt zum Bogenwinkel · Kollimator in Winkelstellung · kein DRR" : "Erfasster Referenz-CP zum 5°-Schritt · Kollimator in Winkelstellung · kein DRR")
                 : "Erfasster Kontrollpunkt · Kollimator in Winkelstellung · kein DRR"; } }
         public string PoseText
         {

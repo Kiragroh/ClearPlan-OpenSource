@@ -62,8 +62,8 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
             if (rows.All(row => row.Clearance == null)) notes.Add(ReviewLanguage.Label("¹ Abstand nicht berechnet: Oberflächen oder Gerätemodell nicht verfügbar.", "¹ Clearance not calculated: surfaces or machine model unavailable."));
             else
             {
-                notes.Add(ReviewLanguage.Label("¹ Kleinster Abstand zwischen Gerätemodell und Körper oder Tisch, alle 10° und an den Endpunkten geprüft. Bereich: sichere Untergrenze … Wert an der geprüften Stelle. Frei / Treffer / Ungewiss. Keine Freigabe zur Bestrahlung.",
-                    "¹ Smallest distance between machine model and body or table, checked every 10° and at the end points. Range: safe lower bound … value at the checked position. Clear / Hit / Uncertain. No treatment clearance."));
+                notes.Add(ReviewLanguage.Label("¹ Kleinster Abstand zwischen Gerätemodell und Körper oder Tisch, alle 5° und an den Endpunkten geprüft. Bereich: sichere Untergrenze … Wert an der geprüften Stelle. Frei / Treffer / Ungewiss. Keine Freigabe zur Bestrahlung.",
+                    "¹ Smallest distance between machine model and body or table, checked every 5° and at the end points. Range: safe lower bound … value at the checked position. Clear / Hit / Uncertain. No treatment clearance."));
                 foreach (string scope in rows.Where(row => row.Clearance != null).Select(row => ReviewLanguage.Text(row.Clearance.ScopeNote)).Where(text => !string.IsNullOrWhiteSpace(text)).Distinct()) notes.Add(scope);
             }
             notes.Add(ReviewLanguage.Label("² BAM (0–1): mittlerer Anteil des Zielvolumens, den die Lamellen in diesem Feld verdecken; 0 = offen. ", "² BAM (0–1): mean share of the target covered by the leaves in this field; 0 = open. ") +
