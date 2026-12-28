@@ -458,6 +458,7 @@ namespace ClearPlan.Helpers
             Paths.IsodoseDisplayJsonPath = Paths.IsodoseDisplayJsonPath ?? "IsodoseDisplay.json";
             Paths.CtCompatibilityJsonPath = Paths.CtCompatibilityJsonPath ?? "CtCompatibility.json";
             Paths.LocalPlanRulesJsonPath = Paths.LocalPlanRulesJsonPath ?? "LocalPlanRules.json";
+            Paths.PrescriptionSyntaxJsonPath = Paths.PrescriptionSyntaxJsonPath ?? "PrescriptionSyntax.json";
 
             Paths.ConstraintTemplatesDirectory = DefaultIfBlank(
                 Paths.ConstraintTemplatesDirectory,

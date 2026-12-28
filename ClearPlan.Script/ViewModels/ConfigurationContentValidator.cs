@@ -53,6 +53,7 @@ namespace ClearPlan
                 if (parsed.Status == ReviewStatusCodes.Unavailable) throw new FormatException(parsed.Message);
             }
             else if (key == "isodose-display") IsodoseDisplayConfiguration.Parse(json);
+            else if (key == "prescription-syntax") PrescriptionSyntax.Parse(json);
             else if (key == "ct-compatibility")
             {
                 var parsed = CtCompatibilityConfiguration.Parse(json);

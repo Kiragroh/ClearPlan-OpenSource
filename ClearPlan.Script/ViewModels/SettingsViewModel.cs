@@ -36,6 +36,8 @@ namespace ClearPlan
         public string PlanCheckSelectionJsonPath { get; set; }
         public string CtCompatibilityJsonPath { get; set; }
         public string LocalPlanRulesJsonPath { get; set; }
+        public string PrescriptionSyntaxJsonPath { get; set; }
+        public ClearPlan.Presentation.ViewModels.PrescriptionSyntaxEditorViewModel PrescriptionSyntaxEditor { get; private set; }
         public string FieldNamingRulesJsonPath { get; set; }
         public string IsodoseDisplayJsonPath { get; set; }
         public string ConfigurationDirectory { get; set; }
@@ -102,6 +104,20 @@ namespace ClearPlan
             NotifyPropertyChanged("PlanCheckSelectionDirty");
         }
 
+        public void ShowPrescriptionSyntaxDefaults()
+        {
+            PrescriptionSyntaxEditor = new ClearPlan.Presentation.ViewModels.PrescriptionSyntaxEditorViewModel(PrescriptionSyntax.Default());
+            NotifyPropertyChanged("PrescriptionSyntaxEditor");
+        }
+
+        public void LoadPrescriptionSyntax(ClearPlanSettings settings)
+        {
+            string message;
+            var syntax = PrescriptionSyntax.Load(string.IsNullOrWhiteSpace(PrescriptionSyntaxJsonPath) ? null : settings.ResolvePath(PrescriptionSyntaxJsonPath), out message);
+            PrescriptionSyntaxEditor = new ClearPlan.Presentation.ViewModels.PrescriptionSyntaxEditorViewModel(syntax, message);
+            NotifyPropertyChanged("PrescriptionSyntaxEditor");
+        }
+
         public void SetAliases(IEnumerable<StructureDefinition> definitions)
         {
             StructureAliases.Clear();
@@ -133,6 +149,7 @@ namespace ClearPlan
                 PlanCheckSelectionJsonPath = settings.Paths.PlanCheckSelectionJsonPath,
                 CtCompatibilityJsonPath = settings.Paths.CtCompatibilityJsonPath,
                 LocalPlanRulesJsonPath = settings.Paths.LocalPlanRulesJsonPath,
+                PrescriptionSyntaxJsonPath = settings.Paths.PrescriptionSyntaxJsonPath,
                 FieldNamingRulesJsonPath = settings.Paths.FieldNamingRulesJsonPath,
                 IsodoseDisplayJsonPath = settings.Paths.IsodoseDisplayJsonPath,
                 ConfigurationDirectory = settings.Paths.ConfigurationDirectory,
@@ -183,6 +200,7 @@ namespace ClearPlan
             settings.Paths.PlanCheckSelectionJsonPath = PlanCheckSelectionJsonPath ?? string.Empty;
             settings.Paths.CtCompatibilityJsonPath = CtCompatibilityJsonPath ?? string.Empty;
             settings.Paths.LocalPlanRulesJsonPath = LocalPlanRulesJsonPath ?? string.Empty;
+            settings.Paths.PrescriptionSyntaxJsonPath = PrescriptionSyntaxJsonPath ?? string.Empty;
             settings.Paths.FieldNamingRulesJsonPath = FieldNamingRulesJsonPath ?? string.Empty;
             settings.Paths.IsodoseDisplayJsonPath = IsodoseDisplayJsonPath ?? string.Empty;
             settings.Paths.ConfigurationDirectory = ConfigurationDirectory ?? "Configuration";
@@ -233,6 +251,7 @@ namespace ClearPlan
                 Entry("plancheck-selection", "PlanCheck · Review-Auswahl", "Einbeziehen bestehender PlanCheck-Befunde in Review und Bericht. Die externe Berechnung läuft weiterhin; native Eclipse-Warnungen bleiben sichtbar. Nur Check-Codes und Aktivierung werden gespeichert.", ".json", () => PlanCheckSelectionJsonPath),
                 Entry("ct-compatibility", "CT · freigegebene Kombinationen", "Exakte lokale Freigaben für Hersteller, Modell, Seriennummer und HU-Kalibrierung. Alle vier Werte und enabled sind Pflicht; keine Platzhalter. Nur Rand-Leerzeichen und Groß-/Kleinschreibung werden normalisiert. Leere, deaktivierte oder ungültige Freigaben ergeben kein Grün. Derzeit wird ausschließlich der vollständige Legacy-CT-Befund 19 neu bewertet; andere Checks bleiben unverändert. Änderungen und Wiederherstellungen werden versioniert; keine Änderung an CT, Kalibrierung oder Plan im TPS.", ".json", () => CtCompatibilityJsonPath),
                 Entry("local-plan-rules", "Lokale Planregeln", "Termin auf anderem Gerät, Gating, Herzimplantat und Tischstruktur. Jede Regel wird einzeln eingeschaltet; Namen, Grenzen und Terminexport sind lokal. Fehlende Daten ergeben nie ein bestandenes Ergebnis.", ".json", () => LocalPlanRulesJsonPath),
+                Entry("prescription-syntax", "Verschreibung · Schreibweise", "Wörter für Zielwert und zulässige Variation, eigene Namen für Messgrößen und fehlende Einheiten in Freitextgrenzen der ARIA-Verschreibung. Was die Regeln nicht eindeutig lesen, wird nur zitiert und nie bewertet. Bequemer im Reiter Verschreibung zu bearbeiten.", ".json", () => PrescriptionSyntaxJsonPath),
                 Entry("constraints", "Constraints · Excel", "ClearPlan-Katalog mit Tables, Constraints und Structures. Excel-Entwürfe werden erst nach ausdrücklicher Prüfung übernommen.", ".xlsx", () => ExcelWorkbookPath),
                 Entry("aliases", "Strukturnamen & Aliase", "Explizite alternative Strukturnamen. Keine Umbenennung von Strukturen im Planungssystem.", ".json", () => StructureAliasesJsonPath),
                 Entry("field-naming", "Default · Feldnamen", "Nomenklatur, z. B. 120-30 T300 GUZ: Tisch vorletzter Bestandteil, Richtung letzter. Reihenfolge, Trennzeichen und Richtungstoken sind konfigurierbar. Nur Namensvorschau; keine Änderung an Bestrahlungsfeldern.", ".json", () => FieldNamingRulesJsonPath),
@@ -261,6 +280,7 @@ namespace ClearPlan
                 else if (key == "plancheck-selection") PlanCheckSelectionJsonPath = path;
                 else if (key == "ct-compatibility") CtCompatibilityJsonPath = path;
                 else if (key == "local-plan-rules") LocalPlanRulesJsonPath = path;
+                else if (key == "prescription-syntax") PrescriptionSyntaxJsonPath = path;
                 else if (key == "constraints") ExcelWorkbookPath = path;
                 else if (key == "aliases") StructureAliasesJsonPath = path;
                 else if (key == "field-naming") FieldNamingRulesJsonPath = path;

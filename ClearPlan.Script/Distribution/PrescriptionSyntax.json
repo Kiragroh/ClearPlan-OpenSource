@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "goalWords": ["optimal", "opt", "aim"],
+  "variationWords": ["maximal", "max"],
+  "ignoredWords": [],
+  "metricNames": { "MLD": "Dmean", "MHD": "Dmean" },
+  "unitForBareV": "",
+  "unitForBareD": "",
+  "organLimitNeedsOperator": false,
+  "rewrites": []
+}

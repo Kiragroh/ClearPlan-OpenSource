@@ -35,6 +35,8 @@ namespace ClearPlan.Core.Settings
                 value => settings.Paths.CtCompatibilityJsonPath = value);
             Apply(values, "LocalPlanRulesJsonPath",
                 value => settings.Paths.LocalPlanRulesJsonPath = value);
+            Apply(values, "PrescriptionSyntaxJsonPath",
+                value => settings.Paths.PrescriptionSyntaxJsonPath = value);
             Apply(values, "FieldNamingRulesJsonPath",
                 value => settings.Paths.FieldNamingRulesJsonPath = value);
             Apply(values, "IsodoseDisplayJsonPath",
@@ -107,6 +109,7 @@ namespace ClearPlan.Core.Settings
             Append(builder, "PlanCheckSelectionJsonPath", settings.Paths.PlanCheckSelectionJsonPath);
             Append(builder, "CtCompatibilityJsonPath", settings.Paths.CtCompatibilityJsonPath);
             Append(builder, "LocalPlanRulesJsonPath", settings.Paths.LocalPlanRulesJsonPath);
+            Append(builder, "PrescriptionSyntaxJsonPath", settings.Paths.PrescriptionSyntaxJsonPath);
             Append(builder, "FieldNamingRulesJsonPath", settings.Paths.FieldNamingRulesJsonPath);
             Append(builder, "IsodoseDisplayJsonPath", settings.Paths.IsodoseDisplayJsonPath);
             Append(builder, "RefDbJsonPath",

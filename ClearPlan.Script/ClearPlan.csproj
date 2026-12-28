@@ -330,6 +330,7 @@
     <Content Include="Distribution\IsodoseDisplay.json"><TargetPath>IsodoseDisplay.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\CtCompatibility.json"><TargetPath>CtCompatibility.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\LocalPlanRules.json"><TargetPath>LocalPlanRules.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="Distribution\PrescriptionSyntax.json"><TargetPath>PrescriptionSyntax.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\AriaUpload.WebService.example.json"><TargetPath>AriaUpload.WebService.example.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\AriaUpload.example.json"><TargetPath>AriaUpload.example.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Distribution\FieldNamingRules.json"><TargetPath>FieldNamingRules.json</TargetPath><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>

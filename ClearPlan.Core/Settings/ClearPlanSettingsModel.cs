@@ -48,6 +48,7 @@ namespace ClearPlan.Core.Settings
         public string PlanCheckSelectionJsonPath { get; set; }
         public string CtCompatibilityJsonPath { get; set; }
         public string LocalPlanRulesJsonPath { get; set; }
+        public string PrescriptionSyntaxJsonPath { get; set; }
         public string FieldNamingRulesJsonPath { get; set; }
         public string IsodoseDisplayJsonPath { get; set; }
         public string ConstraintTemplatesDirectory { get; set; }

@@ -66,6 +66,9 @@
                     <TextBlock Text="{lang:Translate Value='Lokale Planregeln · Termin, Gating, Implantat, Tisch (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
                     <TextBox Text="{Binding LocalPlanRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der lokalen Planregeln'}" Margin="0,0,0,12"/>
+                    <TextBlock Text="{lang:Translate Value='Schreibweise der Verschreibung (JSON)'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding PrescriptionSyntaxJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Verschreibungs-Schreibweise'}" Margin="0,0,0,12"/>
                     <TextBlock Text="{lang:Translate Value='Feldnamen-Nomenklatur · JSON'}" Style="{StaticResource SettingsLabel}" Margin="0,0,0,5"/>
                     <TextBox Text="{Binding FieldNamingRulesJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Pfad der Feldnamen-Nomenklatur'}"/>
@@ -365,6 +368,57 @@
                             <Button Content="{lang:Translate Value='Aktuelle Anzeige für mich speichern'}" Click="SaveUserDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>
                             <Button Content="{lang:Translate Value='Aktuelle Anzeige als globalen Standard speichern'}" Click="SaveGlobalDisplayClicked" Padding="12,6" Margin="0,0,8,6"/>
                         </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{lang:Translate Value='Verschreibung'}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding PrescriptionSyntaxEditor}">
+                        <TextBlock Text="{lang:Translate Value='Schreibweise der Verschreibung'}" FontSize="21" FontWeight="SemiBold" Foreground="#16324A" Margin="0,0,0,8"/>
+                        <TextBlock Text="{lang:Translate Value='Eclipse liefert feste Grenzen (Maximaldosis, mittlere Dosis, DVH) fertig bewertbar. Freitextgrenzen kommen als zwei Textfelder. Hier steht, wie ClearPlan diese Texte liest. Was nicht eindeutig ist, wird nur zitiert und nie bewertet.'}" TextWrapping="Wrap" Foreground="#334155"/>
+                        <TextBlock Text="{Binding LoadMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="#92400E"/>
+                        <Border Background="#F4F1F8" BorderBrush="#CFC3DF" BorderThickness="1" CornerRadius="5" Padding="12" Margin="0,12,0,6">
+                            <StackPanel>
+                                <TextBlock Text="{lang:Translate Value='Text ausprobieren'}" FontWeight="SemiBold" Foreground="#4C2C74"/>
+                                <WrapPanel Margin="0,6,0,6">
+                                    <TextBox Text="{Binding TestValue1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="220" Padding="6,5" Margin="0,0,8,4" AutomationProperties.Name="{lang:Translate Value='Erstes Textfeld der Grenze'}"/>
+                                    <TextBox Text="{Binding TestValue2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="220" Padding="6,5" Margin="0,0,8,4" AutomationProperties.Name="{lang:Translate Value='Zweites Textfeld der Grenze'}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding TestResult, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{lang:Translate Value='Wörter für den Zielwert'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding GoalWords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Wörter für den Zielwert'}"/>
+                        <TextBlock Text="{lang:Translate Value='Mit Komma trennen, Klammern und Punkt sind egal. Beispiel: opt, Ziel'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <TextBlock Text="{lang:Translate Value='Wörter für die zulässige Variation'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding VariationWords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Wörter für die zulässige Variation'}"/>
+                        <TextBlock Text="{lang:Translate Value='Beispiel: max, tolerabel'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <TextBlock Text="{lang:Translate Value='Wörter ohne Bedeutung'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding IgnoredWords, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AutomationProperties.Name="{lang:Translate Value='Wörter ohne Bedeutung'}"/>
+                        <TextBlock Text="{lang:Translate Value='Diese Bemerkungen werden vor dem Lesen entfernt.'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <TextBlock Text="{lang:Translate Value='Eigene Namen für Messgrößen'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding MetricNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AcceptsReturn="True" MinHeight="64" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{lang:Translate Value='Eigene Namen für Messgrößen'}"/>
+                        <TextBlock Text="{lang:Translate Value='Je Zeile Name = Messgröße. Beispiel: MLD = Dmean'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <WrapPanel Margin="0,12,0,0">
+                            <TextBlock Text="{lang:Translate Value='V20 ohne Einheit bedeutet'}" Style="{StaticResource SettingsLabel}" Margin="0,0,8,6"/>
+                            <ComboBox ItemsSource="{Binding UnitsForV, Mode=OneWay}" SelectedValue="{Binding UnitForBareV, Mode=TwoWay}" SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="130" Margin="0,0,24,6" AutomationProperties.Name="{lang:Translate Value='V20 ohne Einheit bedeutet'}"/>
+                            <TextBlock Text="{lang:Translate Value='D2 ohne Einheit bedeutet'}" Style="{StaticResource SettingsLabel}" Margin="0,0,8,6"/>
+                            <ComboBox ItemsSource="{Binding UnitsForD, Mode=OneWay}" SelectedValue="{Binding UnitForBareD, Mode=TwoWay}" SelectedValuePath="Key" DisplayMemberPath="Value" MinWidth="130" Margin="0,0,0,6" AutomationProperties.Name="{lang:Translate Value='D2 ohne Einheit bedeutet'}"/>
+                        </WrapPanel>
+                        <CheckBox Content="{lang:Translate Value='Organgrenze ohne Vergleichszeichen nicht bewerten'}" IsChecked="{Binding OrganLimitNeedsOperator, Mode=TwoWay}" Margin="0,8,0,0"/>
+                        <TextBlock Text="{lang:Translate Value='Aus: Eine Organgrenze ohne Zeichen gilt als höchstens. Bei Zielvolumen ist immer ein Zeichen nötig.'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                        <Expander Header="{lang:Translate Value='Umschreibregeln für besondere Schreibweisen'}" Margin="0,12,0,0">
+                            <StackPanel>
+                        <TextBlock Text="{lang:Translate Value='Umschreibregeln'}" Style="{StaticResource SettingsLabel}" Margin="0,8,0,4"/>
+                        <TextBox Text="{Binding Rewrites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsPathBox}" AcceptsReturn="True" MinHeight="80" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{lang:Translate Value='Umschreibregeln'}"/>
+                        <TextBlock Text="{lang:Translate Value='Je Zeile regulärer Ausdruck =&gt; Ersatztext, angewendet auf den ganzen Text einer Grenze. Die erste passende Regel gilt. Im Bericht steht weiter der Originaltext.'}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Expander>
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button Content="{lang:Translate Value='Mitgelieferte Regeln einsetzen'}" Click="DefaultPrescriptionSyntaxClicked" Padding="12,7" Margin="0,0,8,6"/>
+                            <Button Content="{lang:Translate Value='Als versionierten Entwurf übernehmen'}" Click="StagePrescriptionSyntaxClicked" Padding="12,7" Margin="0,0,0,6" Background="#0F766E" Foreground="White" FontWeight="SemiBold"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="PrescriptionSyntaxStatusText" TextWrapping="Wrap" Foreground="#92400E" Margin="0,6,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ClearPlan.Core.Localization;
 
 namespace ClearPlan.Core.Review
 {
@@ -48,16 +49,25 @@ namespace ClearPlan.Core.Review
         private const string Maximal = "max";
         private static readonly Regex Limit = new Regex(@"^(?<op><=|>=|<|>|≤|≥)?(?<value>\d+(?:[.,]\d+)?)(?<unit>cGy|Gy|%|ccm|cc|cm3|cm³)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Sentence = new Regex(@"^(?<metric>[^<>≤≥]+?)\s*(?<limit>(?:<=|>=|<|>|≤|≥)\s*\d+(?:[.,]\d+)?\s*(?:cGy|Gy|%|ccm|cc|cm3|cm³)?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        private static readonly Regex LevelSuffix = new Regex(@"^(?<metric>.*?)\s*\(?\s*(?<level>optimal|opt|aim|maximal|max)\s*\.?\s*\)?\s*\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        public static List<PrescriptionGoal> Read(IEnumerable<PrescriptionLimit> limits)
+        public static List<PrescriptionGoal> Read(IEnumerable<PrescriptionLimit> limits, PrescriptionSyntax syntax = null)
         {
-            var read = (limits ?? Enumerable.Empty<PrescriptionLimit>()).Where(item => item != null).Select(ReadOne).ToList();
+            syntax = syntax ?? PrescriptionSyntax.Default();
+            var read = (limits ?? Enumerable.Empty<PrescriptionLimit>()).Where(item => item != null).Select(item => ReadOne(item, syntax)).ToList();
             var result = new List<PrescriptionGoal>();
             foreach (var group in read.GroupBy(goal => goal.Unclear != null ? Guid.NewGuid().ToString() :
                 string.Join("|", (goal.Structure ?? string.Empty).ToUpperInvariant(), goal.Metric.Key, goal.Unit, Direction(goal.Comparator))))
                 result.Add(Combine(group.ToList()));
             return result;
+        }
+
+        /// <summary>How one free-text organ limit is read; for the test field of the settings.</summary>
+        public static string Explain(string value1, string value2, PrescriptionSyntax syntax)
+        {
+            PrescriptionGoal goal = ReadOne(new PrescriptionLimit { Structure = "Test", Type = "FreeText", Value1 = value1, Value2 = value2 }, syntax ?? PrescriptionSyntax.Default());
+            if (goal.Unclear != null) return ReviewLanguage.Label("Nicht eindeutig, wird nur zitiert: ", "Ambiguous, quoted only: ") + ReviewLanguage.Text(goal.Unclear) + ".";
+            return goal.Metric.Key + " " + goal.Comparator.Replace("<=", "≤").Replace(">=", "≥") + " " + goal.Goal.Value.ToString("0.###", CultureInfo.InvariantCulture) + " " + goal.Unit +
+                (goal.Level == Optimal ? ReviewLanguage.Label(" · Zielwert", " · goal") : goal.Level == Maximal ? ReviewLanguage.Label(" · zulässige Variation", " · tolerated variation") : string.Empty);
         }
 
         internal static string Direction(string comparator)
@@ -81,7 +91,7 @@ namespace ClearPlan.Core.Review
             return goal;
         }
 
-        private static PrescriptionGoal ReadOne(PrescriptionLimit source)
+        private static PrescriptionGoal ReadOne(PrescriptionLimit source, PrescriptionSyntax syntax)
         {
             string structure = (source.Structure ?? string.Empty).Trim();
             Match priority = Regex.Match(structure, @"\s*\((\d+)\)$");
@@ -102,7 +112,7 @@ namespace ClearPlan.Core.Review
                 case "MinimumMeanDose": return Typed(goal, source, GoalMetric.Simple(GoalMetric.Mean), ">=", first);
                 case "MaximumDvhDose": return DoseVolume(goal, source, "<=", first, second);
                 case "MinimumDvhDose": return DoseVolume(goal, source, ">=", first, second);
-                case "FreeText": return FreeText(goal, source, first, second);
+                case "FreeText": return FreeText(goal, source, first, second, syntax);
                 default: return Refuse(goal, "Art der Vorgabe unbekannt");
             }
         }
@@ -118,8 +128,11 @@ namespace ClearPlan.Core.Review
             return Typed(goal, source, GoalMetric.Dose(volume, volumeUnit), comparator, dose);
         }
 
-        private static PrescriptionGoal FreeText(PrescriptionGoal goal, PrescriptionLimit source, string first, string second)
+        private static PrescriptionGoal FreeText(PrescriptionGoal goal, PrescriptionLimit source, string first, string second, PrescriptionSyntax syntax)
         {
+            string rewritten = syntax.Rewrite((first + " " + second).Trim());
+            if (rewritten != null) { first = rewritten; second = string.Empty; }
+            first = syntax.StripIgnored(first); second = syntax.StripIgnored(second);
             string metricText = first, limitText = second;
             if (first.Length == 0 || second.Length == 0)
             {
@@ -128,14 +141,14 @@ namespace ClearPlan.Core.Review
                 metricText = sentence.Groups["metric"].Value; limitText = sentence.Groups["limit"].Value;
             }
             string level; GoalMetric metric;
-            if (!TryMetric(metricText, out metric, out level))
+            if (!TryMetric(metricText, syntax, out metric, out level))
             {
-                if (TryMetric(limitText, out metric, out level)) { string swap = metricText; metricText = limitText; limitText = swap; }
+                if (TryMetric(limitText, syntax, out metric, out level)) { string swap = metricText; metricText = limitText; limitText = swap; }
                 else
                 {
                     // "30 %" next to "20 Gy": D30% <= 20 Gy and V20Gy <= 30 % are the same statement.
-                    string bare = StripLevel(metricText, out level), op, volumeUnit; double volume;
-                    if (IsDose(bare)) { string swap = bare; bare = StripLevel(limitText, out level); limitText = swap; }
+                    string bare = StripLevel(metricText, syntax, out level), op, volumeUnit; double volume;
+                    if (IsDose(bare)) { string swap = bare; bare = StripLevel(limitText, syntax, out level); limitText = swap; }
                     if (!IsDose(limitText) || !TryLimit(bare, out op, out volume, out volumeUnit) || op != null ||
                         (volumeUnit != ReviewUnitCodes.Percent && volumeUnit != ReviewUnitCodes.CubicCentimeter))
                         return Refuse(goal, "Freitext nicht eindeutig");
@@ -145,7 +158,7 @@ namespace ClearPlan.Core.Review
             goal.Level = level;
             // Free-text organ limits are written without a sign and always mean "at most". For targets either is possible.
             string explicitOperator, unit; double value;
-            if (source.IsTarget && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))
+            if ((source.IsTarget || syntax.OrganLimitNeedsOperator) && (!TryLimit(limitText, out explicitOperator, out value, out unit) || explicitOperator == null))
                 return Refuse(goal, "Richtung der Vorgabe fehlt");
             return Typed(goal, source, metric, "<=", limitText);
         }
@@ -166,19 +179,21 @@ namespace ClearPlan.Core.Review
             return goal;
         }
 
-        private static bool TryMetric(string text, out GoalMetric metric, out string level)
+        private static bool TryMetric(string text, PrescriptionSyntax syntax, out GoalMetric metric, out string level)
         {
             level = null;
             // "Dmax" itself ends in "max"; read the plain metric first.
-            return GoalMetric.TryParse(text, out metric) || GoalMetric.TryParse(StripLevel(text, out level), out metric);
+            return syntax.TryMetric(text, out metric) || syntax.TryMetric(StripLevel(text, syntax, out level), out metric);
         }
 
-        private static string StripLevel(string text, out string level)
+        private static string StripLevel(string text, PrescriptionSyntax syntax, out string level)
         {
-            Match match = LevelSuffix.Match(text ?? string.Empty);
             level = null;
+            string words = string.Join("|", syntax.GoalWords.Concat(syntax.VariationWords).OrderByDescending(word => word.Length).Select(Regex.Escape));
+            if (words.Length == 0) return text;
+            Match match = Regex.Match(text ?? string.Empty, @"^(?<metric>.*?)\s*\(?\s*(?<level>" + words + @")\s*\.?\s*\)?\s*\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!match.Success) return text;
-            level = match.Groups["level"].Value.StartsWith("max", StringComparison.OrdinalIgnoreCase) ? Maximal : Optimal;
+            level = syntax.VariationWords.Contains(match.Groups["level"].Value, StringComparer.OrdinalIgnoreCase) ? Maximal : Optimal;
             return match.Groups["metric"].Value;
         }
 
