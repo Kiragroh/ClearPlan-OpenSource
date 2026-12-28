@@ -39,7 +39,8 @@ Software tests are not evidence of clinical safety or effectiveness.
   components. The Eclipse host is read-only. The RayStation adapter is illustrative
   and unvalidated, not feature-equivalent clinical support.
 
-See the [actual Settings gallery](docs/settings-gallery.md) for editable defaults,
+See the [Interface gallery](docs/gui-gallery.md) for the review pages and the
+[actual Settings gallery](docs/settings-gallery.md) for editable defaults,
 constraint history, aliases, and check selection. These patient-free captures use
 the real WPF views with public configuration fixtures and labeled demo history.
 

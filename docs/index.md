@@ -15,6 +15,7 @@ Start with your task, then consult the detailed method when you need its exact b
 - [Display language](LANGUAGE.md): German/English behavior and identity preservation.
 - [Native testing and the Runner](native-testing.md): portable tests versus authorized ESAPI/Citrix integration tests.
 - [Actual Settings gallery](settings-gallery.md): patient-free screenshots of editable configuration.
+- [Interface gallery](gui-gallery.md): patient-free screenshots of overview, goals, wording, DVH, and CT views.
 
 ## Methods and review behavior
 

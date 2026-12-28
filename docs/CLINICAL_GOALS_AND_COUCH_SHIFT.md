@@ -1,5 +1,7 @@
 # Clinical goals from three sources and couch shift
 
+Screenshots: [Interface gallery](gui-gallery.md).
+
 ## Goal sources
 
 ClearPlan lists goals from three sources and never mixes them up:
@@ -37,7 +39,9 @@ Rules for reading:
 
 - Dose and volume are told apart by their units, not by their position.
 - A percent dose refers to the dose prescribed to that target. Without it the limit is not evaluated.
-- Two limits for the same metric marked as optimal and maximum become goal and variation.
+- Two limits for the same metric marked as optimal and maximum become goal and variation. The word may
+  stand with the metric, the limit, or the organ name (`Bladder (2) optimal`).
+- Rows of a prescription template that were left empty are skipped.
 - Anything ambiguous is quoted and not evaluated. Nothing is guessed.
 - Limits are not evaluated when plan and prescription have different fraction numbers, when no single
   structure matches, or when the plan has no valid dose.
@@ -52,6 +56,7 @@ wording. It can be edited under **Settings > Prescription**, which has a test fi
 | `goalWords`, `variationWords` | Words that mark the optimal and the maximum limit |
 | `ignoredWords` | Words without meaning for the limit |
 | `metricNames` | Local names, for example `"MLD": "Dmean"` |
+| `structureNames` | Local organ names, for example `"Lens": "Lens_L, Lens_R"`; the limit then holds for each structure |
 | `unitForBareV`, `unitForBareD` | Unit assumed for `V20` or `D2`; empty means the limit is not evaluated |
 | `organLimitNeedsOperator` | `true`: an organ limit without a sign is not evaluated. `false`: it means "at most" |
 | `rewrites` | Search patterns for other wording |
@@ -63,11 +68,26 @@ An unreadable file is reported as a data source message and the supplied wording
 The first report page and the overview show the couch movement from the user origin to each isocenter,
 seen from the foot end of the couch towards the gantry. It is calculated from the user origin, the
 isocenter, and the treatment orientation. Eight orientations are supported: head or feet first, each
-supine, prone, or on either side. Other orientations and a missing user origin give no shift.
+supine, prone, or on either side. Other orientations give no shift.
+
+`CouchShiftReference` in `settings.ini` (**Settings > Paths & sources**) sets the starting point:
+
+| Value | Behavior |
+|---|---|
+| `UserOrigin` (default) | Without a user origin there is no shift, and PlanCheck reports it |
+| `UserOriginOrDicomOrigin` | Without a user origin the shift starts from the DICOM origin of the CT. Choose this only where the lasers are set to it |
+| `Off` | Overview and report leave the shift out |
+
+A user origin that is set always takes precedence. The report names the reference it used.
 
 **ClearPlan cannot see whether the user origin lies on the CT markers.** The report says so next to
 the shift. PlanCheck adds two findings: user origin not set or at the DICOM origin, and treatment
 orientation different from the image orientation.
+
+In read-only Eclipse runs, the shift agreed with Eclipse's own conversion to user coordinates for
+16 isocenters: head first supine, feet first supine, and feet first prone. The largest difference was
+0.0005 cm. The reference was the DICOM origin. A plan with a user origin and the other orientations
+have been tested with calculated examples only.
 
 The couch angle is not part of the shift. Before clinical use, compare the shift with the printed
 report of your own system for every orientation you treat.

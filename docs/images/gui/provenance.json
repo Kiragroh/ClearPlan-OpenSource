@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "capturedUtc": "2026-12-28T09:28:56Z",
+  "codeCommit": "d418246b8edbf3b0019fb5c5d75bb7725e60678c",
+  "language": "en",
+  "method": "Actual WPF views rendered with RenderTargetBitmap at 192 DPI; no image retouching",
+  "privacy": "Public synthetic scenario goal-sources only; no patients, credentials, or institutional network paths",
+  "interpretation": "Interface illustrations, not clinical validation",
+  "files": [
+    {
+      "path": "docs/images/gui/gui-ct-views.png",
+      "sha256": "b9ef1886723b9ddb13ca4eb97e98fa17d8b03b4e0515dbbb3b9d20c527f8b50a"
+    },
+    {
+      "path": "docs/images/gui/gui-dvh.png",
+      "sha256": "d2643a6f04b7cc8e77f362fbbe89104e68a5fb726afdfc61cebc7c47cf8c9821"
+    },
+    {
+      "path": "docs/images/gui/gui-goal-selection.png",
+      "sha256": "8be367ad588f236c38a3fc8e254c96d49b774981fcc5b48686e1abb9641db590"
+    },
+    {
+      "path": "docs/images/gui/gui-overview.png",
+      "sha256": "4ed35d75f247e43daa6fb959d4b1ee0fa6160c613acefe96e171dab283c4ee80"
+    },
+    {
+      "path": "docs/images/gui/gui-plancheck.png",
+      "sha256": "1e5b0521240cc1b3ce905cd7d4db9f438ee50b5aa99fed652960c01302835c1a"
+    },
+    {
+      "path": "docs/images/gui/gui-prescription-wording.png",
+      "sha256": "33e53c8e9cf0984a132d27296e1af82c62af2fe9ad556d9d2b49eba23bf9b25b"
+    }
+  ]
+}
