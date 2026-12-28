@@ -34,7 +34,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (document == null) throw new ArgumentNullException("document");
             var html = new StringBuilder(32768);
             html.Append("<!DOCTYPE html>\n<html lang=\"").Append(ReviewLanguage.Code).Append("\"><head><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-            html.Append("<title>Plan Quality Report — ").Append(E(document.PlanDisplayLabel)).Append("</title><style>").Append(Styles).Append(CompactStyles).Append("</style></head><body>");
+            html.Append("<title>Plan Quality Report — ").Append(E(document.PlanDisplayLabel)).Append("</title><style>").Append(Styles).Append(CompactStyles).Append(PlanReportStyles).Append("</style></head><body>");
             html.Append("<!-- THESIS: inspect the current detached review without reacquiring plan data. OWN-WORLD: Clinical Blueprint navy headings, teal wayfinding, white evidence tables. STORY: identify the plan, inspect goals and checks, then dose and image evidence. FIRST VIEWPORT: report identity and timestamp above a compact plan table and clinical goals. FORM: precisely scoped report extension of DESIGN.md, code-led. FINISH: regression tests and bounded desktop/mobile review; incumbent DESIGN.md retained. -->");
             html.Append("<div class=\"report\"><header><h1>Plan Quality Report</h1><p class=\"identity\">").Append(E(document.PatientDisplayLabel)).Append(" <span class=\"separator\">/</span> ").Append(E(document.PlanDisplayLabel)).Append("</p>");
             html.Append("<p class=\"snapshot\">").Append(E(ReviewLanguage.Label("Aktueller Datenstand · ", "Current snapshot · "))).Append(document.GeneratedUtc == default(DateTimeOffset) ? Missing : E(ReportPdf.FormatLocal(document.GeneratedUtc))).Append("</p>");
@@ -44,7 +44,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (document.PlanSum != null) PlanSumNavigation(html, document);
             else
             {
-            html.Append("<nav aria-label=\"").Append(E(ReviewLanguage.Label("Reportabschnitte", "Report sections"))).Append("\"><a href=\"#goals\">").Append(E(ReviewReportLabels.Text("Clinical goals"))).Append("</a><a href=\"#checks\">PlanCheck</a><a href=\"#dvh\">DVH</a><a href=\"#parameters\">").Append(E(ReviewReportLabels.Text("Plan parameters"))).Append("</a><a href=\"#ct\">CT</a>");
+            html.Append("<nav aria-label=\"").Append(E(ReviewLanguage.Label("Reportabschnitte", "Report sections"))).Append("\"><a href=\"#setup\">").Append(E(ReviewReportLabels.Text("Couch shift"))).Append("</a><a href=\"#goals\">").Append(E(ReviewReportLabels.Text("Clinical goals"))).Append("</a><a href=\"#checks\">PlanCheck</a><a href=\"#dvh\">DVH</a><a href=\"#parameters\">").Append(E(ReviewReportLabels.Text("Plan parameters"))).Append("</a><a href=\"#ct\">CT</a>");
             if (document.IncludeBeamEyeViews) html.Append("<a href=\"#bev\">BEV / DRR</a>");
             html.Append("</nav>");
             }
@@ -107,6 +107,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private static void PlanDetails(StringBuilder html, ReviewReportDocument document, bool withDose, string heading)
         {
             Plans(html, document, heading);
+            Setup(html, document);
             if (withDose) Goals(html, document);
             Checks(html, document);
             if (withDose) { Mappings(html, document); Dvh(html, document); }
@@ -205,6 +206,41 @@ namespace ClearPlan.Reporting.MigraDoc
             EndTable(html, plans.Count, 5); html.Append("</section>");
         }
 
+        /// <summary>Same first block as the PDF: positioning, prescription, couch shift and fields.</summary>
+        private static void Setup(StringBuilder html, ReviewReportDocument document)
+        {
+            var setup = document.TreatmentSetup;
+            var plan = Rows(document.Plans).FirstOrDefault() ?? new ReviewReportPlanRow();
+            Section(html, "setup", "Couch shift");
+            html.Append("<dl class=\"pairs\">");
+            foreach (var pair in ReportPdf.PatientPairs(document, plan, setup).Concat(ReportPdf.PrescriptionPairs(plan, setup)).Skip(2))
+                html.Append("<div><dt>").Append(E(pair.Key)).Append("</dt><dd>").Append(E(pair.Value)).Append("</dd></div>");
+            html.Append("</dl>");
+            string unavailable = ReportPdf.CouchShiftUnavailable(setup);
+            if (unavailable != null) Paragraph(html, unavailable, "empty");
+            else
+            {
+                Paragraph(html, ReportPdf.CouchShiftHint(), "check-first");
+                Paragraph(html, ReportPdf.CouchShiftOrigin(setup), "note");
+                foreach (var shift in setup.Shifts)
+                {
+                    html.Append("<h3>").Append(E(ReportPdf.CouchShiftTitle(shift) + ReportPdf.CouchShiftFields(shift))).Append("</h3>");
+                    if (!shift.Available) { Paragraph(html, ReviewLanguage.Label("Isozentrum nicht verfügbar; keine Verschiebung angegeben.", "Isocenter unavailable; no shift given."), "note"); continue; }
+                    html.Append("<div class=\"moves\">");
+                    foreach (var move in ReportPdf.Moves(shift))
+                        html.Append("<div><img alt=\"\" width=\"110\" src=\"data:image/png;base64,").Append(Convert.ToBase64String(CouchShiftPictogram.Render(move.Axis, move.Sign)))
+                            .Append("\"><br><strong>").Append(E(move.Text)).Append("</strong> ").Append(E(move.Name)).Append("</div>");
+                    html.Append("</div>");
+                }
+            }
+            html.Append("</section>");
+            Section(html, "fields", "Fields");
+            var fields = ReportPdf.FieldLines(document.PlanAnalysis, setup);
+            Table(html, ReportPdf.FieldHeadings);
+            foreach (var field in fields) Row(html, field);
+            EndTable(html, fields.Count, ReportPdf.FieldHeadings.Length); html.Append("</section>");
+        }
+
         private static void Goals(StringBuilder html, ReviewReportDocument document)
         {
             Section(html, "goals", "Clinical goals");
@@ -212,14 +248,23 @@ namespace ClearPlan.Reporting.MigraDoc
                 row => row.SourceLabel, row => row.StableId, row => row.Priority);
             bool hasEclipse = rows.Any(row => ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId) == ReviewGoalPresentation.EclipseKind);
             if (!string.IsNullOrWhiteSpace(document.GoalSourceNote())) Paragraph(html, document.GoalSourceNote(), "note");
-            if (rows.Count == 0)
+            bool deselected = rows.Count == 0 && document.SelectablePqmRows().Count > 0;
+            if (deselected) Paragraph(html, ReportPdf.NoGoalSelectedText(), "empty");
+            else if (rows.Count == 0)
                 Paragraph(html, ReviewLanguage.Label(
                     "Keine klinischen Ziele vorhanden: weder in Eclipse hinterlegt noch aus der Konfiguration zugeordnet. Das ist keine bestandene Prüfung.",
                     "No clinical goals: none assigned in Eclipse and none matched from the configuration. This is not a passed review."), "empty");
             string eclipseNote = ReportPdf.EclipseGoalNote(rows, Rows(document.Sources).ToList());
-            if (eclipseNote != null)
+            if (eclipseNote != null && !deselected)
                 Paragraph(html, eclipseNote + (rows.Count == 0 ? "" : ReportPdf.GoalFallbackSuffix()), "note");
-            if (rows.Count == 0) { html.Append("</section>"); return; }
+            string wording = ReportPdf.GoalWordingText(rows);
+            rows = rows.Where(row => !PrescriptionGoalRows.IsWordingOnly(row.StableId, row.Unit)).ToList();
+            if (rows.Count == 0)
+            {
+                if (wording != null) Paragraph(html, wording, "note");
+                if (document.GoalSelectionNote().Length > 0) Paragraph(html, document.GoalSelectionNote(), "note");
+                html.Append("</section>"); return;
+            }
             bool hasPriority = rows.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
             bool hasVariation = rows.Any(row => row.Variation.HasValue);
             var headings = new List<string>();
@@ -242,12 +287,14 @@ namespace ClearPlan.Reporting.MigraDoc
                 if (hasPriority) Cell(html, T(row.Priority, "–"));
                 Cell(html, row.TemplateStructure == row.ResolvedStructureId ? T(row.TemplateStructure) : T(row.TemplateStructure) + " → " + T(row.ResolvedStructureId));
                 Cell(html, row.Objective);
-                Cell(html, row.Goal.HasValue ? T(row.Comparator) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
-                if (hasVariation) Cell(html, WithUnit(row.Variation, row.Unit));
+                Cell(html, row.Goal.HasValue ? ReportPdf.Sign(T(row.Comparator)) + " " + WithUnit(row.Goal, row.Unit) : ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
+                if (hasVariation) Cell(html, row.Variation.HasValue ? WithUnit(row.Variation, row.Unit) : "–");
                 Cell(html, WithUnit(row.AchievedValue, row.Unit));
                 StatusCell(html, row.Status, ReviewImageRenderer.PqmUnavailableReason(row), row.Severity); html.Append("</tr>");
             }
             EndTable(html, rows.Count, headings.Count);
+            if (wording != null) Paragraph(html, wording, "note");
+            if (document.GoalSelectionNote().Length > 0) Paragraph(html, document.GoalSelectionNote(), "note");
             if (rows.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail)) Paragraph(html, ReviewReportLabels.GoalGradeNote(), "note");
             html.Append("</section>");
         }
@@ -484,6 +531,10 @@ namespace ClearPlan.Reporting.MigraDoc
         }
 
         // Reading-oriented report density; preserve the incumbent Clinical Blueprint palette.
+        // Plain print look shared with the PDF: Arial, black headings, one line below the column heads, no fills.
+        private const string PlanReportStyles = @"
+html,.report{background:#FFFFFF}body{font-family:Arial,sans-serif;color:#1A1A1A}h1,h2,h3{color:#000000}h1{border-bottom:2px solid #000000;padding-bottom:6px}thead th{background:none;color:#1A1A1A;font-weight:400;border-bottom:1px solid #000000}th,td{border-color:transparent}thead th{border-bottom-color:#000000}tbody tr:nth-child(even){background:none}.table-scroll{border:0}.goal-source th{color:#000000;border-bottom:0}.status{background:none;padding:0}.pairs{margin:0 0 12px;columns:2}.pairs div{break-inside:avoid;margin-bottom:3px}.pairs dt{display:inline;font-weight:700}.pairs dd{display:inline;margin:0 0 0 8px}.check-first{font-weight:700;margin:8px 0 2px}.moves{display:table;width:100%;table-layout:fixed;margin:4px 0 12px}.moves>div{display:table-cell}
+";
         private const string CompactStyles = @"
 .plan-chapter{margin-top:40px;padding-top:20px;border-top:2px solid #0F766E}.plan-chapter>h2{font-size:26px}section[id$=-dvh] .plot{max-height:540px;object-fit:contain}@media print{.plan-chapter{page-break-before:always;border-top:0;margin-top:0}section[id$=-dvh] .plot{max-height:100mm}}
 .report{max-width:1280px;padding:28px 36px}header{padding-bottom:16px}h1{font-size:32px;margin-bottom:8px}.identity{font-size:18px}.snapshot{font-size:13px}section{margin-top:24px}h2{font-size:20px;margin-bottom:8px}h3{margin-top:16px}.table-scroll{margin:8px 0 12px}table{font-size:13px}th,td{padding:7px 10px}.note{font-size:12px;line-height:1.45;margin:6px 0}nav a{text-underline-offset:4px}table{font-variant-numeric:tabular-nums}nav{padding:10px 0}.status{font-weight:600}#dvh .plot{max-height:540px;object-fit:contain}@media(max-width:800px){.report{padding:20px 16px}.identity{font-size:16px}#dvh .plot{min-width:0}#dvh{overflow-x:visible}}@media print{.report{padding:0}section{margin-top:16px}h2{font-size:14pt}.note{font-size:8pt}th,td{padding:4px 6px}#dvh .plot{max-height:100mm}}

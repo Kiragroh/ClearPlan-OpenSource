@@ -96,6 +96,7 @@ namespace ClearPlan.Reporting
                 PlanImages = (snapshot.PlanImages ?? new List<ReviewPlanImage>())
                     .Where(image => image != null && string.Equals(image.PlanKey, snapshot.ActivePlanKey, StringComparison.Ordinal))
                     .Select(image => (snapshot.IsodoseDisplay ?? IsodoseDisplayConfiguration.CreateDefault()).Apply(MapImage(image))).ToList(),
+                TreatmentSetup = snapshot.TreatmentSetup,
                 PlanAnalysis = snapshot.PlanAnalysis == null ? null : ClearPlan.Core.PlanAnalysis.PlanAnalysisSnapshot.Copy(snapshot.PlanAnalysis)
             };
 
@@ -188,7 +189,7 @@ namespace ClearPlan.Reporting
                 Unit = pqm.Unit,
                 Status = pqm.Status,
                 Severity = pqm.Severity,
-                Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription, Priority = pqm.Priority
+                Explanation = pqm.Explanation, SourceLabel = pqm.SourceLabel, MappingDescription = pqm.MappingDescription, Priority = pqm.Priority, ReferenceDoseGy = pqm.ReferenceDoseGy
             };
         }
 

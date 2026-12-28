@@ -323,8 +323,8 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
                         for (int d = 0; d <= 5; d++)
                         { g.DrawLine(grid, x(max * d / 5), 80, x(max * d / 5), 400); Text(g, (max * d / 5).ToString("0.#", CultureInfo.InvariantCulture), font, brush, x(max * d / 5), 425); }
                     }
-                    Text(g, "Dose [Gy]", font, brush, 720, 465);
-                    g.DrawString("Cumulative volume [%]", font, brush, 90, 20);
+                    Text(g, ReviewLanguage.Label("Dosis [Gy]", "Dose [Gy]"), font, brush, 720, 465);
+                    g.DrawString(ReviewLanguage.Label("Kumulatives Volumen [%]", "Cumulative volume [%]"), font, brush, 90, 20);
                     foreach (var entry in legend)
                     {
                         var row = entry.Series;

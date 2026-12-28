@@ -67,7 +67,7 @@ namespace ClearPlan.Core.Tests
 
         private static ReviewReportDocument DvhLegendFixture(int count)
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+            var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             data.LanguageCode = "en";
             data.DvhSeries = Enumerable.Range(0, count).Select(index => new ReviewReportDvhSeries {
                 StructureId = "DEMO_" + index,
@@ -91,7 +91,7 @@ namespace ClearPlan.Core.Tests
             typeof(ReportPdf).GetMethod("AddFieldReviews",BindingFlags.Instance|BindingFlags.NonPublic)
                 .Invoke(new ReportPdf(),new object[] { emptySection,staticAnalysis,false,false });
             TestAssert.Equal(0,emptySection.Elements.Count,"Do not reserve full pages for unavailable rate trajectories.");
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+            var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             data.Synthetic = false;
             data.Title = "Do not use this changing title";
             data.ModeLabel = "Local review; incomplete geometry is not clearance.";
@@ -112,7 +112,7 @@ namespace ClearPlan.Core.Tests
 
         public static void PatientIdentityIsInTheRepeatingFooter()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+            var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             data.Synthetic = false;
             data.PatientDisplayLabel = "Example-Family, Demo-Given | ID: DEMO-001";
             var document = new Document(); var section = document.AddSection();
@@ -174,7 +174,7 @@ namespace ClearPlan.Core.Tests
         {
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+                var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
                 data.PatientDisplayLabel = "DO-NOT-COPY-NATIVE-IDENTITY";
                 var method = typeof(ReportPdf).GetMethod("AddReviewHeaderAndFooter", BindingFlags.Instance | BindingFlags.NonPublic);
                 var document = new Document(); var section = document.AddSection();
@@ -281,7 +281,7 @@ namespace ClearPlan.Core.Tests
 
         public static void SixSourcesFitTheSummaryPage()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+            var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             data.Synthetic = false;
             data.Title = "ClearPlan - Native plan review";
             data.Subtitle = "Read-only development PDF preview";
@@ -309,14 +309,14 @@ namespace ClearPlan.Core.Tests
             foreach (var item in summary) elements.Add((DocumentObject)item);
             var renderer = new MigraDoc.Rendering.PdfDocumentRenderer(true) { Document = document };
             renderer.RenderDocument();
-            if (renderer.PdfDocument.PageCount != 1)
+            if (renderer.PdfDocument.PageCount != 2)
             {
                 string diagnostic = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ClearPlan-summary-regression-" + Guid.NewGuid().ToString("N") + ".pdf");
                 renderer.PdfDocument.Save(diagnostic);
                 Console.WriteLine("Synthetic summary pagination diagnostic: " + diagnostic);
             }
-            TestAssert.Equal(1, renderer.PdfDocument.PageCount,
-                "The field-naming source must not orphan a final source row onto a nearly empty summary continuation.");
+            TestAssert.Equal(2, renderer.PdfDocument.PageCount,
+                "Setup, goals and plan parameters of a two-field plan take two wide pages. The field-naming source must not orphan a final source row onto a nearly empty summary continuation.");
         }
 
         public static void CtSectionsHaveDedicatedPages()
@@ -497,7 +497,7 @@ namespace ClearPlan.Core.Tests
         {
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                var data = Landscape(SyntheticScenarioFactory.Create("mixed-review"));
                 data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
                 var plan = data.PlanAnalysis;
                 plan.TargetSelectionMode = "AutomaticLowestPam";
@@ -543,7 +543,7 @@ namespace ClearPlan.Core.Tests
         {
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                var data = Landscape(SyntheticScenarioFactory.Create("mixed-review"));
                 data.IncludeBeamEyeViews = false;
                 data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
                 data.PlanAnalysis.TargetQuality = new List<ReviewTargetQuality> { new ReviewTargetQuality { StructureId = "PTV_SYNTHETIC", TargetVolumeCm3 = 1 } };
@@ -560,7 +560,7 @@ namespace ClearPlan.Core.Tests
 
         public static void CompactCtPlateUsesOnePageAndSharedLegend()
         {
-            var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("baseline-pass"));
+            var data = Landscape(SyntheticScenarioFactory.Create("baseline-pass"));
             var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(new ReportPdf(), new object[] { data });
             var section = document.Sections[0]; section.Elements.Clear();
@@ -672,7 +672,7 @@ namespace ClearPlan.Core.Tests
         {
             using (ClearPlan.Core.Localization.ReviewLanguage.Scope("en"))
             {
-                var data = new ReviewSnapshotReportMapper().Map(SyntheticScenarioFactory.Create("mixed-review"));
+                var data = Landscape(SyntheticScenarioFactory.Create("mixed-review"));
                 data.PlanImages = SyntheticPlanImageFactory.Create(data.ActivePlanKey);
                 data.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
                 data.Sources[0].Message = "SOURCE_PROSE_MUST_NOT_PRINT";
@@ -783,13 +783,17 @@ namespace ClearPlan.Core.Tests
             }
         }
 
+        /// <summary>One wide section: these tests look at contents and page breaks, PlanReportLayoutTests at the portrait default.</summary>
+        private static ReviewReportDocument Landscape(ClearPlan.Core.Review.ReviewSnapshot snapshot)
+        { var data = new ReviewSnapshotReportMapper().Map(snapshot); data.PageLayout = "landscape"; return data; }
+
         private static Document CreateDocument()
         {
             var snapshot = SyntheticScenarioFactory.Create("mixed-review");
             snapshot.PlanImages = SyntheticPlanImageFactory.Create(snapshot.ActivePlanKey);
             snapshot.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
             return (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(new ReportPdf(), new object[] { new ReviewSnapshotReportMapper().Map(snapshot) });
+                .Invoke(new ReportPdf(), new object[] { Landscape(snapshot) });
         }
 
         private static MethodInfo RendererMethod(string name)

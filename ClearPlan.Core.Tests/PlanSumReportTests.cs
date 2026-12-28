@@ -210,7 +210,8 @@ namespace ClearPlan.Core.Tests
             snapshot.PlanAnalysis = SyntheticPlanAnalysisFactory.Create(true, true);
             snapshot.PlanImages = SyntheticPlanImageFactory.Create(snapshot.ActivePlanKey);
             var document = new ReviewSnapshotReportMapper().Map(snapshot);
-            document.LanguageCode = "en"; document.PlanDisplayLabel = label;
+            // One wide section per part; the portrait default adds a landscape section for the images.
+            document.LanguageCode = "en"; document.PlanDisplayLabel = label; document.PageLayout = "landscape";
             foreach (var plan in document.Plans) plan.DisplayLabel = label;
             return document;
         }

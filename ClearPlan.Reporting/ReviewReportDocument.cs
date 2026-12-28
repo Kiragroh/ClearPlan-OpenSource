@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ClearPlan.Core.Localization;
 using ClearPlan.Core.Review;
 using ClearPlan.Core.PlanAnalysis;
 
@@ -82,37 +83,95 @@ namespace ClearPlan.Reporting
         /// <summary>A chapter that could not be read stays in the report as unavailable.</summary>
         public bool ChapterUnavailable { get; set; }
 
+        /// <summary>User origin, orientation and couch shift per isocenter; null when the source did not supply it.</summary>
+        public ReviewTreatmentSetup TreatmentSetup { get; set; }
+
+        /// <summary>"portrait" prints text pages upright and image pages wide; "landscape" prints every page wide.</summary>
+        public string PageLayout { get; set; } = "portrait";
+
+        /// <summary>Goal sources and single goals switched on or off in the GUI.</summary>
+        public ReviewGoalSelection GoalSelection { get; set; } = new ReviewGoalSelection();
+
         /// <summary>RefDB/configured goals next to Eclipse Clinical Goals only when switched on in the GUI.</summary>
-        public bool IncludeConfiguredGoals { get; set; }
+        public bool IncludeConfiguredGoals
+        {
+            get { return GoalSelection.Source(ReviewGoalPresentation.ConfiguredKind) == true; }
+            set { GoalSelection.SetSource(ReviewGoalPresentation.ConfiguredKind, value ? true : (bool?)null); }
+        }
+
+        /// <summary>Rows that can be assessed at all: matched to a structure, or unmatched rows are shown.</summary>
+        public List<ReviewReportPqmRow> SelectablePqmRows()
+        {
+            return (PqmRows ?? new List<ReviewReportPqmRow>()).Where(row => row != null &&
+                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId))).ToList();
+        }
 
         public List<ReviewReportPqmRow> VisiblePqmRows()
         {
-            bool eclipse = HasEclipseGoals();
-            return (PqmRows ?? new List<ReviewReportPqmRow>()).Where(row => row != null &&
-                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId)) &&
-                ClearPlan.Core.Review.ReviewGoalPresentation.IsActive(GoalKind(row), eclipse, IncludeConfiguredGoals)).ToList();
+            var rows = SelectablePqmRows();
+            var states = GoalStates(rows);
+            return rows.Where((row, index) => states[index] == ReviewGoalStates.Active).ToList();
         }
 
         public bool HasEclipseGoals()
         {
-            return ClearPlan.Core.Review.ReviewGoalPresentation.HasEclipseGoals(PqmRows, row => row.SourceLabel, row => row.StableId);
+            return ReviewGoalPresentation.HasEclipseGoals(PqmRows, row => row.SourceLabel, row => row.StableId);
         }
 
         /// <summary>Names which goal source the report uses when the plan has Eclipse Clinical Goals; null otherwise.</summary>
         public string GoalSourceNote()
         {
-            if (!HasEclipseGoals()) return null;
-            int configured = (PqmRows ?? new List<ReviewReportPqmRow>()).Count(row => row != null &&
-                GoalKind(row) != ClearPlan.Core.Review.ReviewGoalPresentation.EclipseKind &&
-                (!HideUnmatched || !string.IsNullOrWhiteSpace(row.ResolvedStructureId)));
-            if (configured == 0) return null;
-            if (IncludeConfiguredGoals)
-                return ClearPlan.Core.Localization.ReviewLanguage.Label(
+            if (!HasEclipseGoals() || GoalSelection.Source(ReviewGoalPresentation.EclipseKind) == false) return null;
+            if (GoalSelection.IsSourceOn(ReviewGoalPresentation.ConfiguredKind, true))
+                return !SelectablePqmRows().Any(IsConfigured) ? null : ReviewLanguage.Label(
                     "Es gelten die Eclipse Clinical Goals des Plans. Die Zielvorgaben aus der Konfiguration (RefDB) wurden in der GUI zusätzlich zugeschaltet und stehen getrennt darunter.",
                     "The plan's Eclipse Clinical Goals apply. The configured goals (RefDB) were switched on in the GUI and are listed separately below.");
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label(
+            int hidden = HiddenConfiguredCount();
+            return hidden == 0 ? null : string.Format(System.Globalization.CultureInfo.InvariantCulture, ReviewLanguage.Label(
                 "Es gelten die Eclipse Clinical Goals des Plans. {0} Zielvorgabe(n) aus der Konfiguration (RefDB) ausgeblendet; sie lassen sich in der GUI zuschalten.",
-                "The plan's Eclipse Clinical Goals apply. {0} configured goal(s) (RefDB) hidden; they can be switched on in the GUI."), configured);
+                "The plan's Eclipse Clinical Goals apply. {0} configured goal(s) (RefDB) hidden; they can be switched on in the GUI."), hidden);
+        }
+
+        /// <summary>Goals left out by hand, as duplicates or with their source; empty when nothing was left out.</summary>
+        public string GoalSelectionNote()
+        {
+            var summary = ReviewGoalSelector.Summarize(GoalRefs(SelectablePqmRows()), GoalSelection, PlanDoseGy());
+            // The source note already names these.
+            if (GoalSourceNote() != null) summary.SourceOffCount -= HiddenConfiguredCount();
+            return summary.Disclosure();
+        }
+
+        private int HiddenConfiguredCount()
+        {
+            var rows = SelectablePqmRows();
+            var states = GoalStates(rows);
+            return rows.Where((row, index) => IsConfigured(row) && states[index] == ReviewGoalStates.SourceOff).Count();
+        }
+
+        private static bool IsConfigured(ReviewReportPqmRow row)
+        {
+            string kind = GoalKind(row);
+            return kind != ReviewGoalPresentation.EclipseKind && kind != ReviewGoalPresentation.PrescriptionKind;
+        }
+
+        private double? PlanDoseGy()
+        {
+            var plan = (Plans ?? new List<ReviewReportPlanRow>()).FirstOrDefault(row => row != null);
+            return PlanSum != null ? PlanSum.TotalPrescriptionGy : plan == null ? null : plan.TotalDoseGy;
+        }
+
+        private List<string> GoalStates(IList<ReviewReportPqmRow> rows)
+        {
+            var refs = GoalRefs(rows);
+            var states = ReviewGoalSelector.Evaluate(refs, GoalSelection, PlanDoseGy());
+            return refs.Select(item => states[item.StableId]).ToList();
+        }
+
+        private static List<ReviewGoalRef> GoalRefs(IList<ReviewReportPqmRow> rows)
+        {
+            return rows.Select((row, index) => new ReviewGoalRef { StableId = row.StableId ?? "row-" + index, Kind = GoalKind(row),
+                Structure = string.IsNullOrWhiteSpace(row.ResolvedStructureId) ? row.TemplateStructure : row.ResolvedStructureId, Objective = row.Objective,
+                Comparator = row.Comparator, Goal = row.Goal, Variation = row.Variation, Unit = row.Unit, ReferenceDoseGy = row.ReferenceDoseGy }).ToList();
         }
 
         private static string GoalKind(ReviewReportPqmRow row)
@@ -198,6 +257,8 @@ namespace ClearPlan.Reporting
         public string SourceLabel { get; set; }
         public string MappingDescription { get; set; }
         public string Priority { get; set; }
+        /// <summary>Dose that 100 % means for a prescription limit; null uses the plan dose.</summary>
+        public double? ReferenceDoseGy { get; set; }
     }
 
     public sealed class ReviewReportCheckRow

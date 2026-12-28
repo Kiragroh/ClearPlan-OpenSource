@@ -24,7 +24,7 @@
   <ItemGroup>
     <Reference Include="System"/><Reference Include="System.Core"/><Reference Include="System.Drawing"/>
   </ItemGroup>
-  <ItemGroup><Compile Include="BeamEyeViewRenderer.cs"/><Compile Include="PlanImageRenderer.cs"/><Compile Include="Properties\AssemblyInfo.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="BeamEyeViewRenderer.cs"/><Compile Include="CouchShiftPictogram.cs"/><Compile Include="PlanImageRenderer.cs"/><Compile Include="Properties\AssemblyInfo.cs"/></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ClearPlan.Core\ClearPlan.Core.csproj">
       <Project>{3715B5CB-1DD0-4129-8CFD-662EF928043D}</Project><Name>ClearPlan.Core</Name>

@@ -16,16 +16,15 @@ namespace ClearPlan.Reporting.MigraDoc
             AddReviewTitle(section, data);
             AddComponentPlanRows(section, data);
             bool summed = data.PlanSum.SummedGoalsApplicable;
-            if (summed) AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
+            if (summed) AddGoals(section, data);
             if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
                 section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
             if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0)
                 AddCheckTable(section, data.PlanCheckRows, "PlanCheck | Plan sum");
             if (!summed) return;
-            AddImagePages(section, data);
-            AddDvhPage(section, data, "Dose-volume overview | Plan sum");
             var extraMappings = ExtraMappings(data);
             if (extraMappings.Count > 0) AddMappingRows(section, extraMappings);
+            AddDosePages(section, data, true, "Dose-volume overview | Plan sum");
         }
 
         private void AddComponentPlanRows(Section section, ReviewReportDocument data)
@@ -56,7 +55,8 @@ namespace ClearPlan.Reporting.MigraDoc
             {
                 var chapter = data.PlanChapters[index];
                 var section = new Section();
-                SetUpReviewPage(section);
+                document.Add(section);
+                SetUpReviewPage(section, data.PageLayout == "landscape");
                 AddReviewHeaderAndFooter(section, chapter, watermark);
                 Paragraph title = section.AddParagraph(ChapterTitle(index, data.PlanChapters.Count));
                 title.Style = StyleNames.Heading1;
@@ -68,10 +68,9 @@ namespace ClearPlan.Reporting.MigraDoc
                 if (chapter.ChapterUnavailable) section.AddParagraph(ChapterUnavailableText());
                 else
                 {
-                    AddPlanTable(section, chapter.Plans, "Prescription");
+                    AddSetupBlocks(section, chapter);
                     AddPlanDetails(section, chapter, !data.PlanSum.SummedGoalsApplicable);
                 }
-                document.Add(section);
             }
         }
 

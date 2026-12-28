@@ -101,6 +101,7 @@
     <Compile Include="ReportPdf.cs" />
     <Compile Include="ReportPdf.Collision.cs" />
     <Compile Include="ReportPdf.PlanSum.cs" />
+    <Compile Include="ReportPdf.Setup.cs" />
     <Compile Include="HtmlReviewReportRenderer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Internal\CustomStyles.cs" />

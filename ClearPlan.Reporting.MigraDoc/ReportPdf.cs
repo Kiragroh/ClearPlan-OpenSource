@@ -17,6 +17,8 @@ namespace ClearPlan.Reporting.MigraDoc
     {
         private static readonly IDictionary<string, string> German = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            { "Patient and plan", "Patient und Plan" }, { "Dose prescription", "Dosisverordnung" }, { "Couch shift", "Tischverschiebung" },
+            { "Fields", "Felder" }, { "Machine", "Gerät" }, { "Technique", "Technik" }, { "Energy", "Energie" }, { "Collimator", "Kollimator" },
             { "Active plan", "Aktiver Plan" }, { "Current plan", "Aktueller Plan" },
             { "Plans in this sum", "Pläne dieser Summe" }, { "Chapter", "Kapitel" }, { "Prescription", "Verschreibung" }, { "Plan sum", "Plansumme" },
             { "Dose-volume overview | Plan sum", "Dosis-Volumen-Übersicht | Plansumme" },
@@ -162,14 +164,14 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             var document = new Document();
             CustomStyles.Define(document);
-            document.Styles[StyleNames.Normal].Font.Name = "Segoe UI";
+            document.Styles[StyleNames.Normal].Font.Name = "Arial";
             document.Styles[StyleNames.Normal].Font.Size = 9;
-            document.Styles[StyleNames.Heading1].Font.Color = Color.FromRgb(18, 48, 70);
-            document.Styles[StyleNames.Heading2].Font.Color = Color.FromRgb(18, 92, 112);
+            document.Styles[StyleNames.Heading1].Font.Color = Colors.Black;
+            document.Styles[StyleNames.Heading2].Font.Color = Colors.Black;
             document.Styles[StyleNames.Heading2].ParagraphFormat.Shading.Color = Colors.White;
             document.Styles[StyleNames.Heading2].Font.Size = 12;
             document.Styles[StyleNames.Heading2].ParagraphFormat.KeepWithNext = true;
-            document.Styles[StyleNames.Heading2].ParagraphFormat.SpaceBefore = Unit.FromPoint(6);
+            document.Styles[StyleNames.Heading2].ParagraphFormat.SpaceBefore = Unit.FromPoint(9);
             document.Styles[StyleNames.Heading2].ParagraphFormat.SpaceAfter = Unit.FromPoint(3);
             document.Styles[StyleNames.Heading2].ParagraphFormat.Borders.Distance = Unit.FromPoint(0);
             document.Styles[StyleNames.Heading2].ParagraphFormat.LeftIndent = Unit.FromPoint(0);
@@ -182,11 +184,11 @@ namespace ClearPlan.Reporting.MigraDoc
             document.Info.Subject = ReviewLanguage.Text(Safe(watermark, data.ModeLabel));
 
             var section = new Section();
-            SetUpReviewPage(section);
+            document.Add(section);
+            SetUpReviewPage(section, data.PageLayout == "landscape");
             AddReviewHeaderAndFooter(section, data, watermark);
             if (data.PlanSum == null) AddReviewContents(section, data, watermark);
             else AddPlanSumContents(section, data, watermark);
-            document.Add(section);
             if (data.PlanSum != null) AddPlanChapters(document, data, watermark);
             return document;
         }
@@ -213,18 +215,34 @@ namespace ClearPlan.Reporting.MigraDoc
             section.PageSetup.FooterDistance = Size.HeaderFooterMargin;
         }
 
-        private void SetUpReviewPage(Section section)
+        private void SetUpReviewPage(Section section, bool landscape)
         {
             section.PageSetup.PageFormat = PageFormat.A4;
-            section.PageSetup.Orientation = Orientation.Landscape;
-            section.PageSetup.LeftMargin = Unit.FromCentimeter(1.2);
-            section.PageSetup.TopMargin = Unit.FromCentimeter(1.3);
-            section.PageSetup.RightMargin = Unit.FromCentimeter(1.2);
+            section.PageSetup.Orientation = landscape ? Orientation.Landscape : Orientation.Portrait;
+            section.PageSetup.LeftMargin = Unit.FromCentimeter(landscape ? 1.2 : 1.6);
+            section.PageSetup.TopMargin = Unit.FromCentimeter(landscape ? 1.3 : 1.5);
+            section.PageSetup.RightMargin = Unit.FromCentimeter(landscape ? 1.2 : 1.6);
             // Reserve the complete identity/version/status footer plus separation
             // from a table that fills the last available body line.
             section.PageSetup.BottomMargin = Unit.FromCentimeter(2.1);
             section.PageSetup.HeaderDistance = Unit.FromCentimeter(0.6);
             section.PageSetup.FooterDistance = Unit.FromCentimeter(0.6);
+        }
+
+        /// <summary>Images, DVH and beam views need the wide page; a portrait report continues them in a landscape section.</summary>
+        private Section WideSection(Section section, ReviewReportDocument data)
+        {
+            if (section.PageSetup.Orientation == Orientation.Landscape) return section;
+            var wide = new Section();
+            section.Document.Add(wide);
+            SetUpReviewPage(wide, true);
+            AddReviewHeaderAndFooter(wide, data, data.Synthetic ? ReviewSnapshotReportMapper.SyntheticWatermark : data.Watermark);
+            return wide;
+        }
+
+        private static void NewPage(Section section)
+        {
+            if (section.Elements.Count > 0) section.AddPageBreak();
         }
 
         private void AddReviewHeaderAndFooter(
@@ -234,31 +252,33 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             var running = section.Headers.Primary.AddParagraph(ReviewReportDocument.ReportTitle + "  /  " + Safe(data.PlanDisplayLabel, ReviewReportLabels.Text("Active plan")));
             running.Format.Font.Size = 8;
-            running.Format.Font.Color = Color.FromRgb(86, 103, 121);
-            string identity = data.Synthetic
-                ? ReviewLanguage.Label("Synthetischer Demo-Patient | ID: DEMO-", "Synthetic demo patient | ID: DEMO-") + Safe(data.ScenarioId, "example")
-                : Safe(data.PatientDisplayLabel, ReviewLanguage.Label("Name / ID nicht verfügbar", "Name / ID unavailable"));
-            var patient = section.Footers.Primary.AddParagraph("Patient: " +
-                System.Text.RegularExpressions.Regex.Replace(identity, @"\s+", " ").Trim());
-            patient.Format.Font.Size = 8;
+            running.Format.Borders.Bottom.Width = 0.5;
+            running.Format.Borders.DistanceFromBottom = Unit.FromPoint(2);
+            Unit right = Unit.FromCentimeter(ContentWidthCentimeter(section));
+            string plan = Safe(data.PlanDisplayLabel, ReviewReportLabels.Text("Active plan"));
+            string approval = data.TreatmentSetup == null ? null : CouchShiftText.Approval(data.TreatmentSetup.ApprovalStatus);
+            var patient = FooterLine(section, right, "Patient: " + PatientIdentity(data), data.GeneratedUtc == default(DateTimeOffset) ? "" :
+                ReviewLanguage.Label("Erstellt: ", "Generated: ") + FormatLocal(data.GeneratedUtc));
             patient.Format.Font.Bold = true;
-            patient.Format.SpaceAfter = Unit.FromPoint(1);
-            var footer = section.Footers.Primary.AddParagraph();
-            footer.Format.Font.Size = 8;
-            footer.Format.AddTabStop(
-                Unit.FromCentimeter(25.0),
-                TabAlignment.Right);
-            footer.AddText(
-                "ClearPlan · " +
-                Safe(data.SoftwareVersion, ReviewLanguage.Label("Version nicht verfügbar", "version unavailable")));
-            footer.AddTab();
-            footer.AddText(ReviewLanguage.Label("Seite ", "Page "));
+            patient.Format.Borders.Top.Width = 0.5;
+            patient.Format.Borders.DistanceFromTop = Unit.FromPoint(2);
+            FooterLine(section, right, "Plan: " + plan + (approval == null ? "" : " – " + approval),
+                "ClearPlan · " + Safe(data.SoftwareVersion, ReviewLanguage.Label("Version nicht verfügbar", "version unavailable")));
+            var footer = FooterLine(section, right, ModeText(Safe(watermark, data.ModeLabel)), ReviewLanguage.Label("Seite ", "Page "));
             footer.AddPageField();
             footer.AddText(ReviewLanguage.Label(" von ", " of "));
             footer.AddNumPagesField();
-            var status = section.Footers.Primary.AddParagraph(ModeText(Safe(watermark, data.ModeLabel)));
-            status.Format.Font.Size = 7;
-            status.Format.Font.Color = Color.FromRgb(86, 103, 121);
+        }
+
+        private static Paragraph FooterLine(Section section, Unit right, string leftText, string rightText)
+        {
+            var line = section.Footers.Primary.AddParagraph();
+            line.Format.Font.Size = 7.5;
+            line.Format.AddTabStop(right, TabAlignment.Right);
+            line.AddText(leftText ?? "");
+            line.AddTab();
+            line.AddText(rightText);
+            return line;
         }
 
         private void AddReviewContents(
@@ -267,7 +287,7 @@ namespace ClearPlan.Reporting.MigraDoc
             string watermark)
         {
             AddReviewTitle(section, data);
-            AddPlanRows(section, data.Plans);
+            AddSetupBlocks(section, data);
             AddPlanDetails(section, data, true);
         }
 
@@ -276,47 +296,74 @@ namespace ClearPlan.Reporting.MigraDoc
             Paragraph title = section.AddParagraph(
                 ReviewReportDocument.ReportTitle);
             title.Style = StyleNames.Heading1;
-            title.Format.Font.Size = 22;
-            title.Format.SpaceBefore = Unit.FromPoint(4);
-            // The plan is the headline (course · plan ID); an empty plan name never shows an error text.
-            var subtitle = section.AddParagraph(data.Synthetic
-                ? Safe(data.Subtitle, data.ScenarioTitle)
-                : Safe(data.PlanDisplayLabel, Safe(data.Subtitle, data.ScenarioTitle)));
-            subtitle.Format.Font.Size = data.Synthetic ? 11 : 14;
+            title.Format.Font.Size = 20;
+            title.Format.Font.Bold = true;
+            title.Format.SpaceBefore = Unit.FromPoint(2);
+            title.Format.SpaceAfter = Unit.FromPoint(2);
+            title.Format.Borders.Bottom.Width = 1.25;
+            title.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+            if (!data.Synthetic && data.PlanSum == null) return;
+            var subtitle = section.AddParagraph(data.Synthetic ? Safe(data.Subtitle, data.ScenarioTitle) : Safe(data.PlanDisplayLabel, Safe(data.Subtitle, data.ScenarioTitle)));
             subtitle.Format.Font.Bold = !data.Synthetic;
-            subtitle.Format.SpaceAfter = Unit.FromMillimeter(3);
-
-            Paragraph provenance = section.AddParagraph();
-            provenance.AddFormattedText(data.Synthetic ? ReviewLanguage.Label("Szenario: ", "Scenario: ") : ReviewLanguage.Label("Kontext: ", "Context: "), TextFormat.Bold);
-            provenance.AddText(Safe(data.ScenarioId, ReviewLanguage.Label("losgelöste Prüfung", "detached review")));
-            provenance.AddText(" · ");
-            provenance.AddFormattedText(ReviewLanguage.Label("Erstellt: ", "Generated: "), TextFormat.Bold);
-            provenance.AddText(data.GeneratedUtc == default(DateTimeOffset)
-                ? ReviewLanguage.Label("nicht verfügbar", "unavailable") : FormatLocal(data.GeneratedUtc));
+            subtitle.Format.SpaceBefore = Unit.FromPoint(3);
         }
 
         private void AddPlanDetails(Section section, ReviewReportDocument data, bool withDose)
         {
-            if (withDose) AddGoalRows(section, data.VisiblePqmRows(), data.Sources, data.GoalSourceNote());
-            // Keep the index table and its underlying volumes together when a long goal
-            // list would otherwise leave only a few rows of the first table on the page.
-            var targetRows = data.PlanAnalysis == null ? null : data.PlanAnalysis.TargetQuality;
-            if (targetRows != null && targetRows.Count >= 5 && data.VisiblePqmRows().Count >= 16)
-                section.AddPageBreak();
+            if (withDose) AddGoals(section, data);
+            if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
             AddTargetQuality(section, data.PlanAnalysis);
             AddTargetQualityInputs(section, data.PlanAnalysis);
             AddPlanAnalysis(section, data.PlanAnalysis);
-            if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure()))
-                section.AddParagraph(data.VisibilityDisclosure()).Format.Font.Size = 8;
-            // Summaries flow together. PlanCheck follows directly instead of opening
-            // a page of its own (fewer, fuller pages); every result keeps its status.
-            if (data.PlanCheckRows != null && data.PlanCheckRows.Count > 0) AddPlanCheckRows(section, data.PlanCheckRows);
-            if (withDose) { AddImagePages(section, data); AddDvhPage(section, data, "Dose-volume overview | Active plan"); }
-            AddFieldsAndCollision(section, data);
+            if (!string.IsNullOrWhiteSpace(data.VisibilityDisclosure())) Note(section, data.VisibilityDisclosure());
             // Goal rows already show template -> resolved structure. Only retain
             // additional mappings here, avoiding a second copy of the same data.
             var extraMappings = !withDose ? new List<ReviewReportStructureMappingRow>() : ExtraMappings(data);
             if (extraMappings.Count > 0) AddMappingRows(section, extraMappings);
+            bool wide = withDose || data.PlanAnalysis != null && data.PlanAnalysis.Beams != null && data.PlanAnalysis.Beams.Count > 0 ||
+                data.CollisionBeams != null && data.CollisionBeams.Count > 0 || data.CollisionPreviewPng != null && data.CollisionPreviewPng.Length > 0;
+            if (wide) section = AddDosePages(section, data, withDose, "Dose-volume overview | Active plan");
+            AddFieldsAndCollision(section, data);
+        }
+
+        private Section AddDosePages(Section section, ReviewReportDocument data, bool withDose, string dvhHeading)
+        {
+            bool images = withDose && HasPlanImages(data);
+            if (withDose && !images) Note(section, ReviewLanguage.Label("CT-Ansichten nicht verfügbar; keine Bildseiten erzeugt.", "CT views unavailable; no image pages generated."));
+            section = WideSection(section, data);
+            if (images) AddImagePages(section, data);
+            if (withDose) AddDvhPage(section, data, dvhHeading);
+            return section;
+        }
+
+        private static bool HasPlanImages(ReviewReportDocument data)
+        { return ReviewImageRenderer.VisiblePlanImages(data).Any(image => image != null && image.SourceStatus == ReviewStatusCodes.Available); }
+
+        /// <summary>Goals the GUI selection leaves active, then what was left out and why.</summary>
+        private void AddGoals(Section section, ReviewReportDocument data)
+        {
+            var rows = data.VisiblePqmRows();
+            if (rows.Count == 0 && data.SelectablePqmRows().Count > 0)
+            {
+                AddHeading(section, "Clinical goals");
+                Note(section, NoGoalSelectedText());
+            }
+            else AddGoalRows(section, rows, data.Sources, data.GoalSourceNote());
+            if (data.GoalSelectionNote().Length > 0) Note(section, data.GoalSelectionNote());
+        }
+
+        internal static string NoGoalSelectedText()
+        {
+            return ReviewLanguage.Label("Kein klinisches Ziel ausgewählt: Alle vorhandenen Ziele sind in der GUI abgewählt. Das ist keine bestandene Prüfung.",
+                "No clinical goal selected: all existing goals are switched off in the GUI. This is not a passed review.");
+        }
+
+        /// <summary>Free text of the prescription, quoted without an assessment; null when there is none.</summary>
+        internal static string GoalWordingText(IEnumerable<ReviewReportPqmRow> rows)
+        {
+            var wording = rows.Where(row => PrescriptionGoalRows.IsWordingOnly(row.StableId, row.Unit))
+                .Select(row => (string.IsNullOrWhiteSpace(row.ResolvedStructureId) ? row.TemplateStructure : row.ResolvedStructureId) + ": " + row.Objective).ToList();
+            return wording.Count == 0 ? null : ReviewLanguage.Label("Wortlaut der Verschreibung, nicht bewertet – ", "Wording of the prescription, not assessed – ") + string.Join("; ", wording);
         }
 
         private static List<ReviewReportStructureMappingRow> ExtraMappings(ReviewReportDocument data)
@@ -328,19 +375,14 @@ namespace ClearPlan.Reporting.MigraDoc
 
         private void AddImagePages(Section section, ReviewReportDocument data)
         {
-            var planImages = ReviewImageRenderer.VisiblePlanImages(data);
-            if (planImages.Any(image => image != null && image.SourceStatus == ReviewStatusCodes.Available))
-            {
-                section.AddPageBreak();
-                AddDosePlate(section, planImages, data.Synthetic,
-                    data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(data.ScenarioId, StringComparer.Ordinal), data.PlanSum != null);
-            }
-            else section.AddParagraph(ReviewLanguage.Label("CT-Ansichten nicht verfügbar; keine Bildseiten erzeugt.", "CT views unavailable; no image pages generated.")).Format.Font.Size = 8;
+            NewPage(section);
+            AddDosePlate(section, ReviewImageRenderer.VisiblePlanImages(data), data.Synthetic,
+                data.Synthetic && Core.Simulation.SyntheticPublicationScenarioFactory.ScenarioIds.Contains(data.ScenarioId, StringComparer.Ordinal), data.PlanSum != null);
         }
 
         private void AddDvhPage(Section section, ReviewReportDocument data, string heading)
         {
-            section.AddPageBreak();
+            NewPage(section);
             AddHeading(section, heading);
             var dvhCurves = data.VisibleDvhSeries().Where(row => (row.Selected || row.RequiredForTargetReview) &&
                 row.Points != null && row.Points.Count > 1).OrderByDescending(row => row.RequiredForTargetReview).ToList();
@@ -363,7 +405,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (data.CollisionBeams != null && data.CollisionBeams.Count > 0) AddCollisionSweeps(section, data.CollisionBeams);
             else if (data.CollisionPreviewPng != null && data.CollisionPreviewPng.Length > 0)
             {
-                section.AddPageBreak();
+                NewPage(section);
                 AddHeading(section, "Collision / 3D | Sampled geometry review");
                 var collisionImage = section.AddImage("base64:" + Convert.ToBase64String(data.CollisionPreviewPng));
                 collisionImage.LockAspectRatio = true;
@@ -408,11 +450,11 @@ namespace ClearPlan.Reporting.MigraDoc
                 (analysis.PlanNormalizationPercent.HasValue ? FormatNumber(analysis.PlanNormalizationPercent) + " %" : missing) +
                 ReviewLanguage.Label(". Einstellung im TPS.", ". TPS setting."));
             normalization.Format.Font.Size = 8;
-            normalization.Format.SpaceAfter = Unit.FromPoint(0);
-            Table beams = CreateTable(section, 3.0, 3.0, 2.0, 2.0, 3.5, 3.0, 7.0);
+            normalization.Format.SpaceAfter = Unit.FromPoint(6);
+            Table beams = CreateTable(section, 3.8, 3.4, 1.8, 2.0, 3.3, 3.0, 6.0);
             AddHeader(beams, "Beam", "MLC model", "Layers", "MU", "Nominal MU/min", "Geometry", "Availability note");
             foreach (var beam in analysis.Beams ?? new List<ReviewBeamAnalysis>())
-                SetCells(beams.AddRow(), beam.BeamId, beam.MlcModel, beam.GeometryStatus=="available" ? beam.MlcLayerCount.ToString(CultureInfo.InvariantCulture) : ReviewLanguage.Label("Nicht geprüft", "Unverified"),
+                SetFittedCells(beams.AddRow(), beam.BeamId, beam.MlcModel, beam.GeometryStatus=="available" ? beam.MlcLayerCount.ToString(CultureInfo.InvariantCulture) : ReviewLanguage.Label("Nicht geprüft", "Unverified"),
                     FormatNumber(beam.MetersetMu), FormatNumber(beam.NominalDoseRateMuPerMin), ReviewReportLabels.Status(beam.GeometryStatus),
                     beam.GeometryStatus == "available" ? ReviewLanguage.Label("Geometrie geliefert.", "Geometry supplied.") : ReviewLanguage.Label("Physische Geometrie nicht geprüft.", "Physical geometry unverified."));
             Paragraph doseRate = section.AddParagraph(ReviewLanguage.Label("Nominale MU/min: Planeinstellung, keine gemessene Bestrahlung.", "Nominal MU/min: plan setting, not measured delivery."));
@@ -510,6 +552,7 @@ namespace ClearPlan.Reporting.MigraDoc
                 line.Format.SpaceBefore = Unit.FromPoint(6);
                 line.AddFormattedText(kind == "isodose" ? (summedDose ? ReviewLanguage.Label("Isodosen / Summe der Verschreibungen:  ", "Isodoses / sum of prescriptions:  ") : ReviewLanguage.Label("Isodosen / Plan-Rx:  ", "Isodoses / plan Rx:  "))
                     : ReviewLanguage.Label("Strukturen:  ", "Structures:  "), TextFormat.Bold);
+                if (!keys.Any()) line.AddText(ReviewLanguage.Label("nicht eingeblendet", "not shown"));
                 foreach (var key in keys)
                 {
                     var swatch = line.AddFormattedText("\u2014 ", TextFormat.Bold);
@@ -625,7 +668,7 @@ namespace ClearPlan.Reporting.MigraDoc
                         ReviewLanguage.Label(" DRR und Verläufe nicht verfügbar.", " DRR and trajectories unavailable."));
                     continue;
                 }
-                section.AddPageBreak(); AddHeading(section, ReviewLanguage.Label("Feldübersicht | ", "Field review | ") + Safe(beam.BeamId, "Beam"));
+                NewPage(section); AddHeading(section, ReviewLanguage.Label("Feldübersicht | ", "Field review | ") + Safe(beam.BeamId, "Beam"));
                 if (!namingPrinted && fieldRows != null && fieldRows.Count > 0)
                 {
                     AddFieldRows(section, fieldRows);
@@ -777,11 +820,14 @@ namespace ClearPlan.Reporting.MigraDoc
             }
             if (eclipseNote != null)
                 Note(section, eclipseNote + GoalFallbackSuffix());
+            string wording = GoalWordingText(ordered);
+            ordered = ordered.Where(row => !PrescriptionGoalRows.IsWordingOnly(row.StableId, row.Unit)).ToList();
+            if (ordered.Count == 0) { Note(section, wording); return; }
             bool hasPriority = ordered.Any(row => !string.IsNullOrWhiteSpace(row.Priority));
             bool hasVariation = ordered.Any(row => row.Variation.HasValue);
             var widths = new List<double>();
             var headings = new List<string>();
-            if (hasPriority) { widths.Add(1.5); headings.Add("Prio."); }
+            if (hasPriority) { widths.Add(2.0); headings.Add("Prio."); }
             widths.AddRange(new[] { 7.2, 3.4, 4.0 });
             headings.AddRange(new[] { "Template structure → matched structure", "Objective", "Goal" });
             if (hasVariation) { widths.Add(3.2); headings.Add("Variation"); }
@@ -802,8 +848,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     caption.Cells[0].MergeRight = headings.Count - 1;
                     var text = caption.Cells[0].AddParagraph();
                     text.AddFormattedText(ReviewGoalPresentation.SourceCaption(kind), TextFormat.Bold);
-                    text.Format.Font.Size = 8;
-                    text.Format.Font.Color = Color.FromRgb(18, 48, 70);
+                    text.Format.SpaceBefore = Unit.FromPoint(2);
                 }
                 Row target = table.AddRow();
                 var values = new List<string>();
@@ -811,15 +856,16 @@ namespace ClearPlan.Reporting.MigraDoc
                 values.Add(row.TemplateStructure == row.ResolvedStructureId ? row.TemplateStructure :
                     Safe(row.TemplateStructure, "-") + " → " + Safe(row.ResolvedStructureId, ReviewReportLabels.Status("unmatched")));
                 values.Add(row.Objective);
-                values.Add(row.Goal.HasValue ? Safe(row.Comparator, "") + " " + FormatValue(row.Goal, row.Unit) :
+                values.Add(row.Goal.HasValue ? Sign(row.Comparator) + " " + FormatValue(row.Goal, row.Unit) :
                     ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
-                if (hasVariation) values.Add(FormatValue(row.Variation, row.Unit));
+                if (hasVariation) values.Add(row.Variation.HasValue ? FormatValue(row.Variation, row.Unit) : "–");
                 values.Add(FormatValue(row.AchievedValue, row.Unit));
                 values.Add(StatusWithSeverity(row.Status, row.Severity == "info" ? null : row.Severity) +
                     (string.IsNullOrWhiteSpace(ReviewImageRenderer.PqmUnavailableReason(row)) ? "" : "\n" + ReviewLanguage.Text(ReviewImageRenderer.PqmUnavailableReason(row))));
                 SetCells(target, values.ToArray());
                 MarkStatus(target.Cells[values.Count - 1], row.Status);
             }
+            if (wording != null) Note(section, wording);
             if (ordered.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail))
                 Note(section, ReviewReportLabels.GoalGradeNote());
             if (ordered.Any(row => row.Status == ReviewStatusCodes.NotEvaluated))
@@ -827,6 +873,9 @@ namespace ClearPlan.Reporting.MigraDoc
                     "„Nicht bewertet“ gilt nicht als erfüllt. Messwerte beziehen sich auf die aktuelle Plandosis ohne Skalierung.",
                     "Not evaluated is not passed. Available measurements use the current plan dose without scaling."));
         }
+
+        internal static string Sign(string comparator)
+        { return (comparator ?? "").Replace("<=", "≤").Replace(">=", "≥"); }
 
         internal static string GoalFallbackSuffix()
         {
@@ -849,10 +898,10 @@ namespace ClearPlan.Reporting.MigraDoc
                 "Eclipse Clinical Goals could not be read; no result was taken over.");
         }
 
-        private static void Note(Section section, string text)
+        private static void Note(Section section, string text, double size = 8)
         {
             var note = section.AddParagraph(text);
-            note.Format.Font.Size = 8;
+            note.Format.Font.Size = size;
             note.Format.SpaceAfter = Unit.FromPoint(2);
         }
 
@@ -866,7 +915,7 @@ namespace ClearPlan.Reporting.MigraDoc
         private void AddCheckTable(Section section, IList<ReviewReportCheckRow> rows, string heading)
         {
             AddHeading(section, heading);
-            Table table = CreateTable(section, 18.5, 3.0, 2.8, 3.0);
+            Table table = CreateTable(section, 12.8, 5.8, 3.3, 3.5);
             table.TopPadding = table.BottomPadding = Unit.FromMillimeter(0.6);
             table.Format.Font.Size = 8;
             AddHeader(
@@ -1012,14 +1061,13 @@ namespace ClearPlan.Reporting.MigraDoc
             params double[] columnWidthsCentimeter)
         {
             Table table = section.AddTable();
-            table.Borders.Width = 0.25;
-            table.Borders.Color = Color.FromRgb(212, 225, 233);
+            // Plain print style: no grid and no fills, only a line below the column heads.
             table.Rows.LeftIndent = 0;
             table.Format.Font.Size = 8.5;
             table.LeftPadding = Unit.FromMillimeter(1.2);
             table.RightPadding = Unit.FromMillimeter(1.2);
-            table.TopPadding = Unit.FromMillimeter(1.0);
-            table.BottomPadding = Unit.FromMillimeter(1.0);
+            table.TopPadding = Unit.FromMillimeter(0.6);
+            table.BottomPadding = Unit.FromMillimeter(0.6);
             // Call-site values are relative width weights; every review table spans the same content box.
             double totalWeight = columnWidthsCentimeter.Sum();
             double availableWidth = ContentWidthCentimeter(section);
@@ -1045,8 +1093,7 @@ namespace ClearPlan.Reporting.MigraDoc
         {
             Row row = table.AddRow();
             row.HeadingFormat = true;
-            row.Format.Font.Bold = true;
-            row.Shading.Color = Color.FromRgb(233, 241, 244);
+            row.Borders.Bottom.Width = 0.75;
             SetCells(row, labels.Select(ReviewReportLabels.Text).ToArray());
         }
 
@@ -1064,14 +1111,32 @@ namespace ClearPlan.Reporting.MigraDoc
             }
         }
 
+        /// <summary>Identifiers have no space to wrap at: a long one is set smaller instead of running into the next column.</summary>
+        private void SetFittedCells(Row row, params string[] values)
+        {
+            SetCells(row, values);
+            using (var bitmap = new System.Drawing.Bitmap(1, 1))
+            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+            using (var font = new System.Drawing.Font("Arial", 10f, System.Drawing.GraphicsUnit.Point))
+            {
+                graphics.PageUnit = System.Drawing.GraphicsUnit.Point;
+                for (int index = 0; index < values.Length; index++)
+                {
+                    double width = (values[index] ?? "").Split(' ').Max(word => (double)graphics.MeasureString(word, font, int.MaxValue, System.Drawing.StringFormat.GenericTypographic).Width) / 10.0;
+                    double size = row.Table.Format.Font.Size.Point, available = row.Table.Columns[index].Width.Point - 8.0;
+                    if (width * size > available) row.Cells[index].Elements.Cast<DocumentObject>().OfType<Paragraph>().First().Format.Font.Size = Unit.FromPoint(Math.Max(5.0, Math.Floor(available / width * 10.0) / 10.0));
+                }
+            }
+        }
+
         /// <summary>Status cell: symbol and colour, so the result also reads in greyscale print.</summary>
         private void MarkStatus(Cell cell, string status)
         {
-            ShadeStatus(cell, status);
             string glyph = StatusGlyphs.For(status);
             if (glyph == null) return;
             var paragraph = cell.Elements.Count > 0 ? cell.Elements[0] as Paragraph : null;
             if (paragraph == null) paragraph = cell.AddParagraph();
+            ColourStatus(paragraph, status);
             var image = new global::MigraDoc.DocumentObjectModel.Shapes.Image(glyph);
             image.Height = Unit.FromMillimeter(2.7);
             image.LockAspectRatio = true;
@@ -1079,23 +1144,13 @@ namespace ClearPlan.Reporting.MigraDoc
             paragraph.Elements.InsertObject(1, new Text("\u00a0"));
         }
 
-        private void ShadeStatus(Cell cell, string status)
+        /// <summary>Text colour instead of a cell fill; deviations are bold, so they stand out in greyscale too.</summary>
+        private static void ColourStatus(Paragraph paragraph, string status)
         {
-            switch ((status ?? string.Empty).ToLowerInvariant())
-            {
-                case "pass":
-                case "available":
-                    cell.Shading.Color = Color.FromRgb(218, 242, 224);
-                    break;
-                case "variation":
-                case "fallback":
-                    cell.Shading.Color = Color.FromRgb(255, 239, 184);
-                    break;
-                case "fail":
-                case "unavailable":
-                    cell.Shading.Color = Color.FromRgb(255, 214, 214);
-                    break;
-            }
+            string kind = StatusGlyphs.Kind(status);
+            if (kind == null) return;
+            paragraph.Format.Font.Color = kind == StatusGlyphs.Check ? Color.FromRgb(27, 110, 50) : kind == StatusGlyphs.Cross ? Color.FromRgb(176, 28, 28) : Color.FromRgb(130, 85, 0);
+            paragraph.Format.Font.Bold = kind != StatusGlyphs.Check;
         }
 
         private string StatusWithSeverity(string status, string severity)

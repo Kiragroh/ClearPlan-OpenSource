@@ -15,7 +15,7 @@ namespace ClearPlan.Reporting.MigraDoc
             if (beams.Count == 0) return;
             var minimum = CollisionReportBeam.MinimumBeam(beams);
             var illustration = minimum ?? beams.FirstOrDefault(b => b.FirstCapturedPoseWhenMinimumUnavailable && b.Rows.Count > 0);
-            section.AddPageBreak();
+            NewPage(section);
             AddHeading(section, "Collision / 3D | Minimum model distance");
             var heading = section.AddParagraph(minimum == null ? ReviewLanguage.Label("Kleinster Modellabstand nicht verfügbar.", "Minimum model distance unavailable.")
                 : minimum.MinimumCaption + " · " + CollisionLabel(minimum.MinimumRow.Status));
@@ -45,7 +45,6 @@ namespace ClearPlan.Reporting.MigraDoc
             summary.Format.Font.Size = 8;
             if (illustration != null && illustration.CtCoverageIncomplete) summary.Format.Shading.Color = Color.FromRgb(234,246,238);
             var table = row.Cells[1].Elements.AddTable();
-            table.Borders.Width = 0.25; table.Borders.Color = Color.FromRgb(212,225,233);
             table.Format.Font.Size = 7.5; table.TopPadding = Unit.FromMillimeter(0.7); table.BottomPadding = Unit.FromMillimeter(0.7);
             table.LeftPadding = Unit.FromMillimeter(0.6); table.RightPadding = Unit.FromMillimeter(0.6);
             foreach (double width in new[] {1.35,1.0,1.0,2.0,2.5,2.5,1.45}) table.AddColumn(Unit.FromCentimeter(width));

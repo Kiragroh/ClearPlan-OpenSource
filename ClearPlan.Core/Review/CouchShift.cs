@@ -146,6 +146,25 @@ namespace ClearPlan.Core.Review
         public static string Lateral(double value) { return Word(value, "Rechts", "Right", "Links", "Left"); }
         public static string Vertical(double value) { return Word(value, "Aufwärts", "Up", "Abwärts", "Down"); }
         public static string Longitudinal(double value) { return Word(value, "Hinein", "In", "Heraus", "Out"); }
+        /// <summary>Amount and direction as printed, e.g. "2.00 cm nach links"; no direction without a shift.</summary>
+        public static string LateralPhrase(double value) { return Phrase(value, "nach rechts", "right", "nach links", "left"); }
+        public static string VerticalPhrase(double value) { return Phrase(value, "aufwärts", "up", "abwärts", "down"); }
+        public static string LongitudinalPhrase(double value) { return Phrase(value, "hinein", "in", "heraus", "out"); }
+        /// <summary>Approval state as Eclipse reports it, in the report language.</summary>
+        public static string Approval(string value)
+        {
+            switch (value)
+            {
+                case "TreatmentApproved": return ReviewLanguage.Label("Behandlung genehmigt", "Treatment approved");
+                case "PlanningApproved": return ReviewLanguage.Label("Planung genehmigt", "Planning approved");
+                case "UnApproved": case "Unapproved": return ReviewLanguage.Label("Nicht genehmigt", "Unapproved");
+                case "Reviewed": return ReviewLanguage.Label("Geprüft", "Reviewed");
+                case "Rejected": return ReviewLanguage.Label("Abgelehnt", "Rejected");
+                case "Retired": return ReviewLanguage.Label("Zurückgezogen", "Retired");
+                case "Completed": case "CompletedEarly": return ReviewLanguage.Label("Abgeschlossen", "Completed");
+                default: return string.IsNullOrWhiteSpace(value) ? null : value;
+            }
+        }
         public static string Amount(double value) { return Math.Abs(Math.Round(value, 2, MidpointRounding.AwayFromZero)).ToString("0.00", CultureInfo.InvariantCulture) + " cm"; }
         public static string Orientation(string value)
         {
@@ -161,6 +180,12 @@ namespace ClearPlan.Core.Review
                 case "FeetFirstDecubitusLeft": return ReviewLanguage.Label("Füße voran, linke Seitenlage", "Feet first, left side");
                 default: return ReviewLanguage.Label("nicht angegeben", "not specified");
             }
+        }
+        private static string Phrase(double value, string plusDe, string plusEn, string minusDe, string minusEn)
+        {
+            int sign = Sign(value);
+            return sign == 0 ? ReviewLanguage.Label("keine Verschiebung", "no shift")
+                : Amount(value) + " " + (sign > 0 ? ReviewLanguage.Label(plusDe, plusEn) : ReviewLanguage.Label(minusDe, minusEn));
         }
         private static string Word(double value, string plusDe, string plusEn, string minusDe, string minusEn)
         {
