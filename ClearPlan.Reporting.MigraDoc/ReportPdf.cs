@@ -835,7 +835,7 @@ namespace ClearPlan.Reporting.MigraDoc
             widths.Add(6.3); headings.Add("Status");
             Table table = CreateTable(section, widths.ToArray());
             AddHeader(table, headings.ToArray());
-            string group = null;
+            string group = null; var reasons = new List<string>();
             foreach (ReviewReportPqmRow row in ordered)
             {
                 string kind = ReviewGoalPresentation.SourceKind(row.SourceLabel, row.StableId);
@@ -860,11 +860,14 @@ namespace ClearPlan.Reporting.MigraDoc
                     ReviewLanguage.Label("Nicht festgelegt", "Not configured"));
                 if (hasVariation) values.Add(row.Variation.HasValue ? FormatValue(row.Variation, row.Unit) : "–");
                 values.Add(FormatValue(row.AchievedValue, row.Unit));
+                string reason = ReviewLanguage.Text(ReviewImageRenderer.PqmUnavailableReason(row));
+                if (!string.IsNullOrWhiteSpace(reason) && !reasons.Contains(reason)) reasons.Add(reason);
                 values.Add(StatusWithSeverity(row.Status, row.Severity == "info" ? null : row.Severity) +
-                    (string.IsNullOrWhiteSpace(ReviewImageRenderer.PqmUnavailableReason(row)) ? "" : "\n" + ReviewLanguage.Text(ReviewImageRenderer.PqmUnavailableReason(row))));
+                    (string.IsNullOrWhiteSpace(reason) ? "" : " " + Footnote(reasons.IndexOf(reason))));
                 SetCells(target, values.ToArray());
                 MarkStatus(target.Cells[values.Count - 1], row.Status);
             }
+            for (int index = 0; index < reasons.Count; index++) Note(section, Footnote(index) + " " + reasons[index]);
             if (wording != null) Note(section, wording);
             if (ordered.Any(row => row.Status == ReviewStatusCodes.Variation || row.Status == ReviewStatusCodes.Fail))
                 Note(section, ReviewReportLabels.GoalGradeNote());
@@ -874,6 +877,7 @@ namespace ClearPlan.Reporting.MigraDoc
                     "Not evaluated is not passed. Available measurements use the current plan dose without scaling."));
         }
 
+        private static string Footnote(int index) { return new string("¹²³⁴⁵⁶⁷⁸⁹"[Math.Min(index, 8)], 1); }
         internal static string Sign(string comparator)
         { return (comparator ?? "").Replace("<=", "≤").Replace(">=", "≥"); }
 

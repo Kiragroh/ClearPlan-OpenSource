@@ -95,6 +95,19 @@ namespace ClearPlan.Core.Tests
             TestAssert.True(ddl.Contains("Kein klinisches Ziel ausgewählt") && !ddl.Contains("weder in Eclipse hinterlegt"), "Deselected is not the same as absent.");
         }
 
+        /// <summary>One reason for many goals is printed once below the table, not in every row.</summary>
+        public static void SharedReasonsBecomeOneFootnote()
+        {
+            var data = new ReviewSnapshotReportMapper().Map(SyntheticPublicationScenarioFactory.Create(true)); data.LanguageCode = "en";
+            foreach (var row in data.PqmRows) { row.Status = ReviewStatusCodes.NotEvaluated; row.Severity = "info"; row.Explanation = "Goal scope is not confirmed."; }
+            var document = (Document)typeof(ReportPdf).GetMethod("CreateReviewReport", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new ReportPdf(), new object[] { data });
+            string ddl = DdlWriter.WriteToString(document); string reason = "Goal scope unconfirmed";
+            TestAssert.Equal(2, ddl.Split(new[] { reason }, StringSplitOptions.None).Length, "The reason is printed once.");
+            TestAssert.True(ddl.Contains("Not evaluated ¹") && ddl.Contains("¹ " + reason), "Rows point to the footnote.");
+            var limit = data.PqmRows[0]; limit.StableId = "rx-goal-x"; limit.AchievedValue = null; limit.Explanation = "Vorgabe der Verschreibung: Dmax. Nicht bewertet: Keine gültige Dosis im Plan.";
+            TestAssert.True(new HtmlReviewReportRenderer().Render(data).Contains("No valid dose in the plan."), "A prescription limit names its own reason.");
+        }
+
         public static void LongFieldNamesStayInsideTheirColumn()
         {
             var table = Document(Create("de")).Sections[0].Elements.Cast<DocumentObject>().OfType<Table>().First(item => DdlWriter.WriteToString(item).Contains("SYNTHETIC_DUAL_LAYER"));

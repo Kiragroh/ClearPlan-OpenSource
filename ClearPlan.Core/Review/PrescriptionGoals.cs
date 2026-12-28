@@ -53,12 +53,19 @@ namespace ClearPlan.Core.Review
         public static List<PrescriptionGoal> Read(IEnumerable<PrescriptionLimit> limits, PrescriptionSyntax syntax = null)
         {
             syntax = syntax ?? PrescriptionSyntax.Default();
-            var read = (limits ?? Enumerable.Empty<PrescriptionLimit>()).Where(item => item != null).Select(item => ReadOne(item, syntax)).ToList();
+            var read = (limits ?? Enumerable.Empty<PrescriptionLimit>()).Where(item => item != null && !IsUnfilled(item)).Select(item => ReadOne(item, syntax)).ToList();
             var result = new List<PrescriptionGoal>();
             foreach (var group in read.GroupBy(goal => goal.Unclear != null ? Guid.NewGuid().ToString() :
                 string.Join("|", (goal.Structure ?? string.Empty).ToUpperInvariant(), goal.Metric.Key, goal.Unit, Direction(goal.Comparator))))
                 result.Add(Combine(group.ToList()));
             return result;
+        }
+
+        /// <summary>Eclipse returns the rows of a prescription template that nobody filled in as constraints without a value.</summary>
+        private static bool IsUnfilled(PrescriptionLimit item)
+        {
+            return string.IsNullOrWhiteSpace(item.Value1) && string.IsNullOrWhiteSpace(item.Value2) &&
+                (item.Type != "FreeText" || string.IsNullOrWhiteSpace(item.Unit1) && string.IsNullOrWhiteSpace(item.Unit2));
         }
 
         /// <summary>How one free-text organ limit is read; for the test field of the settings.</summary>

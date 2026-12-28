@@ -34,6 +34,9 @@ namespace ClearPlan.Reporting.MigraDoc.Internal
         {
             if (row == null || row.Status == ReviewStatusCodes.Pass || row.Status == ReviewStatusCodes.Fail || row.Status == ReviewStatusCodes.Variation) return "";
             if (string.IsNullOrWhiteSpace(row.ResolvedStructureId)) return ReviewLanguage.Label("Struktur nicht zugeordnet.", "Structure unmatched.");
+            // Prescription limits carry their own reason, for example different fraction numbers.
+            const string marker = "Nicht bewertet: "; int start = (row.Explanation ?? "").IndexOf(marker, StringComparison.Ordinal);
+            if (start >= 0 && (row.StableId ?? "").StartsWith(PrescriptionGoalRows.StableIdPrefix, StringComparison.Ordinal)) return ReviewLanguage.Display(row.Explanation.Substring(start + marker.Length));
             string detail = (row.Explanation ?? "").ToLowerInvariant();
             if (!row.AchievedValue.HasValue && detail.Contains("dvh")) return ReviewLanguage.Label("DVH nicht verfügbar.", "DVH unavailable.");
             if (!row.AchievedValue.HasValue) return ReviewLanguage.Label("Messwert nicht verfügbar.", "Measurement unavailable.");

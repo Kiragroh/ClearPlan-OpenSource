@@ -53,6 +53,14 @@ namespace ClearPlan.Core.Tests
 
         private static GoalMetric Parsed(string text) { GoalMetric metric; TestAssert.True(GoalMetric.TryParse(text, out metric)); return metric; }
 
+        /// <summary>Unfilled template rows arrive from Eclipse as constraints without any value; they are no limits.</summary>
+        public static void EmptyTemplateRowsAreNoLimits()
+        {
+            var goals = PrescriptionGoalReader.Read(new[] { Oar("Heart", "MaximumDose", "", ""), Oar("Heart", "MaximumMeanDose", null, " "), Oar("Heart", "MaximumDose", "", "Gy"), Oar("Heart", "MaximumMeanDose", "20", "Gy") });
+            TestAssert.Equal(1, goals.Count);
+            Expect(goals[0], "Dmean", "<=", 20, null, "Gy");
+        }
+
         public static void LevelWordMayFollowTheLimit()
         {
             var goals = PrescriptionGoalReader.Read(new[] { Oar("Parotid", "FreeText", "Dmean < 20 Gy (opt.)", ""), Oar("Parotid", "FreeText", "Dmean < 26 Gy max", "") });
