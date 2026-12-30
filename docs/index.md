@@ -52,6 +52,7 @@ All are optional and off by default.
 | Upload the PDF report to the patient record | ARIA Web Services | [Setup](ARIA_WEB_SERVICES_SETUP.md) |
 | Upload the PDF report to the patient record | FHIR | [Setup, routes, and receipts](ARIA_REPORT_UPLOAD.md) |
 | Export the schedule for the appointment rule | SQL connector (PowerShell) | [Schedule export](SCHEDULE_EXPORT.md#sql-connector) |
+| Export the schedule for the appointment rule | FHIR connector (PowerShell) | [Schedule export](SCHEDULE_EXPORT.md#fhir-connector) |
 | Export the schedule for the appointment rule | Report (RDL) | [Schedule export](SCHEDULE_EXPORT.md#report) |
 
 Uploads write a document to the record after confirmation. The schedule export only reads, and runs outside ClearPlan.

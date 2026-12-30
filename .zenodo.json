@@ -1,7 +1,7 @@
 {
   "upload_type": "software",
-  "title": "ClearPlan v3.7.1: configurable plan review and reporting through treatment planning system scripting",
-  "version": "3.7.1",
+  "title": "ClearPlan v3.8.0: configurable plan review and reporting through treatment planning system scripting",
+  "version": "3.8.0",
   "publication_date": "2026-12-30",
   "license": "MIT",
   "access_right": "open",
@@ -36,7 +36,7 @@
       "affiliation": "University Hospital Leipzig"
     }
   ],
-  "description": "Source code of ClearPlan v3.7.1 and the verification material of the Short Communication 'Configurable plan review and reporting through treatment planning system scripting'. ClearPlan reads the active plan in Eclipse without modifying it, applies configurable goals and rules, and generates a report that can be uploaded to the patient record after confirmation. New in this version: a clearer clearance view for ring and C-arm machines that shows the estimated dose rate for each control point. Since v3.4.0: clinical goals from Eclipse, the linked prescription and local tables with a choice of single goals, the couch shift from the user origin to each isocenter with stored setup field images, a section for warnings stored in Eclipse, a new report layout in English and German, a gantry head view for C-arm machines, a report for plan sums with one chapter per plan, an appointment preview in the appointment rule, a read-only SQL connector and a report definition that export the ARIA schedule for the appointment rule, reports grade deviations as minor or major, optional local plan rules, field-start view of targets and leaf openings, precedence of Eclipse Clinical Goals, report upload through ARIA Web Services, and an inclusive threshold for complementary volume goals. The folders paper/v3.3.0-companion and paper/v3.4.0-companion contain the test goal configurations, the independent recalculation scripts and the comparison results for two phantom plans (Supplement B3). The RayStation example was tested with simulated objects only. Not a clinical installer; local commissioning is required.",
+  "description": "Source code of ClearPlan v3.8.0 and the verification material of the Short Communication 'Configurable plan review and reporting through treatment planning system scripting'. ClearPlan reads the active plan in Eclipse without modifying it, applies configurable goals and rules, and generates a report that can be uploaded to the patient record after confirmation. New in this version: a read-only connector that exports the ARIA schedule through FHIR for the appointment rule, as an alternative to SQL. Since v3.4.0: clinical goals from Eclipse, the linked prescription and local tables with a choice of single goals, the couch shift from the user origin to each isocenter with stored setup field images, a section for warnings stored in Eclipse, a new report layout in English and German, a gantry head view for C-arm machines, a clearance view with the estimated dose rate for each control point, a report for plan sums with one chapter per plan, an appointment preview in the appointment rule, a read-only SQL connector and a report definition that export the ARIA schedule for the appointment rule, reports grade deviations as minor or major, optional local plan rules, field-start view of targets and leaf openings, precedence of Eclipse Clinical Goals, report upload through ARIA Web Services, and an inclusive threshold for complementary volume goals. The folders paper/v3.3.0-companion and paper/v3.4.0-companion contain the test goal configurations, the independent recalculation scripts and the comparison results for two phantom plans (Supplement B3). The RayStation example was tested with simulated objects only. Not a clinical installer; local commissioning is required.",
   "keywords": [
     "radiotherapy",
     "plan review",
@@ -49,7 +49,7 @@
   "related_identifiers": [
     {
       "relation": "isNewVersionOf",
-      "identifier": "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.7.0",
+      "identifier": "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.7.1",
       "resource_type": "software"
     }
   ]

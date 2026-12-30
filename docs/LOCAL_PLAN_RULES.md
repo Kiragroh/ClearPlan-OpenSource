@@ -20,7 +20,7 @@ excluded from the report in the check selection; the report then counts it as di
 ## Appointment export
 
 ClearPlan does not query a schedule. It reads a CSV file that your department exports.
-A read-only [SQL connector and a report](SCHEDULE_EXPORT.md) for ARIA are included. The file needs one header line and three columns:
+A read-only [SQL connector, a FHIR connector and a report](SCHEDULE_EXPORT.md) for ARIA are included. The file needs one header line and three columns:
 patient ID, date and time, and machine. Set the column names, separator, and date format.
 
 - `machineNames` maps the treatment unit in the plan to the machine name in the export.
@@ -31,7 +31,7 @@ patient ID, date and time, and machine. Set the column names, separator, and dat
   are counted. This is information only: the status depends on the next appointment alone.
 - The preview covers all appointments of the patient, not of one plan. Public holidays count as
   weekdays. The last appointment is the last one in the export, so export enough days
-  (`-DaysAhead`, 30 by default).
+  (`-DaysAhead`, by default 30 with SQL and 14 with FHIR).
 - `maximumFileAgeHours` limits the age of the export. An older file is not used, because
   an old schedule cannot show a later change.
 - The patient ID is only compared. It does not appear in the finding. Keep the export in a
