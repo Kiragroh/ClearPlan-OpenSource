@@ -29,8 +29,8 @@ written back to the TPS.
    Playback stops on manual selection or changing plans, tabs, or geometry.
    Static fields do not gain an invented rotation. No ESAPI queries or
    clearance recalculation run on ticks.
-5. **5° trajectory** is enabled by default: for a moving head, colored contours show
-   the sampled positions. **All envelopes** optionally adds overlapping contours
+5. **5° trajectory** is enabled by default: for a moving head, a colored tube shows
+   the path of its front. **All envelopes** optionally adds overlapping contours
    from the other positions and is initially off. The gantry head of
    the selected position is a translucent body with edges in the status color.
    Its label, the dashed beam axis, and the white line with the smallest
@@ -39,12 +39,16 @@ written back to the TPS.
    sampled surface point and the head, the value is the conservative lower
    bound from the table. The head color can be changed under
    **Settings → Colors**. Only the head is calculated.
-   A narrow band outside the contours shows the dose rate along the arc: dark is
-   0, bright is the highest value in MU/min. The legend names this value and says
-   whether the course is estimated. Without a complete course, the band shows MU
-   per degree of gantry rotation and is named as such.
-   For an arc, the front contour of the head is drawn for every sampled position,
-   complete and over the scene: green, yellow, or red for its result, red on top.
+   On both machine types, radial bars around the isocenter show the dose rate in
+   MU/min, one bar per control point. The height of a bar follows the value; with
+   the beam off there is no bar. The legend names the highest value and says
+   whether the course is estimated. Without a complete course, the bars show MU
+   per degree of gantry rotation and are named as such.
+   For an arc, the tube marks the space that the front of the head leaves around
+   the isocenter. It has one strip per sampled position in the color of the
+   result. Clear strips are faint; yellow and red strips stand out. The thin line
+   on the body lies in the plane in which the beam axis turns. The inner step of
+   the head front is part of the calculation and of the drawn head, not of the tube.
    The report picture shows the head at the start of the field and names the
    smallest distance with its gantry angle; the interface shows the head at the
    selected position. Green means the

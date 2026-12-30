@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.7.1.0] Clearer clearance view
+- C-arm machines: the path of the gantry head is drawn as a tube around the isocenter instead of a net of contours. It has one strip per checked position; clear strips are faint, yellow and red strips stand out. The report looks more from the side, so that the rotation is seen around the treated part of the patient. A thin line on the body marks the plane in which the beam axis turns. The edges of the drawn head now have the same color as its strip.
+- Ring and C-arm machines show the estimated dose rate in the same way: radial bars in MU/min, one per control point. Before, ring machines showed bars in MU per degree and C-arm machines a band.
+- Three labels of the ring view that stayed German in the English view are now translated.
+- Calculated distances and results are unchanged. All 41 phantom comparisons were repeated with this version in Eclipse and stayed within the limits. Not a commissioned clinical release.
+
 ## [3.7.0.0] Goals from three sources, couch shift, new report layout
 - Clinical goals now come from Eclipse, the linked prescription and the configuration. Each source and each goal can be switched on or off; ignored goals are named in the report. See docs/CLINICAL_GOALS_AND_COUCH_SHIFT.md.
 - Prescription limits, including free text, are read through ESAPI. The local wording is configurable in the settings; ambiguous limits are quoted, not evaluated. Local organ names can point to one or several plan structures.

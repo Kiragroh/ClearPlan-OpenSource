@@ -1,6 +1,6 @@
 {
   "Gantry-Kopf": "Gantry head",
-  "Konturen: Kopf alle 5°, Farbe = Ergebnis": "Contours: head every 5°, color = result",
+  "Rohr: Weg des Kopfes in 5°-Schritten, Farbe = Ergebnis": "Tube: path of the head in 5° steps, color = result",
   "- - Strahlachse": "- - Beam axis",
   "Frei": "Clear",
   "Gantry-Kopf, Strahlachse und kleinster Abstand": "Gantry head, beam axis and smallest distance",
@@ -414,6 +414,8 @@
   "Erfasster Kontrollpunkt · BLD · kein DRR": "Captured control point · BLD · No DRR",
   "Keine Feldposition": "No beam position",
   "{0} · Gantry {1:0.#}° · Tisch {3:0.#}° · {2}": "{0} · Gantry {1:0.#}° · Couch {3:0.#}° · {2}",
+  "Radial (erfasst)": "Radial (captured)",
+  "Patientenkoordinaten": "Patient coordinates",
   "Offene Röhre · radialer Abstand": "Open bore · Radial clearance",
   "Oberflächen und Feldpositionen werden read-only gelesen …": "Reading surfaces and beam positions in read-only mode …",
   "Modellüberschneidung": "Model intersection",

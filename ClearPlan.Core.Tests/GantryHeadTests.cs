@@ -98,7 +98,7 @@ namespace ClearPlan.Core.Tests
             foreach (double gantry in new[] { 0.0, 30, 90, 150, 180, 210, 270, 315, 343 })
             {
                 double yaw = (double)direction.Invoke(null, new object[] { Scene("TrueBeamHeadSource", gantry).Poses[0] }) * Math.PI / 180, g = gantry * Math.PI / 180;
-                TestAssert.True(Math.Cos(yaw) < -0.8, "View from the foot end towards the gantry, so that the gantry angle reads as at the machine.");
+                TestAssert.True(Math.Cos(yaw) < -0.7 && Math.Abs(Math.Sin(yaw)) > 0.6, "View from the foot end and from the side: the gantry angle reads as at the machine, and the path of the head surrounds the treated part, not the legs.");
                 TestAssert.True(Math.Sin(yaw) * Math.Sin(g) <= 1e-9, "The head stands on the far side and does not hide the patient at gantry " + gantry);
             }
             byte[] picture;
@@ -149,7 +149,7 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal("7|10|15|20|25|30|35|40|45|50|55|58", string.Join("|", angles.Select(a => a.ToString(System.Globalization.CultureInfo.InvariantCulture))));
         }
 
-        public static void ArcPictureShowsStartHeadAndColoredContours()
+        public static void ArcPictureShowsStartHeadAndColoredPath()
         {
             foreach (string language in new[] { "de", "en" })
                 using (ReviewLanguage.Scope(language))
@@ -159,20 +159,26 @@ namespace ClearPlan.Core.Tests
                     var states = frames.Select(f => f.StatusCode).Distinct().ToList();
                     TestAssert.True(states.Contains("model-hit") && states.Contains("model-clear") && states.Any(state => state == "partial-clear" || state == "uncertain"), "The scene has clear, close and hit positions: " + string.Join("|", states));
                     var overlay = (Canvas)view.FindName("HeadOverlay");
-                    var contours = overlay.Children.OfType<System.Windows.Shapes.Polygon>().Where(p => (string)p.Tag == "contour").ToList();
-                    TestAssert.Equal(frames.Count, contours.Count, "One complete contour per checked position.");
-                    foreach (var contour in contours) TestAssert.True(contour.Points.Count >= 36, "Complete and not hidden by the patient.");
-                    Func<string, int> drawn = hex => contours.Count(p => ((System.Windows.Media.SolidColorBrush)p.Stroke).Color.ToString().EndsWith(hex));
+                    TestAssert.Equal(0, overlay.Children.OfType<System.Windows.Shapes.Polygon>().Count(), "No net of lines over the patient.");
+                    // One strip per checked position on the path of the head front; its color is the result.
+                    var strips = Tagged(view, "sweep").Cast<Model3DGroup>().ToList(); TestAssert.Equal(frames.Count, strips.Count, "One strip per checked position.");
+                    Func<Model3DGroup, int, System.Windows.Media.Color> shade = (strip, part) => ((System.Windows.Media.SolidColorBrush)((MaterialGroup)((GeometryModel3D)strip.Children[part]).Material).Children.OfType<EmissiveMaterial>().Single().Brush).Color;
+                    Func<string, int> drawn = hex => strips.Count(strip => shade(strip, 0).ToString().EndsWith(hex) && shade(strip, 1).ToString().EndsWith(hex));
                     TestAssert.Equal(frames.Count(f => f.StatusCode == "model-hit" || f.StatusCode == "hit"), drawn("F25F56"), "Red: hit.");
                     TestAssert.Equal(frames.Count(f => CollisionSweepFrameViewModel.IsClear(f.StatusCode)), drawn("46BE73"), "Green: clear.");
                     TestAssert.Equal(frames.Count - drawn("F25F56") - drawn("46BE73"), drawn("F2C45C"), "Yellow: close or uncertain."); TestAssert.True(drawn("F2C45C") > 0, "Yellow occurs.");
-                    var order = contours.Select(p => ((System.Windows.Media.SolidColorBrush)p.Stroke).Color.ToString().Substring(3)).ToList();
-                    TestAssert.True(order.LastIndexOf("46BE73") < order.IndexOf("F2C45C") && order.LastIndexOf("F2C45C") < order.IndexOf("F25F56"), "Red lies on top.");
+                    TestAssert.True(strips.Where(strip => shade(strip, 0).ToString().EndsWith("46BE73")).Max(strip => shade(strip, 0).A) * 3 < strips.Where(strip => !shade(strip, 0).ToString().EndsWith("46BE73")).Min(strip => shade(strip, 0).A), "Clear positions stay in the background, all others stand out.");
+                    foreach (var strip in strips) foreach (var p in ((MeshGeometry3D)((GeometryModel3D)strip.Children[0]).Geometry).Positions)
+                    { Near(420, Math.Sqrt(p.X * p.X + p.Y * p.Y), 0.01, "Front of the head"); Near(370, Math.Abs(p.Z), 0.01, "Full width of the head along the patient"); }
+                    var covered = strips.SelectMany(strip => ((MeshGeometry3D)((GeometryModel3D)strip.Children[0]).Geometry).Positions).Select(p => Math.Round((Math.Atan2(p.X, -p.Y) * 180 / Math.PI + 360) % 360, 3)).ToList();
+                    Near(40, covered.Min(), 0.01, "The path covers the arc and nothing else."); Near(180, covered.Max(), 0.01, "The path covers the arc and nothing else.");
+                    // The line on the body lies in the plane in which the beam axis turns.
+                    var cut = (MeshGeometry3D)((GeometryModel3D)Tagged(view, "plane").Single()).Geometry; TestAssert.True(cut.Positions.Count > 0 && cut.Positions.All(p => Math.Abs(p.Z) < 3.01), "Plane through the isocenter.");
                     string label = language == "de" ? "Gantry-Kopf · Start 180°" : "Gantry head · Start 180°";
                     TestAssert.True(Texts(overlay).Contains(label), string.Join("|", Texts(overlay)));
                     string heading = ((TextBlock)view.FindName("ScenePoseHeading")).Text;
                     TestAssert.True(heading.Contains(language == "de" ? "kleinster Abstand bei Gantry" : "smallest distance at gantry"), heading);
-                    TestAssert.True(Texts(view).Contains(language == "de" ? "Konturen: Kopf alle 5°, Farbe = Ergebnis" : "Contours: head every 5°, color = result"), string.Join("|", Texts(view)));
+                    TestAssert.True(Texts(view).Contains(language == "de" ? "Rohr: Weg des Kopfes in 5°-Schritten, Farbe = Ergebnis" : "Tube: path of the head in 5° steps, color = result"), string.Join("|", Texts(view)));
                 }
             byte[] more; DrawScene(Arc(181, 179, 0), "arc_voll", out more); DrawScene(Arc(180, 20, 330, 335), "arc_T330", out more);
             var ring = DrawScene(Arc(180, 40, 0, 0, "HalcyonBoreSource"), "arc_ring", out more);
@@ -192,48 +198,64 @@ namespace ClearPlan.Core.Tests
             TestAssert.Equal(0, FieldDoseRate.Segments(null).Count);
         }
 
-        public static void ArcPictureShowsDoseRateOutsideTheContours()
+        public static void ArcPictureShowsDoseRateAsPins()
         {
             foreach (string language in new[] { "de", "en" })
                 using (ReviewLanguage.Scope(language))
                 {
                     var scene = Arc(180, 40, 0, 335, "TrueBeamHeadSource", 415); byte[] picture; var beam = RateBeam(scene); var view = DrawScene(scene, "rate_" + language, out picture, beam);
                     string legend = ((TextBlock)view.FindName("ModulationLegend")).Text;
-                    TestAssert.Equal(language == "de" ? "Band außen: Dosisrate (geschätzt) · dunkel 0 bis hell 600 MU/min" : "Outer band: dose rate (estimated) · dark 0 to bright 600 MU/min", legend);
+                    TestAssert.Equal(language == "de" ? "Radiale Striche: Dosisrate (geschätzt) · 0–600 MU/min" : "Radial bars: dose rate (estimated) · 0–600 MU/min", legend);
                     TestAssert.False(Texts((Canvas)view.FindName("HeadOverlay")).Any(text => text.Contains("MU/min")), "The value stands in the legend only.");
                     var overlay = (Canvas)view.FindName("HeadOverlay"); var legendTop = ((System.Windows.FrameworkElement)view.FindName("SceneLegend")).TranslatePoint(new System.Windows.Point(), overlay).Y;
                     foreach (var label in overlay.Children.OfType<Border>()) TestAssert.True(Canvas.GetTop(label) + label.DesiredSize.Height <= legendTop + 0.5, "No label covers the legend: " + ((TextBlock)label.Child).Text);
-                    // One narrow band of constant width outside every contour; only its brightness follows the rate.
-                    var bars = Bars(view); TestAssert.Equal(beam.ControlPoints.Count - 1, bars.Count, "The band has no gaps, beam off is dark.");
-                    foreach (var bar in bars)
-                    {
-                        var radii = ((MeshGeometry3D)bar.Geometry).Positions.Select(p => ((Vector3D)p).Length).ToList();
-                        TestAssert.True(radii.Min() > Math.Sqrt(420 * 420 + 370 * 370), "Outside the contours: " + radii.Min()); Near(40, radii.Max() - radii.Min(), 0.5, "Width");
-                    }
-                    var bright = bars.Select(Brightness).ToList(); double dark = bright.Min(), light = bright.Max();
-                    for (int i = 0; i < bars.Count; i++) Near(beam.ControlPoints[i + 1].EstimatedDoseRateMuPerMin.Value / 600, (bright[i] - dark) / (light - dark), 0.02, "Interval " + i);
-                    TestAssert.Equal(29, ((Canvas)view.FindName("HeadOverlay")).Children.OfType<System.Windows.Shapes.Polygon>().Count(p => (string)p.Tag == "contour"), "The contours stay.");
+                    // One pin per control point behind the front of the head; its height follows the rate, beam off has none.
+                    CheckPins(view, scene, beam, 420, 460);
+                    TestAssert.Equal(29, Tagged(view, "sweep").Count, "The path stays.");
                 }
             byte[] more; var full = Arc(181, 179, 0); DrawScene(full, "rate_voll", out more, RateBeam(full)); var turned = Arc(180, 20, 330, 335); DrawScene(turned, "rate_T330", out more, RateBeam(turned));
             // Without a course of the dose rate, MU per degree take the same place and are named as such.
             using (ReviewLanguage.Scope("de"))
             {
                 var scene = Arc(180, 40, 0); var beam = RateBeam(scene); beam.DoseRateEstimateStatus = "Unavailable"; var view = DrawScene(scene, "rate_ohne", out more, beam);
-                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Band außen: MU je Grad Gantrydrehung · dunkel 0 bis hell "), ((TextBlock)view.FindName("ModulationLegend")).Text); TestAssert.True(Bars(view).Count > 0);
-                // The ring picture is unchanged.
-                scene = Arc(180, 40, 0, 0, "HalcyonBoreSource"); view = DrawScene(scene, "rate_ring", out more, RateBeam(scene));
-                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Radiale Striche: MU je Grad"), "Ring"); TestAssert.Equal(0, Bars(view).Count);
+                TestAssert.True(((TextBlock)view.FindName("ModulationLegend")).Text.StartsWith("Radiale Striche: MU je Grad Gantrydrehung · 0–"), ((TextBlock)view.FindName("ModulationLegend")).Text); TestAssert.True(Bars(view).Count > 0);
+                // A ring machine shows the same pins just inside its bore, with the same unit.
+                scene = Arc(180, 40, 0, 0, "HalcyonBoreSource"); beam = RateBeam(scene); view = DrawScene(scene, "rate_ring", out more, beam);
+                TestAssert.Equal("Radiale Striche: Dosisrate (geschätzt) · 0–600 MU/min", ((TextBlock)view.FindName("ModulationLegend")).Text);
+                CheckPins(view, scene, beam, scene.SourceModel.BoreLimitRadiusMm * 0.78, scene.SourceModel.BoreLimitRadiusMm * 0.82);
+                TestAssert.True(Bars(view).Max(pin => PinReach(pin).Max()) < scene.SourceModel.BoreLimitRadiusMm, "Inside the bore.");
+                using (ReviewLanguage.Scope("en"))
+                {
+                    var words = Texts(DrawScene(scene, "rate_ring_en", out more, RateBeam(scene))).ToList();
+                    foreach (string german in new[] { "Radial (erfasst)", "Patientenkoordinaten", "Offene Röhre" }) TestAssert.False(words.Any(text => text.Contains(german)), german + " / " + string.Join("|", words));
+                }
             }
         }
 
-        private static double Brightness(GeometryModel3D bar)
+        /// <summary>Exactly one pin per control point with beam on, at its angle, with a height in proportion to the dose rate.</summary>
+        private static void CheckPins(CollisionView view, CollisionScene scene, ReviewBeamAnalysis beam, double nearest, double farthest)
         {
-            var color = ((System.Windows.Media.SolidColorBrush)((MaterialGroup)bar.Material).Children.OfType<EmissiveMaterial>().Single().Brush).Color; return color.R + color.G + color.B;
+            var pins = Bars(view); var on = Enumerable.Range(1, beam.ControlPoints.Count - 1).Where(i => beam.ControlPoints[i].EstimatedDoseRateMuPerMin > 0).ToList();
+            TestAssert.Equal(on.Count, pins.Count, "One pin per control point with beam on."); double full = 0;
+            for (int k = 0; k < on.Count; k++) { var reach = PinReach(pins[k]); full = Math.Max(full, (reach.Max() - reach.Min()) * 600 / beam.ControlPoints[on[k]].EstimatedDoseRateMuPerMin.Value); }
+            TestAssert.True(full > 60, "The differences are easy to see: " + full);
+            for (int k = 0; k < on.Count; k++)
+            {
+                var pose = scene.Poses[on[k]]; var reach = PinReach(pins[k]); TestAssert.True(reach.Min() > nearest && reach.Min() < farthest, "Start " + reach.Min());
+                Near(beam.ControlPoints[on[k]].EstimatedDoseRateMuPerMin.Value / 600, (reach.Max() - reach.Min()) / full, 0.02, "Height of pin " + on[k]);
+                var points = ((MeshGeometry3D)pins[k].Geometry).Positions; var mean = new Vector3D(points.Average(p => p.X), points.Average(p => p.Y), points.Average(p => p.Z));
+                TestAssert.True(Vector3D.AngleBetween(mean, new Vector3D(pose.Source.X - pose.Isocenter.X, pose.Source.Y - pose.Isocenter.Y, pose.Source.Z - pose.Isocenter.Z)) < 0.1, "Pin stands at the angle of control point " + on[k]);
+            }
         }
+        private static List<double> PinReach(GeometryModel3D pin) { return ((MeshGeometry3D)pin.Geometry).Positions.Select(p => ((Vector3D)p).Length).ToList(); }
         private static List<GeometryModel3D> Bars(CollisionView view)
         {
+            return Tagged(view, "pins").Cast<Model3DGroup>().SelectMany(g => g.Children.OfType<GeometryModel3D>()).ToList();
+        }
+        private static List<Model3D> Tagged(CollisionView view, string tag)
+        {
             var content = (Model3DGroup)((ModelVisual3D)((Viewport3D)view.FindName("SceneViewport")).Children[0]).Content;
-            return content.Children.OfType<Model3DGroup>().SelectMany(g => g.Children.OfType<GeometryModel3D>()).ToList();
+            return content.Children.Where(part => (string)part.GetValue(System.Windows.FrameworkElement.TagProperty) == tag).ToList();
         }
         /// <summary>A field with dose rates from 0 to 600 MU/min along the poses of the scene.</summary>
         private static ReviewBeamAnalysis RateBeam(CollisionScene scene)

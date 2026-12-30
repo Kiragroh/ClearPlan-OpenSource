@@ -214,11 +214,11 @@ namespace ClearPlan.Presentation.Views
             if (HasHead(model.SelectedPose)) HeadLegend.Visibility = AxisLegend.Visibility = Visibility.Visible;
             if (!ReferenceEquals(cachedScene, model.Scene)) { cachedScene = model.Scene; surfaceMeshes.Clear(); envelopeMeshes.Clear(); closestApproaches.Clear(); framingPoints = null; }
             var pose = model.SelectedPose;
-            // Report picture of an arc: the head stands at the start of the field, all checked positions follow as colored contours.
+            // Report picture of an arc: the head stands at the start of the field, its path follows as a tube with the color of every checked position.
             // In the interface the head stands at the selected position.
             bool arc = HasHead(pose) && model.BeamFrames.Count > 1;
             var bodyFrame = arc && captureRequested ? model.BeamFrames[0] : model.SelectedFrame; var bodyPose = bodyFrame == null ? pose : bodyFrame.Frame.Pose;
-            if (arc && model.GhostsVisible) SceneSamplingLegend.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Konturen: Kopf alle 5°, Farbe = Ergebnis");
+            if (arc && model.GhostsVisible) SceneSamplingLegend.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("Rohr: Weg des Kopfes in 5°-Schritten, Farbe = Ergebnis");
             else SceneSamplingLegend.Text = ClearPlan.Core.Localization.ReviewLanguage.Text("5°: Statuspunkte · ISO: projiziert");
             if (arc && captureRequested)
                 ScenePoseHeading.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label("{0} · kleinster Abstand bei Gantry {1:0.#}° · Tisch {2:0.#}°", "{0} · smallest distance at gantry {1:0.#}° · couch {2:0.#}°"),
@@ -237,8 +237,8 @@ namespace ClearPlan.Presentation.Views
             RoomReferenceUnavailable.Visibility = cArm || boreReference ? Visibility.Collapsed : Visibility.Visible;
             ConfigureOrientationLayout();
             SceneViewport.Margin = IsoOverlay.Margin = HeadOverlay.Margin = new Thickness(0,50,0,42);
-            // The line for the band is filled while drawing; its height is needed for the layout before.
-            if (HasHead(pose) && model.GhostsVisible && model.MlcBeam != null) ModulationLegend.Text = RateLegend(ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate (geschätzt)", "dose rate (estimated)"), "0000 MU/min");
+            // The line for the pins is filled while drawing; its height is needed for the layout before.
+            if (model.GhostsVisible && model.MlcBeam != null) ModulationLegend.Text = RateLegend(ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate (geschätzt)", "dose rate (estimated)"), "0000 MU/min");
             IllustrationRoot.UpdateLayout();
             // Wrapped labels remain outside the patient viewport, in the GUI and in the report picture.
             double textScale = captureRequested ? ReportTextScale : 1;
@@ -298,8 +298,7 @@ namespace ClearPlan.Presentation.Views
             // or suggest that the bore rotates with the gantry. The angle rows retain all states.
             if (model.GhostsVisible && !ring && !arc)
                 DrawTrajectory(group, origin);
-            if (model.GhostsVisible)
-                if (HasHead(pose)) DrawDoseRateBand(group); else DrawAngularMeterset(group);
+            if (model.GhostsVisible) DrawDoseRatePins(group);
             if (model.HullsVisible && !ring)
             {
                 var distinct = new List<CollisionPose>();
@@ -311,8 +310,9 @@ namespace ClearPlan.Presentation.Views
                     radius = Math.Max(radius, DrawEnvelope(group, ghost, frame.StatusCode, false, lowZ, highZ) + (Point(ghost.Isocenter) - origin).Length);
                 }
             }
+            var headGroup = new Model3DGroup(); bool swept = arc && model.GhostsVisible;
             if (model.SelectedFrame != null)
-                radius = Math.Max(radius, DrawEnvelope(group, bodyPose, bodyFrame.StatusCode, true, lowZ, highZ));
+                radius = Math.Max(radius, DrawEnvelope(swept ? headGroup : group, bodyPose, bodyFrame.StatusCode, true, lowZ, highZ));
             Add(group, Box(origin, 70, 3, 3), Colors.White);
             Add(group, Box(origin, 3, 70, 3), Colors.White);
             Add(group, Box(origin, 3, 3, 70), Colors.White);
@@ -322,6 +322,7 @@ namespace ClearPlan.Presentation.Views
             // The report picture has no camera controls: it always looks at the front of the head from the free side.
             double yaw = (captureRequested && HasHead(pose) && model.RoomView ? HeadViewYaw(bodyPose) : model.Yaw) * Math.PI / 180, tilt = model.Elevation * Math.PI / 180;
             var outward = new Vector3D(Math.Sin(yaw)*Math.Cos(tilt), -Math.Sin(tilt), Math.Cos(yaw)*Math.Cos(tilt));
+            if (swept) DrawSweep(group, headGroup, bodyPose, display.Value, outward);
             var right = Vector3D.CrossProduct(-outward, new Vector3D(0,-1,0)); right.Normalize();
             var up = Vector3D.CrossProduct(right, -outward); up.Normalize();
             var framingOrigin = model.BeamFrames.Count == 0 ? origin : Point(model.BeamFrames[0].Frame.Pose.Isocenter);
@@ -382,29 +383,100 @@ namespace ClearPlan.Presentation.Views
             }
             double font = captureRequested ? 24 : 13, line = captureRequested ? 3 : 1.8;
             Func<Point3D, Point> at = p => project(display.Transform(p));
-            if (model.GhostsVisible && model.BeamFrames.Count > 1) DrawContours(at, captureRequested ? 2 : 1.2);
             Point isoPoint = at(iso), frontPoint = at(iso + axis * front), centerPoint = at(iso + axis * center);
             HeadOverlay.Children.Add(new System.Windows.Shapes.Line { Tag = "axis", X1 = isoPoint.X, Y1 = isoPoint.Y, X2 = frontPoint.X, Y2 = frontPoint.Y,
                 Stroke = AxisLegend.Foreground, StrokeThickness = line * 0.8, StrokeDashArray = new DoubleCollection { 4, 3 } });
             DrawDistance(pose, sphere, at, isoPoint, frontPoint, font, line, width, height);
             // The names give way to the distance: first the center of the head, then places around it.
             var outward = centerPoint - isoPoint; if (outward.Length < 1e-6) outward = new Vector(0, -1); outward.Normalize(); var beside = new Vector(-outward.Y, outward.X);
-            var places = new List<Point> { centerPoint };
+            var places = new List<Point>(); double coverFront, coverSize;
+            // The head of an arc stays free: its name stands beside it.
+            if (captureRequested && model.BeamFrames.Count > 1 && HeadContour(out coverFront, out coverSize))
+            {
+                double half = (at(iso + new Vector3D(0, 1000, 0)) - isoPoint).Length / 1000 * coverSize + font * 6.5;
+                places.Add(centerPoint + new Vector(half, 0)); places.Add(centerPoint - new Vector(half, 0));
+            }
+            places.Add(centerPoint);
             foreach (double k in new[] { 2.5, 4, 6, 8 }) foreach (var v in new[] { outward, beside, -beside, outward + beside, outward - beside }) places.Add(centerPoint + v * font * k);
             PlaceFree(ClearPlan.Core.Localization.ReviewLanguage.Text("Gantry-Kopf") + (captureRequested && model.BeamFrames.Count > 1 ? " · Start " + bodyPose.GantryDegrees.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "°" : ""), Brushes.White, font, places, width, height);
         }
-        /// <summary>Front contour of the head at every checked position in the color of its result. Drawn over the scene, so that each contour stays complete.</summary>
-        private void DrawContours(Func<Point3D, Point> at, double thickness)
+        /// <summary>
+        /// Free space that the front of the head leaves while it turns: a tube around the isocenter with one strip per checked position in the color of its result.
+        /// Translucent parts are added from back to front, because the scene does not sort them.
+        /// </summary>
+        private void DrawSweep(Model3DGroup group, Model3DGroup head, CollisionPose headPose, Matrix3D display, Vector3D outward)
         {
-            foreach (var frame in model.BeamFrames.OrderBy(f => ResultRank(f.StatusCode)))
+            double front, size; if (!HeadContour(out front, out size)) { group.Children.Add(head); return; }
+            DrawBeamPlane(group);
+            var parts = new List<Tuple<double, Model3D>>();
+            foreach (var strip in SweepStrips(front, size))
             {
-                double front, size;
-                if (!HeadContour(out front, out size)) return;
-                var shape = new System.Windows.Shapes.Polygon { Tag = "contour", Stroke = new SolidColorBrush(ResultColor(frame.StatusCode)), StrokeLineJoin = PenLineJoin.Round,
-                    StrokeThickness = thickness * (ReferenceEquals(frame, model.SelectedFrame) ? 2 : 1), Opacity = ReferenceEquals(frame, model.SelectedFrame) ? 1 : ResultRank(frame.StatusCode) == 0 ? 0.55 : 0.9 };
-                foreach (var point in ContourPoints(frame.Frame.Pose, front, size)) shape.Points.Add(at(point));
-                HeadOverlay.Children.Add(shape);
+                int rank = ResultRank(strip.Item1.StatusCode); var color = ResultColor(strip.Item1.StatusCode); double depth = Vector3D.DotProduct(display.Transform(Toward(strip.Item1.Frame.Pose)), outward);
+                var part = new Model3DGroup(); part.SetValue(FrameworkElement.TagProperty, "sweep"); color.A = (byte)(rank == 0 ? 26 : 110); part.Children.Add(Glow(strip.Item2, color));
+                color.A = (byte)(rank == 0 ? 130 : 230); part.Children.Add(Glow(strip.Item3, color)); parts.Add(Tuple.Create(depth, (Model3D)part));
             }
+            parts.Add(Tuple.Create(Vector3D.DotProduct(display.Transform(Toward(headPose)), outward) * 1.3, (Model3D)head));
+            foreach (var part in parts.OrderBy(item => item.Item1)) group.Children.Add(part.Item2);
+        }
+        /// <summary>Checked position, surface and both rims of its strip. A strip reaches halfway to the neighboring positions.</summary>
+        private List<Tuple<CollisionSweepFrameViewModel, MeshGeometry3D, MeshGeometry3D>> SweepStrips(double front, double size)
+        {
+            var result = new List<Tuple<CollisionSweepFrameViewModel, MeshGeometry3D, MeshGeometry3D>>(); var frames = model.BeamFrames;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var iso = Point(frames[i].Frame.Pose.Isocenter); Vector3D here = Toward(frames[i].Frame.Pose), before = i > 0 ? Toward(frames[i - 1].Frame.Pose) + here : here * 2, after = i + 1 < frames.Count ? Toward(frames[i + 1].Frame.Pose) + here : here * 2;
+                if (before.Length < 1e-6 || after.Length < 1e-6) continue; before.Normalize(); after.Normalize();
+                var along = Vector3D.CrossProduct(before, after); if (along.Length < 1e-6) continue; along.Normalize();
+                var surface = new MeshGeometry3D(); var rims = new MeshGeometry3D(); var directions = new[] { before, here, after };
+                foreach (var direction in directions) { surface.Positions.Add(iso + direction * front - along * size); surface.Positions.Add(iso + direction * front + along * size); }
+                for (int k = 0; k < 2; k++) Quad(surface, 2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2);
+                foreach (double side in new[] { -size, size })
+                {
+                    int offset = rims.Positions.Count;
+                    foreach (var direction in directions) { rims.Positions.Add(iso + direction * front + along * (side - 3)); rims.Positions.Add(iso + direction * front + along * (side + 3)); }
+                    for (int k = 0; k < 2; k++) Quad(rims, offset + 2 * k, offset + 2 * k + 1, offset + 2 * k + 3, offset + 2 * k + 2);
+                }
+                result.Add(Tuple.Create(frames[i], surface, rims));
+            }
+            return result;
+        }
+        /// <summary>Line on the body where the plane of the turning beam axis cuts it: shows which part of the patient the gantry turns around.</summary>
+        private void DrawBeamPlane(Model3DGroup group)
+        {
+            var frames = model.BeamFrames; var iso = Point(frames[0].Frame.Pose.Isocenter); var normal = new Vector3D();
+            for (int i = 1; i < frames.Count && normal.Length < 1e-3; i++) normal = Vector3D.CrossProduct(Toward(frames[0].Frame.Pose), Toward(frames[i].Frame.Pose));
+            if (normal.Length < 1e-3 || !model.BodyVisible) return; normal.Normalize();
+            string key = iso.ToString(System.Globalization.CultureInfo.InvariantCulture) + normal.ToString(System.Globalization.CultureInfo.InvariantCulture); MeshGeometry3D line;
+            if (planeKey == key && ReferenceEquals(planeScene, model.Scene)) line = planeLine; else { planeKey = key; planeScene = model.Scene; line = planeLine = BodyCut(iso, normal); }
+            var cutLine = Glow(line, ((SolidColorBrush)AxisLegend.Foreground).Color); cutLine.SetValue(FrameworkElement.TagProperty, "plane"); group.Children.Add(cutLine);
+        }
+        private string planeKey; private CollisionScene planeScene; private MeshGeometry3D planeLine;
+        private MeshGeometry3D BodyCut(Point3D iso, Vector3D normal)
+        {
+            var line = new MeshGeometry3D();
+            foreach (var surface in surfaceMeshes.Where(item => item.Key.Role == "External").Select(item => item.Value))
+            {
+                var p = surface.Positions.ToArray(); var t = surface.TriangleIndices.ToArray(); var height = p.Select(q => Vector3D.DotProduct(q - iso, normal)).ToArray();
+                for (int i = 0; i + 2 < t.Length; i += 3)
+                {
+                    var cut = new List<Point3D>();
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int a = t[i + k], b = t[i + (k + 1) % 3]; if (height[a] < 0 == height[b] < 0) continue;
+                        cut.Add(p[a] + (p[b] - p[a]) * (height[a] / (height[a] - height[b])));
+                    }
+                    if (cut.Count == 2) Append(line, Segment(cut[0], cut[1], 3));
+                }
+            }
+            line.Freeze(); return line;
+        }
+        private static void Append(MeshGeometry3D target, MeshGeometry3D part)
+        { int offset = target.Positions.Count; foreach (var p in part.Positions) target.Positions.Add(p); foreach (int i in part.TriangleIndices) target.TriangleIndices.Add(offset + i); }
+        /// <summary>Unshaded color: it means a result and must not depend on the light in the scene.</summary>
+        private static GeometryModel3D Glow(MeshGeometry3D mesh, Color color)
+        {
+            var material = new MaterialGroup(); material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(color.A, 0, 0, 0)))); material.Children.Add(new EmissiveMaterial(new SolidColorBrush(color)));
+            return new GeometryModel3D(mesh, material) { BackMaterial = material };
         }
         private static int ResultRank(string status) { return CollisionSweepFrameViewModel.IsClear(status) ? 0 : status == "hit" || status == "model-hit" ? 2 : 1; }
         private static Color ResultColor(string status) { int rank = ResultRank(status); return rank == 0 ? Color.FromRgb(70, 190, 115) : rank == 2 ? Color.FromRgb(242, 95, 86) : Color.FromRgb(242, 196, 92); }
@@ -414,12 +486,6 @@ namespace ClearPlan.Presentation.Views
             if (model.DeviceEnvelopeDrawable) { front = model.Scene.Profile.HeadCenterFromIsoMm; size = model.Scene.Profile.HeadRadiusMm; return true; }
             var widest = model.Scene.SourceModel.HeadObstacles.Where(o => o != null).OrderByDescending(o => o.RadiusMm).ThenBy(o => o.FrontFaceFromIsoMm).FirstOrDefault(); if (widest == null) return false;
             front = widest.FrontFaceFromIsoMm; size = Math.Min(widest.RadiusMm, Math.Sqrt(Math.Max(0, HeadReach() * HeadReach() - front * front))); return size > 0;
-        }
-        private static IEnumerable<Point3D> ContourPoints(CollisionPose pose, double front, double size)
-        {
-            var iso = Point(pose.Isocenter); var axis = Point(pose.Source) - iso; if (axis.Length < 1e-6) yield break; axis.Normalize();
-            var u = Vector3D.CrossProduct(axis, Math.Abs(axis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(0, 1, 0)); u.Normalize(); var v = Vector3D.CrossProduct(axis, u);
-            for (int i = 0; i < 60; i++) { double a = i * Math.PI / 30; yield return iso + axis * front + (u * Math.Cos(a) + v * Math.Sin(a)) * size; }
         }
         private void DrawDistance(CollisionPose pose, bool sphere, Func<Point3D, Point> at, Point isoPoint, Point frontPoint, double font, double line, double width, double height)
         {
@@ -447,7 +513,7 @@ namespace ClearPlan.Presentation.Views
         private static double HeadViewYaw(CollisionPose pose)
         {
             var room = RoomDisplayTransform(pose); double side = room.Transform(Point(pose.Source)).X - pose.Isocenter.X;
-            return side > 1e-6 ? -155 : 155;
+            return side > 1e-6 ? -135 : 135;
         }
         private double HeadReach()
         { return model.DeviceEnvelopeDrawable ? model.Scene.Profile.HeadCenterFromIsoMm + model.Scene.Profile.HeadRadiusMm : model.Scene.SourceModel.ReachRadiusMm; }
@@ -572,11 +638,11 @@ namespace ClearPlan.Presentation.Views
                     framingPoints.AddRange(((MeshGeometry3D)geometry.Geometry).Positions.Select(p=>transform.Transform(p)));
                 framingPoints.Add(Point(pose.Isocenter));
             }
-            // All contours of an arc stay inside the picture; the head at the start as well.
+            // The whole path of the head stays inside the picture; the head at the start as well.
             double contourFront, contourSize;
             if (model.BeamFrames.Count > 1 && HasHead(model.SelectedPose) && model.GhostsVisible && HeadContour(out contourFront, out contourSize))
             {
-                foreach (var frame in model.BeamFrames) { var transform = model.RoomView ? RoomDisplayTransform(frame.Frame.Pose) : Transform3D.Identity; framingPoints.AddRange(ContourPoints(frame.Frame.Pose, contourFront, contourSize).Select(p => transform.Transform(p))); }
+                foreach (var strip in SweepStrips(contourFront, contourSize)) { var transform = model.RoomView ? RoomDisplayTransform(strip.Item1.Frame.Pose) : Transform3D.Identity; framingPoints.AddRange(strip.Item2.Positions.Select(p => transform.Transform(p))); }
                 if (captureRequested)
                 {
                     var start = model.BeamFrames[0]; var transform = model.RoomView ? RoomDisplayTransform(start.Frame.Pose) : Transform3D.Identity; var head = new Model3DGroup(); DrawEnvelope(head, start.Frame.Pose, start.StatusCode, true, lowZ, highZ);
@@ -587,9 +653,8 @@ namespace ClearPlan.Presentation.Views
                 foreach(var pose in model.Scene.Poses.Where(p=>p.BeamId==model.SelectedBeamId))
                 {
                     var direction=Point(pose.Source)-Point(pose.Isocenter);if(direction.Length<1e-6)continue;direction.Normalize();
-                    bool bars=HasHead(model.SelectedPose);double trackRadius=DisplayTrackRadius();
                     var transform=model.RoomView?RoomDisplayTransform(pose):Transform3D.Identity;
-                    framingPoints.Add(transform.Transform(Point(pose.Isocenter)+direction*(bars?RateBandStart()+RateBandWidthMm+20:trackRadius*1.23)));
+                    framingPoints.Add(transform.Transform(Point(pose.Isocenter)+direction*(RatePinStart()+RatePinLengthMm+20)));
                 }
             return framingPoints;
         }
@@ -819,6 +884,7 @@ namespace ClearPlan.Presentation.Views
                 envelopeMeshes.Add(pose, meshes);
             }
             var color = CollisionSweepFrameViewModel.IsFullyClear(status) ? Color.FromRgb(70, 190, 115) : status == "hit" || status == "model-hit" ? Color.FromRgb(242, 95, 86) : Color.FromRgb(242, 196, 92);
+            if (HasHead(pose)) color = ResultColor(status);
             color.A = active ? (byte)255 : (byte)28;
             bool ring = model.DeviceEnvelopeDrawable ? profile.Kind == "RingBore" : model.Scene.SourceModel.Kind == "HalcyonBoreSource";
             bool sourceHead = !model.DeviceEnvelopeDrawable && model.Scene.SourceModel.Kind == "TrueBeamHeadSource";
@@ -855,33 +921,6 @@ namespace ClearPlan.Presentation.Views
         }
         private static Point3D Point(BeamPoint3D point) { return new Point3D(point.X, point.Y, point.Z); }
 
-        private void DrawAngularMeterset(Model3DGroup group)
-        {
-            var beam = model.MlcBeam; // Includes native plan/beam fingerprint guards.
-            if (beam == null || beam.ControlPoints == null || beam.ControlPoints.Count < 2) return;
-            var values = ArcIntervals(beam, (a, b) => AngularMeterset.Density(beam, a, b));
-            if(values.Count==0)return;
-            double maximum=values.Max(v=>v.Item3);
-            ModulationLegend.Text=string.Format(System.Globalization.CultureInfo.InvariantCulture, ClearPlan.Core.Localization.ReviewLanguage.Label("Radiale Striche: MU je Grad Gantrydrehung · 0–{0:0.##} MU/°", "Radial bars: MU per degree of gantry rotation · 0–{0:0.##} MU/°"), maximum);
-            foreach(var interval in values)
-            {
-                var a=interval.Item1;var b=interval.Item2;
-                var u=Point(a.Source)-Point(a.Isocenter);var v=Point(b.Source)-Point(b.Isocenter);
-                if(u.Length<1e-6||v.Length<1e-6)continue;
-                u.Normalize();v.Normalize();double angle=Math.Acos(Math.Max(-1,Math.Min(1,Vector3D.DotProduct(u,v))));
-                int steps=Math.Max(1,(int)Math.Ceiling(interval.Item4));
-                for(int k=0;k<steps;k++)
-                {
-                    double t=k/(double)steps;
-                    var direction=angle<1e-6?u:(u*Math.Sin((1-t)*angle)+v*Math.Sin(t*angle))/Math.Sin(angle);
-                    direction.Normalize();var iso=Point(a.Isocenter)+(Point(b.Isocenter)-Point(a.Isocenter))*t;
-                    double radius=DisplayTrackRadius();
-                    // Display-only radial scale, separate from model distances.
-                    double length=maximum>0?radius*.23*interval.Item3/maximum:0;
-                    if(length>0)Add(group,Segment(iso+direction*radius,iso+direction*(radius+length),1.5),Color.FromRgb(110,205,255));
-                }
-            }
-        }
         /// <summary>Intervals of the selected field with a value, a known gantry travel and matching poses.</summary>
         private List<Tuple<CollisionPose, CollisionPose, double, double>> ArcIntervals(ReviewBeamAnalysis beam, Func<ReviewControlPointSample, ReviewControlPointSample, double?> value)
         {
@@ -898,14 +937,16 @@ namespace ClearPlan.Presentation.Views
             }
             return values;
         }
-        private const double RateBandWidthMm = 40;
-        /// <summary>The band lies outside every contour of the head, so that it never covers the colors of the result.</summary>
-        private double RateBandStart()
+        private const double RatePinLengthMm = 95;
+        /// <summary>The pins stand in the plane of the beam axis, a ring around the treated part of the patient: just behind the front of a gantry head, just inside a bore.</summary>
+        private double RatePinStart()
         {
-            double front, size; return HeadContour(out front, out size) ? Math.Sqrt(front * front + size * size) + 75 : HeadReach() + 75;
+            double front, size; if (HasHead(model.SelectedPose)) return HeadContour(out front, out size) ? front + 25 : HeadReach() + 75;
+            double bore = model.Scene.SourceModel != null ? model.Scene.SourceModel.BoreLimitRadiusMm : model.Scene.Profile != null && model.Scene.Profile.Kind == "RingBore" ? model.Scene.Profile.BoreRadiusMm : 0;
+            return bore > 0 ? bore - RatePinLengthMm - 5 : 400;
         }
-        /// <summary>Dose rate along the arc of a C-arm machine as one narrow band: only its brightness follows the value. Display only.</summary>
-        private void DrawDoseRateBand(Model3DGroup group)
+        /// <summary>Dose rate along the arc as one pin per control point: the height follows the value. Display only.</summary>
+        private void DrawDoseRatePins(Model3DGroup group)
         {
             ModulationLegend.Text = ""; var beam = model.MlcBeam;
             if (beam == null || beam.ControlPoints == null || beam.ControlPoints.Count < 2) return;
@@ -917,39 +958,17 @@ namespace ClearPlan.Presentation.Views
                 : course.Values.First().Estimated ? ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate (geschätzt)", "dose rate (estimated)") : ClearPlan.Core.Localization.ReviewLanguage.Label("Dosisrate", "dose rate");
             string top = rate ? maximum.ToString("0", culture) + " MU/min" : maximum.ToString("0.##", culture) + " MU/°";
             ModulationLegend.Text = RateLegend(quantity, top);
-            var band = new Model3DGroup(); double start = RateBandStart();
-            foreach (var interval in values)
+            // One pin per control point: it stands at the angle of the control point, its height is the rate of the step that ends there.
+            var pins = new Model3DGroup(); pins.SetValue(FrameworkElement.TagProperty, "pins"); double start = RatePinStart();
+            foreach (var interval in values.Where(value => value.Item3 > 0))
             {
-                double share = interval.Item3 / maximum; Func<double, double, byte> mix = (low, high) => (byte)Math.Round(low + (high - low) * share);
-                // Emissive color: the brightness means the value and must not depend on the light in the scene.
-                var material = new MaterialGroup(); material.Children.Add(new DiffuseMaterial(Brushes.Black)); material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(mix(24, 150), mix(52, 228), mix(84, 255)))));
-                band.Children.Add(new GeometryModel3D(RateBand(interval.Item1, interval.Item2, interval.Item4, start), material) { BackMaterial = material });
+                var iso = Point(interval.Item2.Isocenter); var direction = Toward(interval.Item2);
+                pins.Children.Add(Glow(Segment(iso + direction * start, iso + direction * (start + RatePinLengthMm * interval.Item3 / maximum), 2), Color.FromRgb(110, 205, 255)));
             }
-            group.Children.Add(band);
+            group.Children.Add(pins);
         }
-        private static string RateLegend(string quantity, string top) { return ClearPlan.Core.Localization.ReviewLanguage.Label("Band außen: ", "Outer band: ") + quantity + ClearPlan.Core.Localization.ReviewLanguage.Label(" · dunkel 0 bis hell ", " · dark 0 to bright ") + top; }
+        private static string RateLegend(string quantity, string top) { return ClearPlan.Core.Localization.ReviewLanguage.Label("Radiale Striche: ", "Radial bars: ") + quantity + " · 0–" + top; }
         private static Vector3D Toward(CollisionPose pose) { var axis = Point(pose.Source) - Point(pose.Isocenter); if (axis.Length > 1e-6) axis.Normalize(); return axis; }
-        private static MeshGeometry3D RateBand(CollisionPose a, CollisionPose b, double degrees, double start)
-        {
-            var mesh = new MeshGeometry3D(); Vector3D u = Toward(a), v = Toward(b); double angle = Vector3D.AngleBetween(u, v) * Math.PI / 180; if (angle < 1e-9) return mesh;
-            int steps = Math.Max(1, (int)Math.Ceiling(degrees / 2)); var iso = Point(a.Isocenter);
-            for (int k = 0; k <= steps; k++)
-            {
-                double t = k / (double)steps; var direction = (u * Math.Sin((1 - t) * angle) + v * Math.Sin(t * angle)) / Math.Sin(angle);
-                mesh.Positions.Add(iso + direction * start); mesh.Positions.Add(iso + direction * (start + RateBandWidthMm));
-                if (k > 0) Quad(mesh, 2 * k - 2, 2 * k - 1, 2 * k + 1, 2 * k);
-            }
-            return mesh;
-        }
-        private double DisplayTrackRadius()
-        {
-            if (model.Scene.SourceModel != null)
-                return model.Scene.SourceModel.Kind == "TrueBeamHeadSource"
-                    ? model.Scene.SourceModel.HeadObstacles.Min(o => o.FrontFaceFromIsoMm)
-                    : model.Scene.SourceModel.BoreLimitRadiusMm * 0.8;
-            return model.Scene.Profile != null && model.Scene.Profile.Kind == "RingBore"
-                ? model.Scene.Profile.BoreRadiusMm * 0.8 : 400;
-        }
         private static void Add(Model3DGroup group, MeshGeometry3D mesh, Color color)
         {
             var material = new DiffuseMaterial(new SolidColorBrush(color));

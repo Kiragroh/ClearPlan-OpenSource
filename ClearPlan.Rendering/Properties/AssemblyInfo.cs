@@ -6,5 +6,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyProduct("ClearPlan")]
 [assembly: ComVisible(false)]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("3.7.0.0")]
-[assembly: AssemblyInformationalVersion("3.7.0")]
+[assembly: AssemblyFileVersion("3.7.1.0")]
+[assembly: AssemblyInformationalVersion("3.7.1")]
