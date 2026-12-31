@@ -30,7 +30,7 @@ repository-code: "https://github.com/Kiragroh/ClearPlan-OpenSource"
 url: "https://github.com/Kiragroh/ClearPlan-OpenSource/releases/tag/v3.8.0"
 license: "MIT"
 version: "3.8.0"
-date-released: "2026-12-30"
+date-released: "2026-12-31"
 abstract: "Simulator-backed open-source framework built around a vendor-neutral contract for reproducible verification of radiotherapy pretreatment-review software, with normalized RefDB/Excel constraints, plan quality metrics, PlanCheck findings, read-only field conformance, dose-volume histogram visualization, deterministic synthetic scenarios, and structured reporting."
 keywords:
   - "radiotherapy"
